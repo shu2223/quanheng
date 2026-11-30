@@ -1,0 +1,223 @@
+{
+  "kind": "problem",
+  "spec_version": "1.0",
+  "model": "choice",
+  "id": "buy-a-laptop",
+  "version": 1,
+  "language": "zh-CN",
+  "title": "这几台笔记本电脑买哪台？",
+  "summary": "比较几台已经挑出来的笔记本电脑，全部用参数表上查得到的数字。\n资料是虚构的，这份文件只用来示范全部是数值准则的问题文件。",
+  "scope": {
+    "applies_to": [
+      "已经挑出两台以上的具体型号和配置",
+      "主要用来办公、写作、上网，经常带出门"
+    ],
+    "not_for": [
+      "玩大型游戏或做视频剪辑：那需要比较显卡性能，这份文件没有这一项",
+      "还没有候选，想知道该买什么牌子"
+    ],
+    "assumptions": [
+      "候选的操作系统你都能接受",
+      "买来打算用三年以上"
+    ]
+  },
+  "authoring": {
+    "author": "示例作者",
+    "created": "2026-11-30"
+  },
+  "sources": [
+    {
+      "id": "specs",
+      "title": "（虚构）2026 年在售轻薄笔记本参数汇总",
+      "url": "https://example.org/laptops-2026",
+      "publisher": "（虚构）数码参数库",
+      "accessed": "2026-11-27"
+    },
+    {
+      "id": "handbook",
+      "title": "（虚构）移动办公设备选购手册 第 3 版",
+      "accessed": "2026-11-20"
+    }
+  ],
+  "options": {
+    "noun": "电脑",
+    "guidance": "每个候选是一个具体的型号加配置，例如同一型号的 16GB 版和 32GB 版算两个候选。\n用型号加配置命名。"
+  },
+  "criteria": [
+    {
+      "id": "price",
+      "name": "价格",
+      "definition": "你实际要付的钱：标价减去确定能用上的优惠，不含另买的配件和延保。",
+      "why": "一次付清，直接占用预算。",
+      "how_to_get": "在你打算下单的店里查这个配置当前的到手价。",
+      "input": {
+        "type": "number",
+        "unit": "元",
+        "bad": {
+          "value": 9000,
+          "basis": {
+            "reason": "轻薄本常见价位的上端。",
+            "quotes": [
+              {
+                "source": "specs",
+                "text": "在售轻薄本的价格集中在 4500 元到 9500 元。"
+              }
+            ]
+          }
+        },
+        "good": {
+          "value": 5000,
+          "basis": {
+            "reason": "接近常见价位的下端，这个价位已经买得到够办公用的配置。"
+          }
+        },
+        "typical": {
+          "low": 4500,
+          "high": 9500,
+          "basis": {
+            "reason": "直接采用参数汇总里的价格区间。",
+            "quotes": [
+              {
+                "source": "specs",
+                "text": "在售轻薄本的价格集中在 4500 元到 9500 元。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "weight",
+      "name": "重量",
+      "definition": "机身的重量，不含充电器和保护套。",
+      "why": "经常带出门的话，每次都要背着它。",
+      "how_to_get": "看官方参数表里的机身重量。",
+      "input": {
+        "type": "number",
+        "unit": "千克",
+        "bad": {
+          "value": 2.0,
+          "basis": {
+            "reason": "加上充电器，背一天会明显觉得沉。",
+            "quotes": [
+              {
+                "source": "handbook",
+                "text": "每天携带的设备，机身重量以不超过 1.5 千克为宜。"
+              }
+            ]
+          }
+        },
+        "good": {
+          "value": 1.2,
+          "basis": {
+            "reason": "目前轻薄本里偏轻的水平，放进包里几乎没有负担。"
+          }
+        }
+      }
+    },
+    {
+      "id": "battery",
+      "name": "续航",
+      "definition": "充满电后，办公和上网这类轻度使用能坚持的时间。",
+      "why": "决定出门要不要带充电器、要不要找插座。",
+      "how_to_get": "找两三篇第三方评测，取它们在办公或网页浏览场景下测得的时间。\n官方标称的数字通常偏高，评测之间差别也不小，所以填一个范围。",
+      "input": {
+        "type": "number",
+        "unit": "小时",
+        "bad": {
+          "value": 6,
+          "basis": {
+            "reason": "撑不过一个工作日，出门必须带充电器。"
+          }
+        },
+        "good": {
+          "value": 14,
+          "basis": {
+            "reason": "一整天不插电也够用。",
+            "quotes": [
+              {
+                "source": "specs",
+                "text": "实测办公续航最长的几款在 14 小时上下。"
+              }
+            ]
+          }
+        },
+        "usually_uncertain": true
+      }
+    },
+    {
+      "id": "memory",
+      "name": "内存",
+      "definition": "出厂配置的内存容量。能自己加装的机型，仍然按出厂配置填。",
+      "why": "同时开的程序和网页多了，内存不够会变慢，而多数轻薄本买回来之后加不了。",
+      "how_to_get": "看这个配置的参数表。",
+      "input": {
+        "type": "number",
+        "unit": "GB",
+        "bad": {
+          "value": 8,
+          "basis": {
+            "reason": "现在只够轻度使用，三年后会更吃紧。"
+          }
+        },
+        "good": {
+          "value": 32,
+          "basis": {
+            "reason": "办公用途下，三年内看不到用满的情况。"
+          }
+        },
+        "typical": {
+          "low": 8,
+          "high": 32,
+          "basis": {
+            "reason": "参数汇总里列出的在售配置都在这个范围内。",
+            "quotes": [
+              {
+                "source": "specs",
+                "text": "在售机型的内存配置为 8GB、16GB、24GB 和 32GB。"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "criterion": "price",
+      "op": "<=",
+      "prompt": "你的预算上限是多少？",
+      "reason": "超出预算的型号不必再比。"
+    },
+    {
+      "criterion": "battery",
+      "op": ">=",
+      "prompt": "你至少需要它不插电撑几个小时？",
+      "reason": "续航达不到你一天的用量，别的再好也要天天带着充电器。"
+    }
+  ],
+  "dependencies": [
+    {
+      "criteria": ["price", "memory"],
+      "note": "同一型号里，内存越大的配置越贵。"
+    },
+    {
+      "criteria": ["price", "weight"],
+      "note": "做得更轻的机型通常更贵。"
+    },
+    {
+      "criteria": ["weight", "battery"],
+      "note": "电池大的机型续航长，也更重。"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "屏幕的观感",
+      "reason": "参数表上的数字说明不了你看着是否舒服，要自己去店里看。看过之后不能接受的型号，直接不列进来。"
+    },
+    {
+      "name": "品牌的售后口碑",
+      "reason": "找不到口径一致的数字，各人的经历差别也大。"
+    }
+  ]
+}

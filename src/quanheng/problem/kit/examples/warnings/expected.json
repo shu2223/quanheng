@@ -1,0 +1,32 @@
+{
+  "P901-ten-criteria.problem.json": {
+    "about": "有 10 条准则。",
+    "findings": [
+      {"rule": "P901", "loc": "criteria"}
+    ]
+  },
+  "P902-unused-source.problem.json": {
+    "about": "资料清单里的 s2 没有被任何引文引用。",
+    "findings": [
+      {"rule": "P902", "loc": "sources.1"}
+    ]
+  },
+  "P903-nothing-excluded.problem.json": {
+    "about": "没有写 excluded。",
+    "findings": [
+      {"rule": "P903", "loc": "excluded"}
+    ]
+  },
+  "P904-ranking-words.problem.json": {
+    "about": "\"为什么要比\"里替使用者排了序，还给了推荐。",
+    "findings": [
+      {"rule": "P904", "loc": "criteria.0.why"}
+    ]
+  },
+  "P905-no-sources.problem.json": {
+    "about": "没有资料，也没有引文。",
+    "findings": [
+      {"rule": "P905", "loc": "sources"}
+    ]
+  }
+}

@@ -808,6 +808,7 @@ SUMMARY_WARNED = (
     "确实该保留的就保留。校验只检查形式，内容是否正确要作者自己把关。"
 )
 SUMMARY_COUNTS = "{errors} 个错误，{warnings} 条提醒。文件不合规。"
+SUMMARY_ERRORS_ONLY = "{errors} 个错误。文件不合规。"
 SUMMARY_FAILED = {
     "reading": "这是读取阶段的错误：文件还读不进来，后面的规则都没有检查。改完请再校验一次。",
     "structure": "这是结构阶段的错误：结构对了才会检查内容的规则。改完请再校验一次。",

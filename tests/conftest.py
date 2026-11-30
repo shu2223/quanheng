@@ -14,6 +14,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="rewrite the files in examples/golden/ from the current engine output",
     )
+    parser.addoption(
+        "--update-corpus",
+        action="store_true",
+        default=False,
+        help="rewrite the generated example files of the problem-file authoring kit",
+    )
 
 
 HAND: dict[str, Any] = {

@@ -84,7 +84,11 @@ def _summary(report: Report) -> str:
     if any(f.rule == "P000" for f in report.findings):
         return zh.SUMMARY_NOT_CHECKED
     if errors:
-        counts = zh.SUMMARY_COUNTS.format(errors=errors, warnings=warnings)
+        counts = (
+            zh.SUMMARY_COUNTS.format(errors=errors, warnings=warnings)
+            if warnings
+            else zh.SUMMARY_ERRORS_ONLY.format(errors=errors)
+        )
         return counts + zh.SUMMARY_FAILED[RULES[report.errors[0].rule].phase]
     if warnings:
         return zh.SUMMARY_WARNED.format(warnings=warnings)
