@@ -1,4 +1,4 @@
-"""Command line: ``quanheng solve``, ``quanheng whatif`` and ``quanheng serve``.
+"""Command line: ``quanheng solve``, ``whatif``, ``serve`` and ``problem``.
 
 This module is an outer layer like the server: it may start the server, the engine may not
 import it. The server is imported only inside ``serve`` so that solving never loads FastAPI.
@@ -110,6 +110,11 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=_port, default=None, metavar="PORT")
     serve.add_argument("--no-browser", action="store_false", dest="open_browser")
     serve.add_argument("--dev", action="store_true")
+
+    problem = sub.add_parser("problem").add_subparsers(dest="problem_command", required=True)
+    check = problem.add_parser("check")
+    check.add_argument("file", type=Path, metavar="FILE")
+    check.add_argument("--json", action="store_true", dest="as_json")
     return parser
 
 
@@ -125,6 +130,15 @@ def _run(args: argparse.Namespace) -> str:
     return explain_whatif(model, comparison)
 
 
+def _problem(args: argparse.Namespace) -> int:
+    """``quanheng problem …``: exit 0 when the file has no errors, 2 otherwise."""
+    from quanheng.problem.check import check_path, render_text
+
+    report = check_path(args.file)
+    print(report.model_dump_json(indent=2) if args.as_json else render_text(report))
+    return 0 if report.ok else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
@@ -134,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         from quanheng.server.run import serve
 
         return serve(port=args.port, open_browser=args.open_browser, dev=args.dev)
+    if args.command == "problem":
+        return _problem(args)
     if args.command == "whatif" and not args.ops:
         parser.error(zh.WHATIF_NO_OPS)  # exits 2, before any solve
     try:

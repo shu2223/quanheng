@@ -201,11 +201,15 @@ def _build(node: Any, loc: Loc, findings: list[Finding]) -> Any:
     return node
 
 
+def too_large(size: int) -> Finding:
+    message = zh.TOO_LARGE.format(size=size, limit=limits.MAX_BYTES)
+    return finding("P002", "", message, zh.TOO_LARGE_FIX)
+
+
 def read(data: bytes) -> tuple[dict[str, Any] | None, list[Finding]]:
     """The JSON object in these bytes, or the findings that say why there is none."""
     if len(data) > limits.MAX_BYTES:
-        message = zh.TOO_LARGE.format(size=len(data), limit=limits.MAX_BYTES)
-        return None, [finding("P002", "", message, zh.TOO_LARGE_FIX)]
+        return None, [too_large(len(data))]
     if not data:
         return None, [finding("P009", "", zh.EMPTY, zh.EMPTY_FIX)]
     text, findings = _decode(data)
