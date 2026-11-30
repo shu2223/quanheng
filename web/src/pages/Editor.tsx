@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { api, ApiFailure } from "../api/client";
+import { normalize, type Draft } from "../model/draft";
+import { go, type Step } from "../router";
+import { Loading, NavBar, Segmented } from "../ui";
+import { zh } from "../zh";
+import { ModelStep } from "./ModelStep";
+import { ResultStep } from "./ResultStep";
+import { WeightsStep } from "./WeightsStep";
+
+type SaveState = "saved" | "saving" | "error";
+
+const SAVE_DELAY_MS = 500;
+
+export type Update = (change: (d: Draft) => Draft) => void;
+
+function download(draft: Draft) {
+  const text = JSON.stringify(draft, null, 2) + "\n";
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${(draft.title || zh.untitled).replace(/[\\/:*?"<>|]/g, "_")}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function Editor(props: { id: string; step: Step }) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const latest = useRef<Draft | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    let live = true;
+    api.get(props.id).then(
+      (d) => {
+        if (!live) return;
+        const loaded = normalize(d.model);
+        latest.current = loaded;
+        setDraft(loaded);
+      },
+      (e: unknown) => live && setLoadError(e instanceof ApiFailure ? e.message : zh.networkError),
+    );
+    return () => {
+      live = false;
+    };
+  }, [props.id]);
+
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    const snapshot = latest.current;
+    if (!snapshot) return chain.current;
+    // Saves run one after another, so an older draft can never overwrite a newer one.
+    chain.current = chain.current.then(() =>
+      api.save(props.id, snapshot).then(
+        () => {
+          if (latest.current === snapshot) setSaveState("saved");
+        },
+        () => setSaveState("error"),
+      ),
+    );
+    return chain.current;
+  }, [props.id]);
+
+  const update: Update = useCallback(
+    (change) => {
+      const current = latest.current;
+      if (!current) return;
+      const next = change(current);
+      if (next === current) return;
+      latest.current = next;
+      setDraft(next);
+      setSaveState("saving");
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
+    },
+    [flush],
+  );
+
+  useEffect(() => window.scrollTo({ top: 0 }), [props.step]);
+
+  useEffect(() => {
+    const beforeUnload = () => {
+      if (timer.current !== undefined) void flush();
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      if (timer.current !== undefined) void flush();
+    };
+  }, [flush]);
+
+  const back = {
+    label: zh.back,
+    onClick: () => {
+      void flush();
+      go({ page: "home" });
+    },
+  };
+
+  if (loadError) {
+    return (
+      <>
+        <NavBar back={back} />
+        <main className="page">
+          <div className="center-state">{loadError}</div>
+        </main>
+      </>
+    );
+  }
+  if (!draft) {
+    return (
+      <>
+        <NavBar back={back} />
+        <Loading label="" />
+      </>
+    );
+  }
+
+  const steps = (
+    <Segmented<Step>
+      label={zh.steps.model}
+      value={props.step}
+      onChange={(step) => go({ page: "decision", id: props.id, step })}
+      options={[
+        { value: "model", label: zh.steps.model },
+        { value: "weights", label: zh.steps.weights },
+        { value: "result", label: zh.steps.result },
+      ]}
+    />
+  );
+  const status = (
+    <>
+      <span className="save-status" data-state={saveState} aria-live="polite">
+        {saveState === "saving" ? zh.saving : saveState === "error" ? zh.saveFailed : zh.saved}
+      </span>
+      <button type="button" className="btn btn-plain" onClick={() => download(draft)}>
+        {zh.export}
+      </button>
+    </>
+  );
+  const goto = (step: Step) => go({ page: "decision", id: props.id, step });
+
+  return (
+    <>
+      <NavBar back={back} center={steps} end={status} />
+      <main className="page" key={props.step}>
+        {props.step === "model" && <ModelStep draft={draft} update={update} next={() => goto("weights")} />}
+        {props.step === "weights" && (
+          <WeightsStep draft={draft} update={update} next={() => goto("result")} back={() => goto("model")} />
+        )}
+        {props.step === "result" && <ResultStep draft={draft} edit={(step) => goto(step)} />}
+      </main>
+    </>
+  );
+}

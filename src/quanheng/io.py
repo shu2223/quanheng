@@ -13,12 +13,18 @@ from quanheng.errors import ModelFileError
 _VALUE_ERROR_PREFIX = "Value error, "
 
 
-def _format_validation_error(path: Path, exc: ValidationError) -> str:
-    lines = [zh.FILE_INVALID.format(path=path)]
+def validation_issues(exc: ValidationError) -> list[tuple[str, str]]:
+    """(location, message) for each problem, the location written like ``scores.a.rent``."""
+    issues: list[tuple[str, str]] = []
     for err in exc.errors():
         msg = err["msg"].removeprefix(_VALUE_ERROR_PREFIX)
-        loc = ".".join(str(part) for part in err["loc"])
-        lines.append(f"{loc}：{msg}" if loc else msg)
+        issues.append((".".join(str(part) for part in err["loc"]), msg))
+    return issues
+
+
+def _format_validation_error(path: Path, exc: ValidationError) -> str:
+    lines = [zh.FILE_INVALID.format(path=path)]
+    lines += [f"{loc}：{msg}" if loc else msg for loc, msg in validation_issues(exc)]
     return "\n".join(lines)
 
 

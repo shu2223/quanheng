@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 0 | 仓库骨架：包结构、持续集成、双语 README | 能安装、能跑测试 | 已完成 |
 | 1a | 数值与来源、抽样、选择模型的引擎、命令行 | 对一个手写的决策文件求解 | 已完成 |
-| 1b | 服务层和界面，手动填表路径 | 在浏览器里完成一次完整的二选一 | 未开始 |
+| 1b | 服务层和界面，手动填表路径 | 在浏览器里完成一次完整的二选一 | 已完成 |
 | 1c | LLM 层：起草、讲解、自然语言假设追问 | 用一段话开始一个决策 | 未开始 |
 | 2 | 时机模型 | 单独设计 | 未开始 |
 | 3 | 分配模型 | 单独设计 | 未开始 |
@@ -20,6 +20,18 @@
 | 5 | 桌面壳 | 以后 | 未开始 |
 
 ## 试一试
+
+### 在浏览器里
+
+```bash
+uv run quanheng serve
+```
+
+这会在 `127.0.0.1` 上启动本地服务，并在浏览器里打开界面：新建决策或打开自带的示例，填候选、准则和数值，设定权重（两两比较或直接打分），然后看结果、做假设追问。决策以决策文件的形式存在本机用户数据目录（macOS 是 `~/Library/Application Support/quanheng`，Windows 是 `%APPDATA%\quanheng`，Linux 是 `~/.local/share/quanheng`；可以用环境变量 `QUANHENG_DATA_DIR` 改）。删除的决策会移到那里的 `trash` 文件夹。只有本服务自己提供的页面能调用它：每个请求都要带每次启动随机生成的令牌，`Host` 必须是回环地址，`Origin` 必须匹配。
+
+从源码运行时，先构建一次界面（见"开发"）。
+
+### 在命令行里
 
 对自带的例子求解：
 
@@ -83,6 +95,19 @@ A 的"房租"：78,000 → 93,600
 uv sync
 uv run pytest
 ```
+
+界面在 `web/` 目录（React、TypeScript、Vite），需要 Node 20.19 或更新的版本：
+
+```bash
+cd web
+npm ci
+npm run dev        # 同时启动 Python 服务和 Vite 开发服务器，打开 http://localhost:5173
+npm run build      # 构建到 src/quanheng/server/static/，随 Python 包一起分发
+npm test && npm run lint && npm run typecheck
+npm run gen:api    # 改了接口之后，重新生成 src/api/schema.d.ts
+```
+
+打包（`uv build`）之前先构建界面，否则安装后打开的是"界面还没有构建"的提示页。
 
 ## 设计文档
 

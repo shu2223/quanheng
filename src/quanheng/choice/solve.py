@@ -95,7 +95,13 @@ def solve_choice(
     samples: int = 10_000,
     seed: int = 0,
     thresholds: Thresholds | None = None,
+    analyses: bool = True,
 ) -> ChoiceResult:
+    """Solve by sampling.
+
+    ``analyses=False`` skips the tipping points and the value of information, which are most
+    of the cost; every other field, the verdict included, is exactly the same.
+    """
     thresholds = thresholds if thresholds is not None else Thresholds()
     draws = draw(model, samples, seed)
     outcome = evaluate(model, draws.raw, central_weights(model), draws.weight_factor)
@@ -181,8 +187,12 @@ def solve_choice(
         central_leader=central_leader,
         margin=margin,
         constraint_gaps=_constraint_gaps(model, central_raw),
-        tipping_points=tipping_points(model, draws, winner) if winner is not None else [],
-        info_values=info_values(model, draws, outcome, winner) if winner is not None else [],
+        tipping_points=(
+            tipping_points(model, draws, winner) if analyses and winner is not None else []
+        ),
+        info_values=(
+            info_values(model, draws, outcome, winner) if analyses and winner is not None else []
+        ),
         warnings=warnings,
         assumptions=list(ASSUMPTIONS),
     )

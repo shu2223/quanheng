@@ -12,7 +12,7 @@ Early development. Milestones (from section 12 of the design document):
 |---|---|---|---|
 | 0 | Repository skeleton: package layout, CI, bilingual README | Install it and run the tests | Done |
 | 1a | Values and provenance, sampling, choice-model engine, CLI | Solve a hand-written decision file | Done |
-| 1b | Service layer and UI, manual form path | Complete a two-option decision in the browser | Not started |
+| 1b | Service layer and UI, manual form path | Complete a two-option decision in the browser | Done |
 | 1c | LLM layer: drafting, explanation, natural-language follow-up on assumptions | Start a decision from a paragraph of text | Not started |
 | 2 | Timing model | Designed separately | Not started |
 | 3 | Allocation model | Designed separately | Not started |
@@ -20,6 +20,18 @@ Early development. Milestones (from section 12 of the design document):
 | 5 | Desktop shell | Later | Not started |
 
 ## Try it
+
+### In the browser
+
+```bash
+uv run quanheng serve
+```
+
+This starts a local service on `127.0.0.1` and opens the interface in your browser: create a decision or open the bundled example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if". Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Deleted decisions go to the `trash` folder there. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
+
+Running from a source checkout, build the interface once first (see Development).
+
+### On the command line
 
 Solve the bundled example. The interface is Chinese, so the output is too.
 
@@ -83,6 +95,19 @@ Add `--json` for machine-readable output, and `--samples N` / `--seed S` to chan
 uv sync
 uv run pytest
 ```
+
+The interface lives in `web/` (React, TypeScript, Vite) and needs Node 20.19 or later:
+
+```bash
+cd web
+npm ci
+npm run dev        # the Python service and the Vite dev server together, at http://localhost:5173
+npm run build      # into src/quanheng/server/static/, which ships inside the Python package
+npm test && npm run lint && npm run typecheck
+npm run gen:api    # after changing the HTTP interface: regenerate src/api/schema.d.ts
+```
+
+Build the interface before building a wheel (`uv build`), or the package will show a "not built" page.
 
 ## Design document
 

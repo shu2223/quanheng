@@ -10,3 +10,8 @@ dist/
 .coverage
 htmlcov/
 .superpowers/
+
+# 前端
+node_modules/
+src/quanheng/server/static/
+web/coverage/

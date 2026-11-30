@@ -1,4 +1,8 @@
-"""Command line: ``quanheng solve`` and ``quanheng whatif``."""
+"""Command line: ``quanheng solve``, ``quanheng whatif`` and ``quanheng serve``.
+
+This module is an outer layer like the server: it may start the server, the engine may not
+import it. The server is imported only inside ``serve`` so that solving never loads FastAPI.
+"""
 
 import argparse
 import math
@@ -35,6 +39,16 @@ def _seed(value: str) -> int:
     if seed < 0:
         raise argparse.ArgumentTypeError(zh.SEED_NEGATIVE.format(value=value))
     return seed
+
+
+def _port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(zh.SERVE_PORT_OUT_OF_RANGE.format(value=value)) from None
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError(zh.SERVE_PORT_OUT_OF_RANGE.format(value=value))
+    return port
 
 
 def _patch_value(text: str) -> tuple[str, float]:
@@ -91,6 +105,11 @@ def _build_parser() -> argparse.ArgumentParser:
             type=_patch_value,
             metavar="TARGET=VALUE",
         )
+
+    serve = sub.add_parser("serve")
+    serve.add_argument("--port", type=_port, default=None, metavar="PORT")
+    serve.add_argument("--no-browser", action="store_false", dest="open_browser")
+    serve.add_argument("--dev", action="store_true")
     return parser
 
 
@@ -111,6 +130,10 @@ def main(argv: list[str] | None = None) -> int:
         stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     parser = _build_parser()
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        from quanheng.server.run import serve
+
+        return serve(port=args.port, open_browser=args.open_browser, dev=args.dev)
     if args.command == "whatif" and not args.ops:
         parser.error(zh.WHATIF_NO_OPS)  # exits 2, before any solve
     try:

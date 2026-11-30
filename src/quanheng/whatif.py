@@ -127,10 +127,14 @@ def compare(
     samples: int = 10_000,
     seed: int = 0,
     thresholds: Thresholds | None = None,
+    analyses: bool = True,
 ) -> WhatIfResult:
+    """Before and after the patch, with the same seed. See `solve_choice` for ``analyses``."""
     patched, changes = apply_patch(model, ops)
-    before = solve_choice(model, samples=samples, seed=seed, thresholds=thresholds)
-    after = solve_choice(patched, samples=samples, seed=seed, thresholds=thresholds)
+    before, after = (
+        solve_choice(m, samples=samples, seed=seed, thresholds=thresholds, analyses=analyses)
+        for m in (model, patched)
+    )
     options = set(before.win_rates) | set(after.win_rates)
     delta = {
         o: float(after.win_rates.get(o, 0.0)) - float(before.win_rates.get(o, 0.0))

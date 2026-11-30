@@ -113,3 +113,14 @@ def test_compare_refuses_an_unconfirmed_input_even_when_the_patch_sets_it(rent_m
 def test_anchors_are_not_a_target(rent_model):
     with pytest.raises(PatchError, match="锚点"):
         apply_patch(rent_model, [op("criteria.rent.bad", "set", 100000)])
+
+
+def test_compare_without_analyses_keeps_every_verdict(rent_model):
+    ops = [PatchOp(target="scores.a.rent", op="scale", value=1.2)]
+    full = compare(rent_model, ops)
+    quick = compare(rent_model, ops, analyses=False)
+    for a, b in ((full.before, quick.before), (full.after, quick.after)):
+        assert b.tipping_points == [] and b.info_values == []
+        assert a.model_copy(update={"tipping_points": [], "info_values": []}) == b
+    assert quick.win_rate_delta == full.win_rate_delta
+    assert quick.winner_changed == full.winner_changed

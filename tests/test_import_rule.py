@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).parent.parent / "src" / "quanheng"
-OUTER_LAYERS = {"llm", "server"}
+# The command line and `python -m quanheng` are entry points: outer layers like the server.
+OUTER_LAYERS = {"llm", "server", "cli.py", "__main__.py"}
 FORBIDDEN_TOP = {
     "openai",
     "anthropic",
@@ -17,7 +18,7 @@ FORBIDDEN_TOP = {
     "uvicorn",
     "socket",
 }
-FORBIDDEN_PREFIX = ("quanheng.llm", "quanheng.server")
+FORBIDDEN_PREFIX = ("quanheng.llm", "quanheng.server", "quanheng.cli")
 
 
 def package_of(path: Path) -> str:
@@ -82,6 +83,8 @@ def test_engine_does_not_import_outer_layers_or_network() -> None:
         ("def f():\n    from .llm import draft", "quanheng"),
         ("import requests", "quanheng"),
         ("from socket import create_connection", "quanheng.choice"),
+        ("from quanheng.cli import main", "quanheng"),
+        ("from . import cli", "quanheng"),
     ],
 )
 def test_checker_flags_outer_layers_and_network(source: str, package: str) -> None:

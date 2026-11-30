@@ -1,0 +1,225 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import type { Num } from "./model/draft";
+import { inputText, parseNumber } from "./model/format";
+import { zh } from "./zh";
+
+// ---------- segmented control ----------
+
+export interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+  disabled?: boolean;
+}
+
+export function Segmented<T extends string>(props: {
+  options: SegmentOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  label: string;
+  small?: boolean;
+}) {
+  const index = Math.max(
+    0,
+    props.options.findIndex((o) => o.value === props.value),
+  );
+  const n = props.options.length;
+  return (
+    <div className={`segmented${props.small ? " segmented-small" : ""}`} role="group" aria-label={props.label}>
+      <span
+        className="segmented-thumb"
+        aria-hidden
+        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(${index * 100}%)` }}
+      />
+      {props.options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === props.value}
+          disabled={o.disabled}
+          onClick={() => props.onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- number field ----------
+
+/**
+ * A number input that keeps what the person is typing while they type, reports every valid
+ * number as it changes, and on blur reports the value it had at focus and the value it ends with.
+ */
+export function NumberField(props: {
+  value: Num;
+  onChange: (value: Num) => void;
+  onCommit?: (before: Num, after: Num) => void;
+  label: string;
+  placeholder?: string;
+  invalid?: boolean;
+  className?: string;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const atFocus = useRef<Num>(null);
+  const text = editing ?? inputText(props.value);
+  const notNumber = editing !== null && editing.trim() !== "" && parseNumber(editing) === null;
+  return (
+    <input
+      className={`field field-boxed field-number ${props.className ?? ""}`}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
+      aria-label={props.label}
+      aria-invalid={props.invalid || notNumber}
+      title={notNumber ? zh.notNumber : undefined}
+      placeholder={props.placeholder}
+      value={text}
+      onFocus={(e) => {
+        atFocus.current = props.value;
+        setEditing(inputText(props.value));
+        e.currentTarget.select();
+      }}
+      onChange={(e) => {
+        setEditing(e.target.value);
+        props.onChange(parseNumber(e.target.value));
+      }}
+      onBlur={() => {
+        setEditing(null);
+        props.onCommit?.(atFocus.current, props.value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+// ---------- switch ----------
+
+export function Switch(props: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      className="switch"
+      aria-label={props.label}
+      checked={props.checked}
+      onChange={(e) => props.onChange(e.target.checked)}
+    />
+  );
+}
+
+// ---------- section ----------
+
+export function Section(props: {
+  title?: ReactNode;
+  aside?: ReactNode;
+  lead?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+  id?: string;
+}) {
+  const headingId = useId();
+  return (
+    <section className="section" aria-labelledby={props.title ? headingId : undefined} id={props.id}>
+      {(props.title || props.aside) && (
+        <div className="section-header">
+          {props.title && <h2 id={headingId}>{props.title}</h2>}
+          {props.aside}
+        </div>
+      )}
+      {props.lead && <p className="section-lead">{props.lead}</p>}
+      {props.children}
+      {props.footer && <div className="section-footer">{props.footer}</div>}
+    </section>
+  );
+}
+
+// ---------- navigation bar ----------
+
+export function NavBar(props: { back?: { label: string; onClick: () => void }; center?: ReactNode; end?: ReactNode }) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <header className="navbar" data-scrolled={scrolled}>
+      <div className="navbar-inner">
+        <div>
+          {props.back && (
+            <button type="button" className="navbar-back" onClick={props.back.onClick}>
+              {props.back.label}
+            </button>
+          )}
+        </div>
+        <div className="navbar-center">{props.center}</div>
+        <div className="navbar-end">{props.end}</div>
+      </div>
+    </header>
+  );
+}
+
+// ---------- toasts ----------
+
+interface ToastItem {
+  id: number;
+  message: string;
+  shown: boolean;
+}
+
+const ToastContext = createContext<(message: string) => void>(() => {});
+
+export function useToast() {
+  return useContext(ToastContext);
+}
+
+export function ToastProvider(props: { children: ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const next = useRef(1);
+  const show = useCallback((message: string) => {
+    const id = next.current++;
+    setItems((list) => [...list.filter((t) => t.shown).slice(-1), { id, message, shown: true }]);
+    window.setTimeout(() => {
+      setItems((list) => list.map((t) => (t.id === id ? { ...t, shown: false } : t)));
+      window.setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), 220);
+    }, 2800);
+  }, []);
+  return (
+    <ToastContext.Provider value={show}>
+      {props.children}
+      <div className="toast-host" role="status" aria-live="polite">
+        {items.map((t) => (
+          <div key={t.id} className="toast" data-state={t.shown ? "shown" : "hidden"}>
+            {t.message}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+// ---------- spinner ----------
+
+export function Loading(props: { label: string }) {
+  return (
+    <div className="center-state" role="status">
+      <div className="spinner" aria-hidden />
+      <div>{props.label}</div>
+    </div>
+  );
+}
