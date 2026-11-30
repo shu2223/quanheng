@@ -236,3 +236,119 @@ RULE_TEXT: dict[str, tuple[str, str]] = {
         "没有资料，参照值就只有作者自己的理由可看",
     ),
 }
+
+# ---- 发现里用到的名字 ----
+WHOLE_FILE = "（整份文件）"
+JSON_TYPE_NAMES = {
+    "object": "对象",
+    "list": "列表",
+    "string": "字符串",
+    "number": "数字",
+    "boolean": "布尔值",
+    "null": "null",
+}
+
+# ---- 读取阶段 ----
+INTERNAL = "校验器内部出错（{kind}），没能完成校验。"
+INTERNAL_FIX = "这不是文件的问题，而是权衡的缺陷。请连同这份文件一起报告。"
+UNREADABLE = "读不了这个文件：{reason}。"
+UNREADABLE_FIX = "检查路径对不对、它是不是一个文件、有没有读取权限。这不是文件内容的问题。"
+UNREADABLE_NOT_FOUND = "找不到这个文件"
+UNREADABLE_IS_DIRECTORY = "这是一个文件夹，不是文件"
+UNREADABLE_NO_PERMISSION = "没有读取权限"
+UNREADABLE_OTHER = "系统拒绝了读取（{kind}）"
+
+TOO_LARGE = "文件有 {size:,} 字节，超过了 {limit:,} 字节的上限。"
+TOO_LARGE_FIX = "精简内容。最占地方的通常是引文的原句和过长的说明文字。"
+EMPTY = "文件是空的。"
+BLANK = "文件里只有空白。"
+EMPTY_FIX = "写入问题文件的内容：最外层是一个 JSON 对象，字段见规范。"
+NOT_UTF8 = "文件不是 UTF-8 编码：从第 {offset} 个字节（从 0 数起）开始读不出来。"
+NOT_UTF8_LOOKS_LIKE = "文件不是 UTF-8 编码，看起来是 {encoding}。"
+NOT_UTF8_FIX = "用 UTF-8 编码重新保存这个文件。"
+
+BAD_JSON = "不是合法的 JSON：第 {line} 行第 {column} 列，{problem}。"
+BAD_JSON_CAUSES = "最可能的原因：{causes}。"
+BAD_JSON_FIX = "只写严格的 JSON：键和字符串都用双引号，不写注释，最后一项后面不加逗号。"
+# 解析器的英文报错（开头的几个词） -> 中文说明
+JSON_PROBLEMS = {
+    "Expecting property name enclosed in double quotes": "这里应该是一个用双引号括起来的键",
+    "Expecting ',' delimiter": "这里少了一个逗号，或者前面的括号、引号没有配对",
+    "Expecting ':' delimiter": "键的后面少了冒号",
+    "Expecting value": "这里应该是一个值",
+    "Extra data": "JSON 已经结束，后面还有多余的内容",
+    "Unterminated string starting at": "从这里开始的字符串没有结束，少了收尾的双引号",
+    "Invalid control character at": "字符串里有没有转义的控制字符",
+    "Invalid \\escape": "字符串里有 JSON 不认识的反斜杠转义",
+    "Invalid \\uXXXX escape": "字符串里的反斜杠 u 后面必须是四位十六进制数字",
+    "Illegal trailing comma before end of object": "最后一项的后面多了一个逗号",
+    "Illegal trailing comma before end of array": "最后一项的后面多了一个逗号",
+}
+JSON_PROBLEM_UNKNOWN = "解析器在这里读不下去了"
+JSON_PROBLEM_ENDS_EARLY = "文件到这里就没有了，但 JSON 还没有结束，括号或引号没有配对"
+JSON_PROBLEM_CONSTANT = "这里写了 {name}"
+# （原因，改法）
+JSON_HINT_FENCE = (
+    "文件外面包着 Markdown 代码块（```）",
+    "去掉 ``` 所在的那几行，文件里只留从 { 到 } 的内容。",
+)
+JSON_HINT_TEXT_BEFORE = (
+    "{ 之前有不属于 JSON 的文字",
+    "删掉 { 之前的文字，文件必须从 { 开始。",
+)
+JSON_HINT_TEXT_AFTER = (
+    "JSON 结束之后还有别的内容",
+    "删掉最后一个 } 之后的全部内容。",
+)
+JSON_HINT_COMMENT = (
+    "写了注释（// 或 /* */），JSON 里不能有注释",
+    "删掉注释。想留下的说明写进相应的文字字段。",
+)
+JSON_HINT_TRAILING_COMMA = (
+    "最后一项的后面多了一个逗号",
+    "删掉 } 或 ] 前面的那个逗号。",
+)
+JSON_HINT_SINGLE_QUOTE = (
+    "用了单引号",
+    "键和字符串一律用双引号。",
+)
+JSON_HINT_PYTHON = (
+    "用了 Python 的写法（True、False、None）",
+    "布尔值写成小写的 true、false。问题文件里不用 null，不需要的字段直接省略。",
+)
+JSON_HINT_CONSTANT = (
+    "写了 NaN 或 Infinity，它们不是 JSON 的数字",
+    "换成一个具体的、有限的数字；没有合适的数就不要写这个字段。",
+)
+JSON_HINT_UNQUOTED_KEY = (
+    "键没有加双引号",
+    '每个键都写成 "键": 值 的样子。',
+)
+JSON_HINT_NEWLINE = (
+    "字符串中间直接换了行",
+    "字符串里的换行写成 \\n，整个字符串保持在同一行。",
+)
+JSON_HINT_TAB = (
+    "字符串里有制表符",
+    "把制表符换成空格。",
+)
+JSON_HINT_TRUNCATED = (
+    "文件没有写完，或者被截断了",
+    "补全后面的内容，让每个 {、[ 和双引号都有配对的收尾。",
+)
+
+NOT_OBJECT = "最外层是{actual}，不是对象。"
+NOT_OBJECT_FIX = "把全部内容放进一对花括号 { } 里，字段直接写在这个对象上。"
+NOT_OBJECT_WRAPPED_FIX = "去掉最外面的 [ ]，文件的最外层就是那个对象本身。"
+DUPLICATE_KEY = "键 {key} 在同一个对象里出现了 {count} 次。"
+DUPLICATE_KEY_FIX = "只保留一个。要写多项内容时用列表。"
+TOO_DEEP = "嵌套超过了 {limit} 层（第 {line} 行）。"
+TOO_DEEP_FIX = "规范定义的结构只有几层。检查括号有没有写错，或者是不是把别的内容整个塞了进来。"
+NUMBER_TOO_LONG = "第 {line} 行有一个数字写了 {length} 个字符，超过了 {limit} 个。"
+NUMBER_TOO_LONG_FIX = "写成位数合理的数字，例如 70000 或 0.35。"
+LONE_SURROGATE_VALUE = "这段文字里有孤立的代理字符 {char}。"
+LONE_SURROGATE_KEY = "这个键里有孤立的代理字符 {char}。"
+LONE_SURROGATE_FIX = (
+    "删掉它，或者换成完整的字符。代理字符必须成对出现，例如 \\uD83D\\uDE00 合起来才是一个字符；"
+    "直接写出那个字符最保险。"
+)
