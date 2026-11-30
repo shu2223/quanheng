@@ -133,6 +133,8 @@ def _bad_json(text: str, exc: json.JSONDecodeError | _ConstantError) -> Finding:
             problem = zh.JSON_PROBLEM_ENDS_EARLY
 
     fenced = stripped.startswith("```") or stripped.endswith("```")
+    if "\x00" in text:
+        hints.append(zh.JSON_HINT_NUL)
     if fenced:
         hints.append(zh.JSON_HINT_FENCE)
     elif stripped[:1] not in ("{", "[") and "{" in stripped:

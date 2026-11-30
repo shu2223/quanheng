@@ -332,6 +332,10 @@ JSON_HINT_TAB = (
     "字符串里有制表符",
     "把制表符换成空格。",
 )
+JSON_HINT_NUL = (
+    "文件里有空字符（U+0000），多半是按 UTF-16 或 UTF-32 保存的",
+    "用 UTF-8 编码重新保存这个文件。",
+)
 JSON_HINT_TRUNCATED = (
     "文件没有写完，或者被截断了",
     "补全后面的内容，让每个 {、[ 和双引号都有配对的收尾。",
@@ -736,6 +740,7 @@ BAD_TYPICAL_FIX = (
 
 UNKNOWN_SOURCE = "引文指向的资料 {actual} 不在资料清单里。"
 UNKNOWN_SOURCE_FIX = "在 sources 里补上这条资料，或者把 source 改成已有的标识：{known}。"
+KNOWN_MORE = "{listed} 等 {count} 个"
 UNKNOWN_SOURCE_NONE_FIX = "资料清单是空的。在 sources 里补上这条资料，或者删掉这条引文。"
 BAD_URL = "网址 {actual} 不是以 http:// 或 https:// 开头的。"
 EMPTY_URL = "网址是空的。"

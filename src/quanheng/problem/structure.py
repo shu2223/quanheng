@@ -153,8 +153,8 @@ def _extra(loc: Loc, owner: type[Model] | None, data: dict[str, Any], version: s
     message = zh.EXTRA.format(name=chars.show(name), version=version)
     lowered = name.lower()
     owner_name = owner.__name__ if owner else ""
-    parent = _at(data, loc[:-1])
-    present = set(parent) if isinstance(parent, dict) else set()
+    found = _at(data, loc[:-1])
+    parent: dict[str, Any] = found if isinstance(found, dict) else {}
     allowed = list(owner.model_fields) if owner else []
 
     target = zh.FIELD_ALIASES.get(f"{owner_name}.{lowered}")
@@ -162,11 +162,11 @@ def _extra(loc: Loc, owner: type[Model] | None, data: dict[str, Any], version: s
     if f"{owner_name}.{lowered}" == zh.EXTRA_LEVEL_VALUE:
         hint = next(text for names, text in zh.EXTRA_HINTS if "score" in names)
     if target is None and hint is None:
-        missing = [field for field in allowed if field not in present]
+        missing = [field for field in allowed if field not in parent]
         close = difflib.get_close_matches(lowered, missing, n=1, cutoff=0.8)
         target = close[0] if close else None
 
-    if target is not None and target in present:
+    if target is not None and target in parent:
         fix = zh.EXTRA_DUPLICATE_OF_FIX.format(target=target, name=chars.show(name))
     elif target is not None:
         fix = zh.EXTRA_RENAME_FIX.format(target=target)
@@ -280,10 +280,13 @@ def validate(data: dict[str, Any]) -> tuple[ProblemFile | None, list[Finding]]:
     try:
         problem = model.model_validate(data)
     except ValidationError as exc:
-        located = [_translate(error, data, model, version) for error in exc.errors()]
+        errors = exc.errors(include_url=False, include_context=False)
+        located = [_translate(error, data, model, version) for error in errors]
     # Optional fields are left out, never set to null, so that a file has one way to be written.
+    # A null at or under a place that already has a finding is not reported a second time.
+    reported = {loc for loc, _ in located}
     for loc in _nulls(data):
-        if not any(loc[: len(seen)] == seen for seen, _ in located):
+        if not any(loc[:length] in reported for length in range(1, len(loc) + 1)):
             located.append((loc, finding("P106", loc_text(loc), zh.NULL_VALUE, zh.NULL_FIX)))
     if located:
         return None, [found for _, found in located]

@@ -2,6 +2,7 @@
 
 One function per rule, listed in `CHECKS`. A function yields the place, the message and the
 fix; the rule id is attached here, so no function can report under another rule's number.
+The file is walked once into a `Subject`, which every rule then reads.
 """
 
 import datetime
@@ -18,7 +19,6 @@ from quanheng.problem.reading import Loc
 from quanheng.problem.rules import Finding, finding, loc_text
 
 Issue = tuple[Loc, str, str]  # where, what is wrong, how to fix it
-Check = Callable[[ProblemFile], Iterator[Issue]]
 
 _PROBLEM_ID = re.compile(limits.PROBLEM_ID_PATTERN)
 _IDENTIFIER = re.compile(limits.IDENTIFIER_PATTERN)
@@ -26,7 +26,8 @@ _DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 _NOT_ID_CHAR = re.compile(r"[^a-z0-9-]")
 _NOT_LOWER_ID_CHAR = re.compile(r"[^A-Za-z0-9-]")  # capitals get a message of their own
 _NOT_IDENTIFIER_CHAR = re.compile(r"[^A-Za-z0-9_-]")
-_MAX_SHOWN = 3  # how many offending characters or known ids a message lists
+_MAX_SHOWN = 3  # how many offending characters a message lists
+_MAX_KNOWN = 10  # how many identifiers a fix offers before it says "and N more"
 
 
 @dataclass(frozen=True)
@@ -38,9 +39,19 @@ class Leaf:
     value: Any  # a string, a number, a boolean, None, or a list (then its items follow)
 
 
+_FIELDS: dict[type[Model], tuple[tuple[str, str], ...]] = {}
+
+
+def _fields(cls: type[Model]) -> tuple[tuple[str, str], ...]:
+    """The fields of a class with their keys, looked up once per class."""
+    if cls not in _FIELDS:
+        _FIELDS[cls] = tuple((name, f"{cls.__name__}.{name}") for name in cls.model_fields)
+    return _FIELDS[cls]
+
+
 def _leaves(node: Model, loc: Loc = ()) -> Iterator[Leaf]:
-    for name in type(node).model_fields:
-        yield from _visit(getattr(node, name), (*loc, name), f"{type(node).__name__}.{name}")
+    for name, key in _fields(type(node)):
+        yield from _visit(getattr(node, name), (*loc, name), key)
 
 
 def _visit(value: Any, loc: Loc, key: str) -> Iterator[Leaf]:
@@ -53,10 +64,20 @@ def _visit(value: Any, loc: Loc, key: str) -> Iterator[Leaf]:
             yield from _visit(item, (*loc, i), key)
 
 
-def _texts(problem: ProblemFile) -> Iterator[tuple[Leaf, limits.Text]]:
-    for leaf in _leaves(problem):
-        if isinstance(leaf.value, str) and leaf.key in limits.TEXTS:
-            yield leaf, limits.TEXTS[leaf.key]
+@dataclass(frozen=True)
+class Subject:
+    """A problem file together with every value in it, walked once for all the rules."""
+
+    problem: ProblemFile
+    leaves: tuple[Leaf, ...]
+
+    def texts(self) -> Iterator[tuple[Leaf, limits.Text]]:
+        for leaf in self.leaves:
+            if isinstance(leaf.value, str) and leaf.key in limits.TEXTS:
+                yield leaf, limits.TEXTS[leaf.key]
+
+
+Check = Callable[[Subject], Iterator[Issue]]
 
 
 def _number(value: float) -> str:
@@ -70,14 +91,26 @@ def _shown(values: list[str]) -> str:
     return zh.LIST_SEPARATOR.join(chars.show(v) for v in values)
 
 
+def _known(values: list[str]) -> str:
+    """Identifiers an author may point at; a long list is cut so that a message stays short."""
+    listed = _shown(values[:_MAX_KNOWN])
+    if len(values) > _MAX_KNOWN:
+        return zh.KNOWN_MORE.format(listed=listed, count=len(values))
+    return listed
+
+
 def _numbers(problem: ProblemFile) -> Iterator[tuple[int, Criterion, NumberInput]]:
     for i, criterion in enumerate(problem.criteria):
         if isinstance(criterion.input, NumberInput):
             yield i, criterion, criterion.input
 
 
-def _first(problem: ProblemFile, criterion_id: str) -> Criterion | None:
-    return next((c for c in problem.criteria if c.id == criterion_id), None)
+def _by_id(problem: ProblemFile) -> dict[str, Criterion]:
+    """Criteria by identifier; when an identifier is repeated (P204), the first one counts."""
+    found: dict[str, Criterion] = {}
+    for criterion in problem.criteria:
+        found.setdefault(criterion.id, criterion)
+    return found
 
 
 # ---- 标识 ----
@@ -103,7 +136,8 @@ def _id_problems(value: str, low: int, high: int, bad: re.Pattern[str]) -> list[
     return problems
 
 
-def _p201(problem: ProblemFile) -> Iterator[Issue]:
+def _p201(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     value = problem.id
     if _PROBLEM_ID.fullmatch(value):
         return
@@ -119,14 +153,15 @@ def _p201(problem: ProblemFile) -> Iterator[Issue]:
     yield ("id",), message, fix
 
 
-def _p202(problem: ProblemFile) -> Iterator[Issue]:
+def _p202(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     if problem.version < limits.MIN_VERSION:
         message = zh.VERSION_TOO_SMALL.format(actual=problem.version, low=limits.MIN_VERSION)
         yield ("version",), message, zh.VERSION_TOO_SMALL_FIX
 
 
-def _p203(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf in _leaves(problem):
+def _p203(subject: Subject) -> Iterator[Issue]:
+    for leaf in subject.leaves:
         if leaf.key not in limits.IDENTIFIER_FIELDS or _IDENTIFIER.fullmatch(leaf.value):
             continue
         problems = _id_problems(leaf.value, 1, limits.IDENTIFIER_MAX, _NOT_IDENTIFIER_CHAR)
@@ -166,7 +201,8 @@ def _repeats(group: list[tuple[Loc, str]]) -> Iterator[tuple[Loc, str, Loc]]:
             first[value] = loc
 
 
-def _p204(problem: ProblemFile) -> Iterator[Issue]:
+def _p204(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     groups = list(_groups(problem, "id", "id"))
     groups.append([(("sources", i, "id"), s.id) for i, s in enumerate(problem.sources)])
     for group in groups:
@@ -175,7 +211,8 @@ def _p204(problem: ProblemFile) -> Iterator[Issue]:
             yield loc, message, zh.DUPLICATE_ID_FIX
 
 
-def _p205(problem: ProblemFile) -> Iterator[Issue]:
+def _p205(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     for group in _groups(problem, "name", "label"):
         # A blank name is P301's business; two blanks are not also duplicates.
         named = [(loc, value.strip()) for loc, value in group if value.strip()]
@@ -187,8 +224,8 @@ def _p205(problem: ProblemFile) -> Iterator[Issue]:
 # ---- 文字 ----
 
 
-def _p301(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf, spec in _texts(problem):
+def _p301(subject: Subject) -> Iterator[Issue]:
+    for leaf, spec in subject.texts():
         if spec.required and not leaf.value.strip():
             doc = zh.FIELD_DOCS[leaf.key]
             in_list = isinstance(leaf.loc[-1], int)
@@ -196,8 +233,8 @@ def _p301(problem: ProblemFile) -> Iterator[Issue]:
             yield leaf.loc, zh.BLANK_TEXT if leaf.value else zh.EMPTY_TEXT, fix
 
 
-def _p302(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf, spec in _texts(problem):
+def _p302(subject: Subject) -> Iterator[Issue]:
+    for leaf, spec in subject.texts():
         if len(leaf.value) > spec.max_len:
             message = zh.TOO_LONG.format(length=len(leaf.value), limit=spec.max_len)
             hint = zh.TOO_LONG_HINTS.get(leaf.key, "")
@@ -209,8 +246,8 @@ def _describe(char: str) -> str:
     return zh.CHAR_DESCRIBED.format(code=chars.code_point(char), name=name)
 
 
-def _p303(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf, spec in _texts(problem):
+def _p303(subject: Subject) -> Iterator[Issue]:
+    for leaf, spec in subject.texts():
         # A line break is fine in a multi-line text and is P304's business in a single-line one.
         text = leaf.value.replace("\n", "")
         if not spec.multiline:
@@ -224,8 +261,8 @@ def _p303(problem: ProblemFile) -> Iterator[Issue]:
         yield leaf.loc, zh.BAD_CHARS.format(chars=listed), zh.BAD_CHARS_FIX
 
 
-def _p304(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf, spec in _texts(problem):
+def _p304(subject: Subject) -> Iterator[Issue]:
+    for leaf, spec in subject.texts():
         if not spec.multiline and ("\n" in leaf.value or "\r" in leaf.value):
             yield leaf.loc, zh.NEWLINE_IN_SINGLE_LINE, zh.NEWLINE_IN_SINGLE_LINE_FIX
 
@@ -233,7 +270,8 @@ def _p304(problem: ProblemFile) -> Iterator[Issue]:
 # ---- 数量 ----
 
 
-def _p401(problem: ProblemFile) -> Iterator[Issue]:
+def _p401(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     low, high = limits.COUNTS["ProblemFile.criteria"]
     count = len(problem.criteria)
     if count < low:
@@ -243,9 +281,9 @@ def _p401(problem: ProblemFile) -> Iterator[Issue]:
         yield ("criteria",), zh.TOO_MANY_CRITERIA.format(count=count, high=high), fix
 
 
-def _p402(problem: ProblemFile) -> Iterator[Issue]:
+def _p402(subject: Subject) -> Iterator[Issue]:
     low, high = limits.COUNTS["LevelsInput.levels"]
-    for leaf in _leaves(problem):
+    for leaf in subject.leaves:
         if leaf.key != "LevelsInput.levels" or not isinstance(leaf.value, list):
             continue
         count = len(leaf.value)
@@ -256,9 +294,9 @@ def _p402(problem: ProblemFile) -> Iterator[Issue]:
             yield leaf.loc, message, zh.TOO_MANY_LEVELS_FIX
 
 
-def _p403(problem: ProblemFile) -> Iterator[Issue]:
+def _p403(subject: Subject) -> Iterator[Issue]:
     own_rule = ("ProblemFile.criteria", "LevelsInput.levels")  # P401 and P402
-    for leaf in _leaves(problem):
+    for leaf in subject.leaves:
         if not isinstance(leaf.value, list) or leaf.key in own_rule:
             continue
         limit = limits.COUNTS[leaf.key][1] if leaf.key in limits.COUNTS else None
@@ -267,7 +305,8 @@ def _p403(problem: ProblemFile) -> Iterator[Issue]:
             yield leaf.loc, message, zh.TOO_MANY_ITEMS_FIX.format(limit=limit)
 
 
-def _p404(problem: ProblemFile) -> Iterator[Issue]:
+def _p404(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     if len(problem.scope.applies_to) < limits.COUNTS["Scope.applies_to"][0]:
         yield ("scope", "applies_to"), zh.NO_APPLIES_TO, zh.NO_APPLIES_TO_FIX
 
@@ -279,8 +318,8 @@ def _in_range(value: float) -> bool:
     return math.isfinite(value) and abs(value) <= limits.MAX_ABS_NUMBER
 
 
-def _p501(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf in _leaves(problem):
+def _p501(subject: Subject) -> Iterator[Issue]:
+    for leaf in subject.leaves:
         value = leaf.value
         if isinstance(value, bool) or not isinstance(value, int | float) or _in_range(value):
             continue
@@ -291,7 +330,8 @@ def _p501(problem: ProblemFile) -> Iterator[Issue]:
             yield leaf.loc, zh.NUMBER_NOT_FINITE, fix
 
 
-def _p502(problem: ProblemFile) -> Iterator[Issue]:
+def _p502(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     for i, _, number in _numbers(problem):
         bad, good = number.bad.value, number.good.value
         if _in_range(bad) and _in_range(good) and bad == good:
@@ -299,7 +339,8 @@ def _p502(problem: ProblemFile) -> Iterator[Issue]:
             yield ("criteria", i, "input"), message, zh.SAME_ANCHORS_FIX
 
 
-def _p503(problem: ProblemFile) -> Iterator[Issue]:
+def _p503(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     for i, _, number in _numbers(problem):
         typical = number.typical
         if typical is None or not (_in_range(typical.low) and _in_range(typical.high)):
@@ -322,19 +363,22 @@ def _quotes(problem: ProblemFile) -> Iterator[tuple[Loc, Quote]]:
                 yield ("criteria", i, "input", name, "basis", "quotes", j), quote
 
 
-def _p601(problem: ProblemFile) -> Iterator[Issue]:
-    known = [source.id for source in problem.sources]
+def _p601(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
+    known = list(dict.fromkeys(source.id for source in problem.sources))
+    fix = zh.UNKNOWN_SOURCE_NONE_FIX
+    if known:
+        fix = zh.UNKNOWN_SOURCE_FIX.format(known=_known(known))
+    listed = set(known)
     for loc, quote in _quotes(problem):
-        if quote.source in known:
+        if quote.source in listed:
             continue
-        fix = zh.UNKNOWN_SOURCE_NONE_FIX
-        if known:
-            fix = zh.UNKNOWN_SOURCE_FIX.format(known=_shown(known[:_MAX_SHOWN]))
         message = zh.UNKNOWN_SOURCE.format(actual=chars.show(quote.source))
         yield (*loc, "source"), message, fix
 
 
-def _p602(problem: ProblemFile) -> Iterator[Issue]:
+def _p602(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     for i, source in enumerate(problem.sources):
         if source.url is None or source.url.startswith(limits.URL_PREFIXES):
             continue
@@ -352,8 +396,8 @@ def _date(text: str) -> datetime.date | None:
         return None
 
 
-def _p603(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf in _leaves(problem):
+def _p603(subject: Subject) -> Iterator[Issue]:
+    for leaf in subject.leaves:
         if leaf.key not in limits.DATE_FIELDS or _date(leaf.value) is not None:
             continue
         shown = chars.show(leaf.value)
@@ -363,7 +407,8 @@ def _p603(problem: ProblemFile) -> Iterator[Issue]:
             yield leaf.loc, zh.BAD_DATE_FORMAT.format(actual=shown), zh.BAD_DATE_FORMAT_FIX
 
 
-def _p604(problem: ProblemFile) -> Iterator[Issue]:
+def _p604(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     created = _date(problem.authoring.created)
     if created is None:
         return
@@ -379,30 +424,36 @@ def _p604(problem: ProblemFile) -> Iterator[Issue]:
 # ---- 引用关系 ----
 
 
-def _p701(problem: ProblemFile) -> Iterator[Issue]:
+def _p701(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     numbers = [criterion.id for _, criterion, _ in _numbers(problem)]
+    fix = zh.NO_NUMBER_CRITERIA_FIX
+    if numbers:
+        fix = zh.UNKNOWN_CONSTRAINT_CRITERION_FIX.format(known=_known(numbers))
+    criteria = _by_id(problem)
     for i, constraint in enumerate(problem.constraints):
-        if _first(problem, constraint.criterion) is None:
-            fix = zh.NO_NUMBER_CRITERIA_FIX
-            if numbers:
-                fix = zh.UNKNOWN_CONSTRAINT_CRITERION_FIX.format(known=_shown(numbers))
+        if constraint.criterion not in criteria:
             message = zh.UNKNOWN_CONSTRAINT_CRITERION.format(
                 actual=chars.show(constraint.criterion)
             )
             yield ("constraints", i, "criterion"), message, fix
 
 
-def _p702(problem: ProblemFile) -> Iterator[Issue]:
+def _p702(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
+    criteria = _by_id(problem)
     for i, constraint in enumerate(problem.constraints):
-        criterion = _first(problem, constraint.criterion)
+        criterion = criteria.get(constraint.criterion)
         if criterion is not None and isinstance(criterion.input, LevelsInput):
             message = zh.CONSTRAINT_ON_LEVELS.format(actual=chars.show(constraint.criterion))
             yield ("constraints", i, "criterion"), message, zh.CONSTRAINT_ON_LEVELS_FIX
 
 
-def _p703(problem: ProblemFile) -> Iterator[Issue]:
+def _p703(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
+    criteria = _by_id(problem)
     for i, constraint in enumerate(problem.constraints):
-        criterion = _first(problem, constraint.criterion)
+        criterion = criteria.get(constraint.criterion)
         if criterion is None or not isinstance(criterion.input, NumberInput):
             continue
         bad, good = criterion.input.bad.value, criterion.input.good.value
@@ -424,7 +475,8 @@ def _p703(problem: ProblemFile) -> Iterator[Issue]:
             yield ("constraints", i, "op"), message, fix
 
 
-def _p704(problem: ProblemFile) -> Iterator[Issue]:
+def _p704(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     group: list[tuple[Loc, str]] = [
         (("constraints", i), c.criterion) for i, c in enumerate(problem.constraints)
     ]
@@ -433,17 +485,19 @@ def _p704(problem: ProblemFile) -> Iterator[Issue]:
         yield (*loc, "criterion"), message, zh.SECOND_CONSTRAINT_FIX
 
 
-def _p705(problem: ProblemFile) -> Iterator[Issue]:
-    known = [criterion.id for criterion in problem.criteria]
+def _p705(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
+    criteria = _by_id(problem)
+    fix = zh.UNKNOWN_DEPENDENCY_CRITERION_FIX.format(known=_known(list(criteria)))
     for i, dependency in enumerate(problem.dependencies):
         for j, criterion_id in enumerate(dependency.criteria):
-            if criterion_id not in known:
+            if criterion_id not in criteria:
                 message = zh.UNKNOWN_DEPENDENCY_CRITERION.format(actual=chars.show(criterion_id))
-                fix = zh.UNKNOWN_DEPENDENCY_CRITERION_FIX.format(known=_shown(known))
                 yield ("dependencies", i, "criteria", j), message, fix
 
 
-def _p706(problem: ProblemFile) -> Iterator[Issue]:
+def _p706(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     for i, dependency in enumerate(problem.dependencies):
         first, second = dependency.criteria
         if first == second:
@@ -451,7 +505,8 @@ def _p706(problem: ProblemFile) -> Iterator[Issue]:
             yield ("dependencies", i, "criteria"), message, zh.SELF_DEPENDENCY_FIX
 
 
-def _p707(problem: ProblemFile) -> Iterator[Issue]:
+def _p707(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     seen: dict[frozenset[str], int] = {}
     for i, dependency in enumerate(problem.dependencies):
         pair = frozenset(dependency.criteria)
@@ -472,7 +527,8 @@ def _p707(problem: ProblemFile) -> Iterator[Issue]:
 # ---- 提醒 ----
 
 
-def _p901(problem: ProblemFile) -> Iterator[Issue]:
+def _p901(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     count = len(problem.criteria)
     # More than the hard limit is P401, an error; one message about the count is enough.
     if limits.WARN_CRITERIA_ABOVE < count <= limits.COUNTS["ProblemFile.criteria"][1]:
@@ -480,7 +536,8 @@ def _p901(problem: ProblemFile) -> Iterator[Issue]:
         yield ("criteria",), message, zh.MANY_CRITERIA_FIX
 
 
-def _p902(problem: ProblemFile) -> Iterator[Issue]:
+def _p902(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     quoted = {quote.source for _, quote in _quotes(problem)}
     for i, source in enumerate(problem.sources):
         if source.id not in quoted:
@@ -488,20 +545,22 @@ def _p902(problem: ProblemFile) -> Iterator[Issue]:
             yield ("sources", i), message, zh.UNUSED_SOURCE_FIX
 
 
-def _p903(problem: ProblemFile) -> Iterator[Issue]:
+def _p903(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     if not problem.excluded:
         yield ("excluded",), zh.NOTHING_EXCLUDED, zh.NOTHING_EXCLUDED_FIX
 
 
-def _p904(problem: ProblemFile) -> Iterator[Issue]:
-    for leaf in _leaves(problem):
+def _p904(subject: Subject) -> Iterator[Issue]:
+    for leaf in subject.leaves:
         if leaf.key in limits.KEYWORD_FIELDS and isinstance(leaf.value, str):
             words = [word for word in zh.RANKING_WORDS if word in leaf.value]
             if words:
                 yield leaf.loc, zh.RANKING_WORD.format(words=_shown(words)), zh.RANKING_WORD_FIX
 
 
-def _p905(problem: ProblemFile) -> Iterator[Issue]:
+def _p905(subject: Subject) -> Iterator[Issue]:
+    problem = subject.problem
     if not problem.sources:
         yield ("sources",), zh.NO_SOURCES, zh.NO_SOURCES_FIX
 
@@ -544,8 +603,9 @@ CHECKS: dict[str, Check] = {
 
 def check_content(problem: ProblemFile) -> list[Finding]:
     """The findings of every content rule, in rule order."""
+    subject = Subject(problem, tuple(_leaves(problem)))
     return [
         finding(rule_id, loc_text(loc), message, fix)
         for rule_id, check in CHECKS.items()
-        for loc, message, fix in check(problem)
+        for loc, message, fix in check(subject)
     ]

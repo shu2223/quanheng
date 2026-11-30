@@ -105,6 +105,12 @@ def test_utf16_and_utf32_are_named(encoding: str) -> None:
     assert "UTF-16" in found.message or "UTF-32" in found.message
 
 
+def test_ascii_saved_as_utf16_without_a_bom_is_named_too() -> None:
+    # 每个字节都是合法的 UTF-8，所以读得进来，只是到处是空字符：按 P003 报，并点出原因。
+    found = expect('{"kind": "problem"}'.encode("utf-16-le"), "P003")
+    assert "UTF-16" in found.message and "UTF-8" in found.fix
+
+
 def test_gbk_is_not_utf8() -> None:
     expect('{"名称": "房租"}'.encode("gbk"), "P001")
 
