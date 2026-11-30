@@ -13,7 +13,8 @@ Early development. Milestones (from section 12 of the design document):
 | 0 | Repository skeleton: package layout, CI, bilingual README | Install it and run the tests | Done |
 | 1a | Values and provenance, sampling, choice-model engine, CLI | Solve a hand-written decision file | Done |
 | 1b | Service layer and UI, manual form path | Complete a two-option decision in the browser | Done |
-| 1c | LLM layer: drafting, explanation, natural-language follow-up on assumptions | Start a decision from a paragraph of text | Not started |
+| 1c | Problem files: specification, checker, authoring kit, import, decisions from a problem, reuse | Have an LLM write a reusable problem file outside the app, import it, fill in your data and get a verdict | Not started |
+| 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting | Optional enhancement | Not started |
 | 2 | Timing model | Designed separately | Not started |
 | 3 | Allocation model | Designed separately | Not started |
 | 4 | File import | Designed separately | Not started |
