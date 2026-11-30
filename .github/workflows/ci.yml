@@ -20,6 +20,10 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest
+      # The checked-in authoring kit must be what the code generates.
+      - run: uv run quanheng problem kit docs/problem-kit --force
+      - run: git add --intent-to-add docs/problem-kit
+      - run: git diff --exit-code -- docs/problem-kit
 
   web:
     runs-on: ubuntu-latest

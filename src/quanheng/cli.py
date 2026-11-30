@@ -5,6 +5,7 @@ import it. The server is imported only inside ``serve`` so that solving never lo
 """
 
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -115,6 +116,10 @@ def _build_parser() -> argparse.ArgumentParser:
     check = problem.add_parser("check")
     check.add_argument("file", type=Path, metavar="FILE")
     check.add_argument("--json", action="store_true", dest="as_json")
+    problem.add_parser("schema")
+    kit = problem.add_parser("kit")
+    kit.add_argument("directory", type=Path, metavar="DIR")
+    kit.add_argument("--force", action="store_true")
     return parser
 
 
@@ -131,12 +136,26 @@ def _run(args: argparse.Namespace) -> str:
 
 
 def _problem(args: argparse.Namespace) -> int:
-    """``quanheng problem …``: exit 0 when the file has no errors, 2 otherwise."""
-    from quanheng.problem.check import check_path, render_text
+    """``quanheng problem check``, ``schema`` and ``kit``."""
+    if args.problem_command == "check":
+        from quanheng.problem.check import check_path, render_text
 
-    report = check_path(args.file)
-    print(report.model_dump_json(indent=2) if args.as_json else render_text(report))
-    return 0 if report.ok else 2
+        report = check_path(args.file)
+        print(report.model_dump_json(indent=2) if args.as_json else render_text(report))
+        return 0 if report.ok else 2  # reminders alone do not fail a file
+
+    from quanheng.problem.kit import schema, write_kit
+
+    if args.problem_command == "schema":
+        print(json.dumps(schema(), ensure_ascii=False, indent=2))
+        return 0
+    try:
+        written = write_kit(args.directory, force=args.force)
+    except (QuanhengError, OSError) as exc:
+        print(f"{zh.ERROR_PREFIX}{exc}", file=sys.stderr)
+        return 2
+    print(zh.KIT_WRITTEN.format(directory=args.directory, count=len(written)))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

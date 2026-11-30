@@ -1,0 +1,391 @@
+{
+  "kind": "problem",
+  "spec_version": "1.0",
+  "model": "choice",
+  "id": "buy-a-used-phone",
+  "version": 1,
+  "language": "zh-CN",
+  "title": "这几台二手手机买哪台？",
+  "summary": "比较几台正在出售的二手手机：价格、成色、电池、保修、容量、配件和交易保障。\n只比较这几台具体的机器，不比较型号本身的好坏。\n资料是虚构的，这份文件只用来示范一份内容较多的问题文件：七条准则，其中一条有七个档位。",
+  "scope": {
+    "applies_to": [
+      "已经选定型号，或者只在两三个你都认可的型号之间挑",
+      "有两台以上具体的在售二手机",
+      "每台候选都查得到电池健康度和保修到期日"
+    ],
+    "not_for": [
+      "比较不同型号的性能和拍照",
+      "买全新的手机",
+      "只有一台候选，想知道它值不值这个价"
+    ],
+    "assumptions": [
+      "候选都没有换过主板或屏幕；有这类维修记录的机器直接不列进来",
+      "打算至少再用两年",
+      "候选都能正常开机、联网、通话"
+    ]
+  },
+  "authoring": {
+    "author": "示例作者",
+    "created": "2026-11-30"
+  },
+  "sources": [
+    {
+      "id": "grading",
+      "title": "（虚构）二手手机成色分级标准",
+      "url": "https://example.org/used-phone-grading",
+      "publisher": "（虚构）二手交易平台",
+      "accessed": "2026-11-25"
+    },
+    {
+      "id": "battery-doc",
+      "title": "（虚构）手机电池与性能说明",
+      "url": "https://example.org/battery-and-performance",
+      "publisher": "（虚构）手机厂商支持页面",
+      "accessed": "2026-11-25"
+    },
+    {
+      "id": "price-survey",
+      "title": "（虚构）二手手机成交价调查 2026 年第三季度",
+      "url": "https://example.org/used-phone-prices-2026q3",
+      "accessed": "2026-11-26"
+    },
+    {
+      "id": "warranty",
+      "title": "（虚构）手机保修条款",
+      "url": "https://example.org/warranty-terms",
+      "accessed": "2026-11-26"
+    }
+  ],
+  "options": {
+    "noun": "手机",
+    "guidance": "每个候选是一台具体的、现在买得到的二手机，不是一个型号。\n用卖家或平台加上你自己的记号来命名，例如\"平台甲 银色那台\"。\n换过主板或屏幕、无法联网或通话的机器不要列进来。"
+  },
+  "criteria": [
+    {
+      "id": "price",
+      "name": "价格",
+      "definition": "卖家的报价相当于这个型号、这个容量现在全新官方售价的百分之几。运费算在报价里。\n用百分比而不用金额，是为了让不同型号、不同容量的候选可以放在一起比。",
+      "why": "买二手就是为了比全新便宜，便宜多少决定这笔交易划不划算。",
+      "how_to_get": "查这个型号、这个容量现在的全新官方售价，用卖家的报价（含运费）除以它，再乘以 100。\n已经停售的型号，用停售前最后的官方售价。",
+      "input": {
+        "type": "number",
+        "unit": "%",
+        "bad": {
+          "value": 80,
+          "basis": {
+            "reason": "只比全新便宜两成，再加上二手的风险，已经不划算。",
+            "quotes": [
+              {
+                "source": "price-survey",
+                "text": "上市一到两年的机型，二手成交价多为全新售价的 50% 到 75%。"
+              }
+            ]
+          }
+        },
+        "good": {
+          "value": 50,
+          "basis": {
+            "reason": "调查里常见成交价的下端。",
+            "quotes": [
+              {
+                "source": "price-survey",
+                "text": "上市一到两年的机型，二手成交价多为全新售价的 50% 到 75%。"
+              }
+            ]
+          }
+        },
+        "typical": {
+          "low": 40,
+          "high": 85,
+          "basis": {
+            "reason": "比调查里的常见区间各放宽十个百分点，把刚上市和上市较久的机型也包括进来。",
+            "quotes": [
+              {
+                "source": "price-survey",
+                "text": "上市一到两年的机型，二手成交价多为全新售价的 50% 到 75%。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "condition",
+      "name": "成色",
+      "definition": "机身外观的磨损程度：屏幕、边框、背板上的划痕、磕碰和裂痕。\n只看外观，不包括电池和功能是否正常。",
+      "why": "外观每天都看得到、摸得到，也影响以后再卖出去的价钱。",
+      "how_to_get": "对着卖家的实拍图或实物，按下面各档的说明找最接近的一档。\n卖家自己标的成色各家口径不一，以你看到的为准。",
+      "input": {
+        "type": "levels",
+        "levels": [
+          {
+            "id": "cracked",
+            "label": "有裂痕或缺角",
+            "description": "屏幕或背板有裂痕，或者边框有缺口、变形。"
+          },
+          {
+            "id": "dented",
+            "label": "有明显磕碰",
+            "description": "边角有一眼就看得到的磕碰或掉漆，屏幕和背板没有裂。"
+          },
+          {
+            "id": "scratched",
+            "label": "有明显划痕",
+            "description": "屏幕或背板上有亮屏时也看得到的划痕，没有磕碰。"
+          },
+          {
+            "id": "light",
+            "label": "有轻微划痕",
+            "description": "有划痕，但要熄屏后对着光才看得到。"
+          },
+          {
+            "id": "faint",
+            "label": "细看才有痕迹",
+            "description": "只有边框或充电口附近有细小的使用痕迹。"
+          },
+          {
+            "id": "like-new",
+            "label": "几乎看不出用过",
+            "description": "拆封用过，但找不到划痕和磕碰。"
+          },
+          {
+            "id": "sealed",
+            "label": "未拆封",
+            "description": "包装的封条完好。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "battery",
+      "name": "电池健康度",
+      "definition": "系统显示的电池最大容量，相当于全新时的百分之几。",
+      "why": "决定充一次电能用多久，也决定过多久要花钱换电池。",
+      "how_to_get": "在手机的设置里查看电池健康度（有的系统叫\"最大容量\"）。\n卖家只给截图的话按截图填。系统不显示这个数字的机型，不适合用这份文件。",
+      "input": {
+        "type": "number",
+        "unit": "%",
+        "bad": {
+          "value": 80,
+          "basis": {
+            "reason": "厂商自己把这个数当作电池明显老化的界线。",
+            "quotes": [
+              {
+                "source": "battery-doc",
+                "text": "电池在完成设计的充电循环次数后，应仍可保持最高达 80% 的初始容量。"
+              }
+            ]
+          }
+        },
+        "good": {
+          "value": 100,
+          "basis": {
+            "reason": "和全新的电池一样。"
+          }
+        },
+        "typical": {
+          "low": 75,
+          "high": 100,
+          "basis": {
+            "reason": "在售的二手机很少低于 75%，再低的通常已经被要求换电池。",
+            "quotes": [
+              {
+                "source": "grading",
+                "text": "电池健康度低于 75% 的机器须在商品页显著标明。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "warranty-left",
+      "name": "剩余保修",
+      "definition": "从今天算起，官方保修还剩几个月。已经过保的填 0。\n只算厂商的官方保修，不算卖家或平台自己承诺的保修。",
+      "why": "保修期内出了硬件故障，可以免费修。",
+      "how_to_get": "用机器的序列号在厂商官网查保修到期日，算出离今天还有几个月，不满一个月的舍去。",
+      "input": {
+        "type": "number",
+        "unit": "月",
+        "bad": {
+          "value": 0,
+          "basis": {
+            "reason": "已经过保，出了故障全部自费。"
+          }
+        },
+        "good": {
+          "value": 12,
+          "basis": {
+            "reason": "相当于刚买的全新机器的官方保修期。",
+            "quotes": [
+              {
+                "source": "warranty",
+                "text": "整机自购买之日起保修一年。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "storage",
+      "name": "存储容量",
+      "definition": "机身自带的存储容量，不算存储卡和云空间。",
+      "why": "照片和应用装不下时，手机上没有办法扩容。",
+      "how_to_get": "看商品页写的容量，并在设置的\"关于本机\"里核对。",
+      "input": {
+        "type": "number",
+        "unit": "GB",
+        "bad": {
+          "value": 128,
+          "basis": {
+            "reason": "只够装常用的应用和一两年的照片，打算再用两年以上会比较紧。"
+          }
+        },
+        "good": {
+          "value": 512,
+          "basis": {
+            "reason": "按一般的用量，两三年内用不满。"
+          }
+        },
+        "typical": {
+          "low": 64,
+          "high": 1024,
+          "basis": {
+            "reason": "近几年的机型出过的容量都在这个范围内。",
+            "quotes": [
+              {
+                "source": "grading",
+                "text": "商品页须如实标明容量：64GB、128GB、256GB、512GB 或 1TB。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "accessories",
+      "name": "配件",
+      "definition": "随机器一起给的原装配件和包装。",
+      "why": "缺了的要自己另买，再卖出去的时候也会被压价。",
+      "how_to_get": "看商品页的配件说明，拿不准就直接问卖家。",
+      "input": {
+        "type": "levels",
+        "levels": [
+          {
+            "id": "bare",
+            "label": "只有裸机"
+          },
+          {
+            "id": "cable",
+            "label": "有原装充电线"
+          },
+          {
+            "id": "full",
+            "label": "原装配件和包装齐全"
+          }
+        ]
+      }
+    },
+    {
+      "id": "protection",
+      "name": "交易保障",
+      "definition": "收到的机器和描述不符时，你有什么办法。",
+      "why": "二手机的描述靠卖家自己写，收到货才知道是否属实。",
+      "how_to_get": "看这台机器所在平台和卖家写明的验机和退货条款，按写明的条款选，不按口头承诺选。",
+      "input": {
+        "type": "levels",
+        "levels": [
+          {
+            "id": "none",
+            "label": "不能验货也不能退",
+            "description": "付款后直接发货，卖家写明不退不换。"
+          },
+          {
+            "id": "in-person",
+            "label": "可以当面验货",
+            "description": "见面交易，当场检查后再付款，之后不能退。"
+          },
+          {
+            "id": "inspected",
+            "label": "平台验机后发货",
+            "description": "平台先检查并出具报告，和报告不符可以退，其他情况不能退。"
+          },
+          {
+            "id": "returnable",
+            "label": "平台验机且七天可退",
+            "description": "平台验机，收到后七天内可以不讲理由退货。"
+          }
+        ]
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "criterion": "price",
+      "op": "<=",
+      "prompt": "你最多愿意付全新售价的百分之几？",
+      "reason": "超过这个比例，你会宁愿加一点钱买全新的。"
+    },
+    {
+      "criterion": "battery",
+      "op": ">=",
+      "prompt": "电池健康度最低你能接受多少？",
+      "reason": "低于这个数，买回来就得先花钱换电池。"
+    },
+    {
+      "criterion": "storage",
+      "op": ">=",
+      "prompt": "你至少需要多大的容量？",
+      "reason": "容量不够用的机器，别的方面再好也要天天删东西。"
+    }
+  ],
+  "dependencies": [
+    {
+      "criteria": ["price", "condition"],
+      "note": "成色好的机器卖得贵。"
+    },
+    {
+      "criteria": ["price", "battery"],
+      "note": "电池健康度高的机器卖得贵。"
+    },
+    {
+      "criteria": ["price", "storage"],
+      "note": "容量大的机器，全新售价和二手价都更高。价格用了百分比，这层关系已经减弱，但没有消除。"
+    },
+    {
+      "criteria": ["price", "warranty-left"],
+      "note": "还在保修期内的机器卖得贵。"
+    },
+    {
+      "criteria": ["condition", "battery"],
+      "note": "用得久的机器，外观和电池往往一起变差。"
+    },
+    {
+      "criteria": ["battery", "warranty-left"],
+      "note": "还在保修期内的机器买来不久，电池损耗通常也小。"
+    },
+    {
+      "criteria": ["price", "protection"],
+      "note": "有平台验机和退货保障的机器，报价里通常包含了这部分服务的费用。"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "型号本身的性能和拍照",
+      "reason": "这份文件假定型号已经选定，或者候选的几个型号你都认可。要比较型号，需要另一份问题文件。"
+    },
+    {
+      "name": "卖家的信用评分",
+      "reason": "各个平台的评分口径不同，没法放在一起比。它想说明的风险已经由\"交易保障\"这一条来比，再列一条会重复计算。"
+    },
+    {
+      "name": "颜色",
+      "reason": "纯属个人喜好，没有适用于所有人的差和好。在意的话，可以在自己的决策里加一条准则。"
+    },
+    {
+      "name": "是否换过电池",
+      "reason": "换过电池的影响已经体现在电池健康度里。换的是不是原装电池很难核实。"
+    }
+  ]
+}

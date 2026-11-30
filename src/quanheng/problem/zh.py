@@ -815,3 +815,92 @@ SUMMARY_FAILED = {
     "content": "改完请再校验一次。",
 }
 SUMMARY_NOT_CHECKED = "没能完成校验，文件的内容没有被检查。"
+
+# ---- 生成的规范和模式 ----
+SCHEMA_TITLE = "权衡问题文件 {version}"
+SCHEMA_DESCRIPTION = (
+    "由权衡的代码生成。这份模式表达不了跨字段的规则：符合它不等于合规，"
+    "只有校验命令 quanheng problem check 说了算。"
+)
+CLASS_SHORT = {
+    "ProblemFile": "最外层",
+    "Scope": "适用范围",
+    "Authoring": "作者信息",
+    "Source": "资料",
+    "Options": "候选的说明",
+    "Criterion": "准则",
+    "NumberInput": "数值输入",
+    "Anchor": "参照值",
+    "Typical": "常见范围",
+    "Basis": "依据",
+    "Quote": "引文",
+    "LevelsInput": "分档输入",
+    "Level": "档位",
+    "Constraint": "硬约束",
+    "Dependency": "关联",
+    "Excluded": "没有纳入的因素",
+}
+SPEC_FIELDS_HEADER = "| 字段 | 类型 | 必填 | 限制 | 说明 |\n|---|---|---|---|---|"
+SPEC_FIELD_ROW = "| `{name}` | {type} | {required} | {limits} | {doc} |"
+SPEC_YES, SPEC_NO = "是", "否"
+SPEC_NONE = "—"
+SPEC_TYPE_FIXED = "固定为 {values}"
+SPEC_TYPE_ONE_OF = "{values} 之一"
+SPEC_TYPE_SINGLE = "单行文字"
+SPEC_TYPE_MULTI = "多行文字"
+SPEC_TYPE_IDENTIFIER = "标识"
+SPEC_TYPE_DATE = "日期"
+SPEC_TYPE_STRING = "字符串"
+SPEC_TYPE_INTEGER = "整数"
+SPEC_TYPE_NUMBER = "数字"
+SPEC_TYPE_BOOLEAN = "布尔值"
+SPEC_TYPE_LIST = "列表，每项是{item}"
+SPEC_TYPE_OBJECT = '对象，见"{name}"'
+SPEC_TYPE_UNION = '对象，是"{names}"之一'
+SPEC_UNION_JOIN = '"或"'
+SPEC_MAX_CHARS = "不超过 {limit} 个字符"
+SPEC_ITEM_MAX_CHARS = "每项不超过 {limit} 个字符"
+SPEC_COUNT_RANGE = "{low} 到 {high} 项"
+SPEC_COUNT_MAX = "最多 {high} 项"
+SPEC_COUNT_EXACT = "恰好 {count} 项"
+SPEC_PROBLEM_ID = "{low} 到 {high} 个字符；只含小写字母、数字、连字符；首尾不是连字符"
+SPEC_VERSION_MIN = "不小于 {low}"
+SPEC_DATE = "真实存在的日期"
+SPEC_URL = "以 `http://` 或 `https://` 开头"
+SPEC_JOIN = "；"
+# 字段表"限制"一栏里，跨字段的规则用一句话提一下。
+SPEC_FIELD_NOTES = {
+    "Source.id": "各条资料之间不重复",
+    "Source.accessed": "不晚于 `authoring.created`",
+    "Criterion.id": "各条准则之间不重复",
+    "Criterion.name": "各条准则之间不重复",
+    "Anchor.value": "`bad` 和 `good` 的取值不能相等",
+    "Typical.low": "小于 `high`",
+    "Typical.high": "大于 `low`",
+    "Quote.source": "必须是 `sources` 里的一条资料",
+    "Level.id": "同一条准则内不重复",
+    "Level.label": "同一条准则内不重复",
+    "LevelsInput.levels": "从差到好排列",
+    "Constraint.criterion": "必须是一条数值准则；一条准则最多一条硬约束",
+    "Constraint.op": "`good` 比 `bad` 小的准则用 `<=`，反之用 `>=`",
+    "Dependency.criteria": "必须是两条不同的准则；同一对准则只能出现一次",
+}
+SPEC_RULES_HEADER = "| 编号 | 级别 | 陈述 | 理由 |\n|---|---|---|---|"
+SPEC_RULE_ROW = "| {id} | {level} | {statement} | {reason} |"
+SPEC_PHASE_HEADINGS = {
+    "reading": "### 读取（第一阶段）",
+    "structure": "### 结构（第二阶段）",
+    "content": "### 内容（第三阶段）",
+}
+SPEC_LIMITS = (
+    "- 文件不超过 {max_bytes:,} 字节（P002）。",
+    "- 嵌套不超过 {max_depth} 层，最外层的对象算第 1 层（P006）。",
+    "- 一个数字的写法不超过 {max_number_chars} 个字符（P007）。",
+    "- 数字必须有限，绝对值不超过 10 的 15 次方（P501）。",
+    "- 文字里哪些码位算未分配，按 Unicode {unicode} 判定（P303）。",
+)
+SPEC_KEYWORD_FIELD = "{owner}的 `{field}`"
+
+# ---- 写出套件 ----
+KIT_NOT_EMPTY = "目录 {directory} 不是空的。换一个空目录，或者加 --force 覆盖其中同名的文件"
+KIT_NOT_A_DIRECTORY = "{directory} 是一个文件，不是目录"

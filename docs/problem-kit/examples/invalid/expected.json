@@ -1,0 +1,335 @@
+{
+  "P003-comment.problem.json": {
+    "about": "version 那一行的后面写了 // 注释。",
+    "findings": [
+      {"rule": "P003", "loc": ""}
+    ]
+  },
+  "P003-markdown-fence.problem.json": {
+    "about": "整份文件包在 Markdown 的代码块（```json … ```）里。",
+    "findings": [
+      {"rule": "P003", "loc": ""}
+    ]
+  },
+  "P003-nan.problem.json": {
+    "about": "\"差\"的参照值写成了 NaN。",
+    "findings": [
+      {"rule": "P003", "loc": ""}
+    ]
+  },
+  "P003-single-quotes.problem.json": {
+    "about": "kind 这一项的键和值用了单引号。",
+    "findings": [
+      {"rule": "P003", "loc": ""}
+    ]
+  },
+  "P003-trailing-comma.problem.json": {
+    "about": "最外层最后一项的后面多了一个逗号。",
+    "findings": [
+      {"rule": "P003", "loc": ""}
+    ]
+  },
+  "P003-truncated.problem.json": {
+    "about": "文件没有写完，在 constraints 之前就断了。",
+    "findings": [
+      {"rule": "P003", "loc": ""}
+    ]
+  },
+  "P004-list-at-top.problem.json": {
+    "about": "整个对象外面多包了一层 [ ]。",
+    "findings": [
+      {"rule": "P004", "loc": ""}
+    ]
+  },
+  "P005-duplicate-key.problem.json": {
+    "about": "最外层写了两个 title。",
+    "findings": [
+      {"rule": "P005", "loc": "title"}
+    ]
+  },
+  "P006-too-deep.problem.json": {
+    "about": "多了一个 notes，里面套了 32 层列表，比上限多一层。",
+    "findings": [
+      {"rule": "P006", "loc": ""}
+    ]
+  },
+  "P007-long-number.problem.json": {
+    "about": "\"好\"的参照值写了 34 个字符。",
+    "findings": [
+      {"rule": "P007", "loc": ""}
+    ]
+  },
+  "P008-lone-surrogate.problem.json": {
+    "about": "title 里有半个表情符号：只写了一对代理字符里的前一个。",
+    "findings": [
+      {"rule": "P008", "loc": "title"}
+    ]
+  },
+  "P009-empty.problem.json": {
+    "about": "文件是空的，一个字节也没有。",
+    "findings": [
+      {"rule": "P009", "loc": ""}
+    ]
+  },
+  "P101-decision-kind.problem.json": {
+    "about": "kind 写成了决策文件的 \"choice\"。",
+    "findings": [
+      {"rule": "P101", "loc": "kind"}
+    ]
+  },
+  "P102-version-as-number.problem.json": {
+    "about": "spec_version 写成了数字 1.0，没有加引号。",
+    "findings": [
+      {"rule": "P102", "loc": "spec_version"}
+    ]
+  },
+  "P103-newer-version.problem.json": {
+    "about": "spec_version 写成了校验器还不认识的 \"2.0\"。",
+    "findings": [
+      {"rule": "P103", "loc": "spec_version"}
+    ]
+  },
+  "P104-missing-basis.problem.json": {
+    "about": "\"好\"的参照值只有数字，没有依据。",
+    "findings": [
+      {"rule": "P104", "loc": "criteria.0.input.good.basis"}
+    ]
+  },
+  "P104-missing-how-to-get.problem.json": {
+    "about": "第一条准则没有 how_to_get。",
+    "findings": [
+      {"rule": "P104", "loc": "criteria.0.how_to_get"}
+    ]
+  },
+  "P105-level-scores.problem.json": {
+    "about": "每个档位都带了 score。",
+    "findings": [
+      {"rule": "P105", "loc": "criteria.1.input.levels.0.score"},
+      {"rule": "P105", "loc": "criteria.1.input.levels.1.score"},
+      {"rule": "P105", "loc": "criteria.1.input.levels.2.score"}
+    ]
+  },
+  "P105-recommendation.problem.json": {
+    "about": "最外层多了 recommendation，替使用者做了推荐。",
+    "findings": [
+      {"rule": "P105", "loc": "recommendation"}
+    ]
+  },
+  "P105-valid-range.problem.json": {
+    "about": "数值输入多了 min 和 max，想规定使用者能填的范围。",
+    "findings": [
+      {"rule": "P105", "loc": "criteria.0.input.max"},
+      {"rule": "P105", "loc": "criteria.0.input.min"}
+    ]
+  },
+  "P105-weights.problem.json": {
+    "about": "最外层多了 weights，替使用者给了权重。",
+    "findings": [
+      {"rule": "P105", "loc": "weights"}
+    ]
+  },
+  "P106-null.problem.json": {
+    "about": "不需要的 typical 写成了 null，而不是省略。",
+    "findings": [
+      {"rule": "P106", "loc": "criteria.0.input.typical"}
+    ]
+  },
+  "P106-number-as-string.problem.json": {
+    "about": "\"差\"的参照值加了引号，成了字符串。",
+    "findings": [
+      {"rule": "P106", "loc": "criteria.0.input.bad.value"}
+    ]
+  },
+  "P106-string-for-list.problem.json": {
+    "about": "applies_to 只有一项，就直接写成了字符串。",
+    "findings": [
+      {"rule": "P106", "loc": "scope.applies_to"}
+    ]
+  },
+  "P107-language.problem.json": {
+    "about": "language 写成了 \"en-US\"。",
+    "findings": [
+      {"rule": "P107", "loc": "language"}
+    ]
+  },
+  "P107-yes-no-input.problem.json": {
+    "about": "把\"是或否\"写成了规范里没有的输入方式 boolean。",
+    "findings": [
+      {"rule": "P107", "loc": "criteria.1.input.type"}
+    ]
+  },
+  "P201-id-with-spaces.problem.json": {
+    "about": "id 里有大写字母和空格。",
+    "findings": [
+      {"rule": "P201", "loc": "id"}
+    ]
+  },
+  "P202-version-zero.problem.json": {
+    "about": "version 写成了 0。",
+    "findings": [
+      {"rule": "P202", "loc": "version"}
+    ]
+  },
+  "P203-chinese-identifier.problem.json": {
+    "about": "第二条准则的标识写成了中文（关联里也跟着写了中文）。",
+    "findings": [
+      {"rule": "P203", "loc": "criteria.1.id"}
+    ]
+  },
+  "P204-duplicate-level-id.problem.json": {
+    "about": "同一条准则里有两个档位的标识都是 dark。",
+    "findings": [
+      {"rule": "P204", "loc": "criteria.1.input.levels.2.id"}
+    ]
+  },
+  "P205-duplicate-name.problem.json": {
+    "about": "两条准则的名称都是\"房租\"。",
+    "findings": [
+      {"rule": "P205", "loc": "criteria.1.name"}
+    ]
+  },
+  "P301-blank-definition.problem.json": {
+    "about": "第一条准则的 definition 只有一个空格。",
+    "findings": [
+      {"rule": "P301", "loc": "criteria.0.definition"}
+    ]
+  },
+  "P302-name-too-long.problem.json": {
+    "about": "准则的名称超过了 20 个字符：把定义写进了名称。",
+    "findings": [
+      {"rule": "P302", "loc": "criteria.0.name"}
+    ]
+  },
+  "P303-tab.problem.json": {
+    "about": "options.guidance 里有一个制表符。",
+    "findings": [
+      {"rule": "P303", "loc": "options.guidance"}
+    ]
+  },
+  "P303-zero-width-space.problem.json": {
+    "about": "summary 里有一个零宽空格（在文件里写成转义，否则看不见）。",
+    "findings": [
+      {"rule": "P303", "loc": "summary"}
+    ]
+  },
+  "P304-newline-in-name.problem.json": {
+    "about": "准则的名称是单行字段，里面换了行。",
+    "findings": [
+      {"rule": "P304", "loc": "criteria.0.name"}
+    ]
+  },
+  "P401-eleven-criteria.problem.json": {
+    "about": "有 11 条准则。",
+    "findings": [
+      {"rule": "P401", "loc": "criteria"}
+    ]
+  },
+  "P402-one-level.problem.json": {
+    "about": "分档准则只有一个档位。",
+    "findings": [
+      {"rule": "P402", "loc": "criteria.1.input.levels"}
+    ]
+  },
+  "P403-four-quotes.problem.json": {
+    "about": "一条依据带了 4 条引文，最多 3 条。",
+    "findings": [
+      {"rule": "P403", "loc": "criteria.0.input.bad.basis.quotes"}
+    ]
+  },
+  "P404-empty-applies-to.problem.json": {
+    "about": "applies_to 是空列表。",
+    "findings": [
+      {"rule": "P404", "loc": "scope.applies_to"}
+    ]
+  },
+  "P501-number-too-large.problem.json": {
+    "about": "\"差\"的参照值是 10 的 16 次方。",
+    "findings": [
+      {"rule": "P501", "loc": "criteria.0.input.bad.value"}
+    ]
+  },
+  "P502-same-anchors.problem.json": {
+    "about": "\"差\"和\"好\"都是 70000。",
+    "findings": [
+      {"rule": "P502", "loc": "criteria.0.input"}
+    ]
+  },
+  "P503-typical-reversed.problem.json": {
+    "about": "常见范围按\"从差到好\"写了，下限比上限大。",
+    "findings": [
+      {"rule": "P503", "loc": "criteria.0.input.typical"}
+    ]
+  },
+  "P601-unknown-source.problem.json": {
+    "about": "引文指向资料清单里没有的 s9。",
+    "findings": [
+      {"rule": "P601", "loc": "criteria.0.input.bad.basis.quotes.0.source"}
+    ]
+  },
+  "P602-url-without-scheme.problem.json": {
+    "about": "网址没有写 https://。",
+    "findings": [
+      {"rule": "P602", "loc": "sources.0.url"}
+    ]
+  },
+  "P603-date-format.problem.json": {
+    "about": "写作日期用了斜线。",
+    "findings": [
+      {"rule": "P603", "loc": "authoring.created"}
+    ]
+  },
+  "P603-no-such-date.problem.json": {
+    "about": "查阅日期是 2 月 30 日。",
+    "findings": [
+      {"rule": "P603", "loc": "sources.0.accessed"}
+    ]
+  },
+  "P604-accessed-after-created.problem.json": {
+    "about": "资料的查阅日期比写作日期晚。",
+    "findings": [
+      {"rule": "P604", "loc": "sources.0.accessed"}
+    ]
+  },
+  "P701-constraint-unknown-criterion.problem.json": {
+    "about": "硬约束指向不存在的准则 price。",
+    "findings": [
+      {"rule": "P701", "loc": "constraints.0.criterion"}
+    ]
+  },
+  "P702-constraint-on-levels.problem.json": {
+    "about": "硬约束加在了分档准则上。",
+    "findings": [
+      {"rule": "P702", "loc": "constraints.0.criterion"}
+    ]
+  },
+  "P703-constraint-wrong-direction.problem.json": {
+    "about": "房租越低越好，硬约束却写成了 \">=\"。",
+    "findings": [
+      {"rule": "P703", "loc": "constraints.0.op"}
+    ]
+  },
+  "P704-two-constraints.problem.json": {
+    "about": "同一条准则上有两条硬约束。",
+    "findings": [
+      {"rule": "P704", "loc": "constraints.1.criterion"}
+    ]
+  },
+  "P705-dependency-unknown-criterion.problem.json": {
+    "about": "关联指向不存在的准则 size。",
+    "findings": [
+      {"rule": "P705", "loc": "dependencies.0.criteria.1"}
+    ]
+  },
+  "P706-dependency-on-itself.problem.json": {
+    "about": "关联的两头是同一条准则。",
+    "findings": [
+      {"rule": "P706", "loc": "dependencies.0.criteria"}
+    ]
+  },
+  "P707-same-pair-twice.problem.json": {
+    "about": "同一对准则写了两条关联，只是顺序反过来。",
+    "findings": [
+      {"rule": "P707", "loc": "dependencies.1.criteria"}
+    ]
+  }
+}

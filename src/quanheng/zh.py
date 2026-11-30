@@ -108,6 +108,9 @@ WHATIF_NO_OPS = "whatif 至少需要一个 --set、--scale 或 --shift"
 UNCONFIRMED_HEADER = "以下数值尚未确认，引擎拒绝计算（请先确认，把 confirmed 改为 true）："
 ERROR_PREFIX = "错误："
 
+# ---- 问题文件 ----
+KIT_WRITTEN = "编写套件已写入 {directory}，共 {count} 个文件。从 AUTHORING.md 读起。"
+
 # ---- 本地服务 ----
 SERVE_STARTED = "权衡已启动：{url}\n按 Ctrl+C 停止。"
 SERVE_DEV_STARTED = "权衡接口已启动（开发模式）：{url}\n前端开发服务器的地址：{origins}"

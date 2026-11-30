@@ -1,10 +1,12 @@
 import copy
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from quanheng.choice.model import ChoiceModel
+from quanheng.problem import limits
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -145,3 +147,112 @@ def rent_model() -> ChoiceModel:
 def problem_dict() -> dict[str, Any]:
     """A fresh copy of the example problem file of the design document."""
     return copy.deepcopy(RENT_PROBLEM)
+
+
+def problem_at_the_limits(kind: str, char: str = "x") -> dict[str, Any]:
+    """A file with every list as long and every text as long as the rules allow."""
+
+    def text(key: str, tag: str = "") -> str:
+        limit = limits.TEXTS[key].max_len
+        return (tag + char * limit)[:limit]
+
+    counts = {key: high for key, (_, high) in limits.COUNTS.items()}
+    sources = [
+        {
+            "id": f"s{i}",
+            "title": text("Source.title"),
+            "url": ("https://" + "a" * 500)[:500],
+            "publisher": text("Source.publisher"),
+            "accessed": "2026-11-30",
+        }
+        for i in range(counts["ProblemFile.sources"])
+    ]
+
+    def basis(start: int) -> dict[str, Any]:
+        quotes = [
+            {"source": f"s{(start + j) % len(sources)}", "text": text("Quote.text")}
+            for j in range(counts["Basis.quotes"])
+        ]
+        return {"reason": text("Basis.reason"), "quotes": quotes}
+
+    def number(i: int) -> dict[str, Any]:
+        return {
+            "type": "number",
+            "unit": text("NumberInput.unit"),
+            "bad": {"value": -limits.MAX_ABS_NUMBER, "basis": basis(9 * i)},
+            "good": {"value": limits.MAX_ABS_NUMBER, "basis": basis(9 * i + 3)},
+            "typical": {
+                "low": -limits.MAX_ABS_NUMBER,
+                "high": limits.MAX_ABS_NUMBER,
+                "basis": basis(9 * i + 6),
+            },
+            "usually_uncertain": True,
+        }
+
+    def levels() -> dict[str, Any]:
+        return {
+            "type": "levels",
+            "levels": [
+                {
+                    "id": f"{j}".rjust(limits.IDENTIFIER_MAX, "l"),
+                    "label": text("Level.label", f"{j}"),
+                    "description": text("Level.description"),
+                }
+                for j in range(counts["LevelsInput.levels"])
+            ],
+        }
+
+    count = counts["ProblemFile.criteria"]
+    ids = [f"{i}".rjust(limits.IDENTIFIER_MAX, "c") for i in range(count)]
+    criteria = [
+        {
+            "id": ids[i],
+            "name": text("Criterion.name", f"{i}"),
+            "definition": text("Criterion.definition"),
+            "why": text("Criterion.why"),
+            "how_to_get": text("Criterion.how_to_get"),
+            "input": number(i) if kind == "number" else levels(),
+        }
+        for i in range(count)
+    ]
+    both = [(a, b) for a in range(count) for b in range(a + 1, count)]
+    return {
+        "kind": "problem",
+        "spec_version": limits.SPEC_VERSION,
+        "model": "choice",
+        "id": "a" * limits.PROBLEM_ID_MAX,
+        "version": 10**15,
+        "language": "zh-CN",
+        "title": text("ProblemFile.title"),
+        "summary": text("ProblemFile.summary"),
+        "scope": {
+            key: [text(f"Scope.{key}")] * counts[f"Scope.{key}"]
+            for key in ("applies_to", "not_for", "assumptions")
+        },
+        "authoring": {"author": text("Authoring.author"), "created": "2026-11-30"},
+        "sources": sources,
+        "options": {"noun": text("Options.noun"), "guidance": text("Options.guidance")},
+        "criteria": criteria,
+        "constraints": [
+            {
+                "criterion": ids[i],
+                "op": ">=",
+                "prompt": text("Constraint.prompt"),
+                "reason": text("Constraint.reason"),
+            }
+            for i in range(counts["ProblemFile.constraints"] if kind == "number" else 0)
+        ],
+        "dependencies": [
+            {"criteria": [ids[a], ids[b]], "note": text("Dependency.note")} for a, b in both
+        ],
+        "excluded": [
+            {"name": text("Excluded.name"), "reason": text("Excluded.reason")}
+            for _ in range(counts["ProblemFile.excluded"])
+        ],
+    }
+
+
+@pytest.fixture
+def at_the_limits() -> Callable[..., dict[str, Any]]:
+    """Builds a problem file filled to every limit: ``at_the_limits("number")`` or "levels"."""
+    return problem_at_the_limits
