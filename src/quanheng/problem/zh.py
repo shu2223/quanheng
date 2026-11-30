@@ -608,3 +608,194 @@ NEEDS_INPUT_FIX = (
     '写成一个对象：数值输入是 {"type": "number", "bad": {…}, "good": {…}}，'
     '分档输入是 {"type": "levels", "levels": […]}。'
 )
+
+# ---- 内容阶段 ----
+PROBLEM_ID_EXAMPLE = "rent-one-room-tokyo"
+BAD_PROBLEM_ID = "id 是 {actual}，不符合格式：{problems}。"
+BAD_PROBLEM_ID_FIX = (
+    '改成 "{suggestion}" 这样的写法：{low} 到 {high} 个字符，只用小写英文字母、数字和连字符，'
+    "开头和结尾不能是连字符。中文的问题名称写在 title 里。"
+)
+ID_TOO_SHORT = "只有 {length} 个字符，至少要 {low} 个"
+ID_TOO_LONG = "有 {length} 个字符，最多 {high} 个"
+ID_EMPTY = "是空的"
+ID_BAD_CHARS = "里面有不能用的字符 {chars}"
+ID_HYPHEN_EDGE = "开头或结尾是连字符"
+ID_UPPERCASE = "里面有大写字母，要全部小写"
+VERSION_TOO_SMALL = "version 是 {actual}，最小是 {low}。"
+VERSION_TOO_SMALL_FIX = "第一版写 1。以后这份文件每改一次，version 加一。"
+BAD_IDENTIFIER = "标识 {actual} 不符合格式：{problems}。"
+BAD_IDENTIFIER_FIX = (
+    '改成 "{suggestion}" 这样的写法：1 到 {high} 个字符，只用英文字母、数字、下划线和连字符。'
+    "{names}别处引用这个标识的地方要跟着改。"
+)
+IDENTIFIER_NAME_HINTS = {
+    "Criterion.id": "标识只给程序看，中文的名称写在 name 里。",
+    "Level.id": "标识只给程序看，中文的名称写在 label 里。",
+    "Source.id": "标识只给程序看，资料的名称写在 title 里。",
+}
+IDENTIFIER_PREFIXES = {"Criterion.id": "c", "Level.id": "l", "Source.id": "s"}
+DUPLICATE_ID = "标识 {actual} 和 {first} 重复。"
+DUPLICATE_ID_FIX = "给其中一个换一个没用过的标识，再核对引用它的地方指的是哪一个。"
+DUPLICATE_NAME = "名称 {actual} 和 {first} 重复。"
+DUPLICATE_NAME_FIX = "把两个名称改得一眼就能分开。如果它们量的其实是同一件事，就合并成一项。"
+
+BLANK_TEXT = "这里只有空白。"
+EMPTY_TEXT = "这里是空的。"
+BLANK_TEXT_FIX = "写上内容：{doc}。"
+BLANK_ITEM_FIX = "写上内容，或者删掉这一项。这个列表的每一项是：{doc}。"
+TOO_LONG = "这段文字有 {length} 个字符，超过了 {limit} 个的上限。"
+TOO_LONG_FIX = "缩短到 {limit} 个字符以内。{hint}"
+TOO_LONG_HINTS = {
+    "Criterion.name": "名称只写它叫什么，展开的解释放进 definition。",
+    "Level.label": "名称只写这一档叫什么，展开的解释放进 description。",
+    "Options.noun": '这里只写候选的统称，例如"房子"，说明放进 guidance。',
+    "Excluded.name": "这里只写这个因素叫什么，原因放进 reason。",
+    "ProblemFile.title": "标题只写那一句问话，说明放进 summary。",
+    "NumberInput.unit": '这里只写单位本身，例如"日元/月"，口径写进 definition。',
+    "Quote.text": "只抄最能支持这个数的那一两句。",
+}
+BAD_CHARS = "这段文字里有不允许出现的字符：{chars}。"
+BAD_CHARS_MORE = "{chars}等"
+BAD_CHARS_FIX = (
+    "删掉这些字符，需要空白的地方用普通的空格。它们多半是复制粘贴带进来的，肉眼看不见。"
+    "多行文字里的换行只用 \\n。"
+)
+CHAR_KINDS = {
+    "control": "控制字符",
+    "format": "格式字符",
+    "separator": "行或段的分隔符",
+    "surrogate": "代理字符",
+    "private": "私用区字符",
+    "unassigned": "没有分配的码位",
+}
+CHAR_NAMES = {
+    0x0009: "制表符",
+    0x000A: "换行",
+    0x000D: "回车",
+    0x00AD: "软连字符",
+    0x200B: "零宽空格",
+    0x200C: "零宽不连字符",
+    0x200D: "零宽连字符",
+    0x200E: "从左到右标记",
+    0x200F: "从右到左标记",
+    0x2028: "行分隔符",
+    0x2029: "段分隔符",
+    0x202A: "双向控制符",
+    0x202B: "双向控制符",
+    0x202C: "双向控制符",
+    0x202D: "双向控制符",
+    0x202E: "双向控制符",
+    0x2060: "零宽连接符",
+    0x2066: "双向控制符",
+    0x2067: "双向控制符",
+    0x2068: "双向控制符",
+    0x2069: "双向控制符",
+    0xFEFF: "零宽不换行空格（BOM）",
+}
+CHAR_DESCRIBED = "{code}（{name}）"
+NEWLINE_IN_SINGLE_LINE = "这是单行字段，里面不能换行。"
+NEWLINE_IN_SINGLE_LINE_FIX = (
+    "写成一行。几个要点如果是列表里的一项，就拆成几项；长的说明放进可以写多行的字段。"
+)
+
+NO_CRITERIA = "一条准则也没有，至少要有 {low} 条。"
+NO_CRITERIA_FIX = "在 criteria 里写上要比较的各个方面，每条准则一个对象。"
+TOO_MANY_CRITERIA = "有 {count} 条准则，最多 {high} 条。"
+TOO_MANY_CRITERIA_FIX = (
+    "合并量同一件事的准则，去掉在候选之间拉不开差距的。不纳入的因素写进 excluded。"
+    "最好不超过 {warn} 条。"
+)
+TOO_FEW_LEVELS = "有 {count} 个档位，至少要 {low} 个。"
+TOO_FEW_LEVELS_FIX = (
+    "补上档位，从差到好排列。只有是和否两种情况，就写两档。如果这一项其实量得出数字，改用数值输入。"
+)
+TOO_MANY_LEVELS = "有 {count} 个档位，最多 {high} 个。"
+TOO_MANY_LEVELS_FIX = (
+    "合并相邻的、使用者很难分清的档位。分得这么细的量通常量得出数字，可以改用数值输入。"
+)
+TOO_MANY_ITEMS = "这个列表有 {count} 项，最多 {limit} 项。"
+TOO_MANY_ITEMS_FIX = "删减或合并到 {limit} 项以内，留下最要紧的。"
+NO_APPLIES_TO = "applies_to 是空的，至少要有一项。"
+NO_APPLIES_TO_FIX = "写上这份文件适用于什么情况，每项一句。使用者靠它判断适不适合自己。"
+
+NUMBER_NOT_FINITE = "这个数太大，已经超出了浮点数能表示的范围。"
+NUMBER_TOO_LARGE = "这个数是 {actual}，绝对值超过了 10 的 15 次方。"
+NUMBER_FIX = '写成实际会出现的数。数量级太大时换一个更大的单位，例如把"元"换成"万元"。'
+VERSION_NUMBER_FIX = "版本号从 1 开始，每改一次加一。"
+SAME_ANCHORS = '"差"和"好"的取值都是 {value}。'
+SAME_ANCHORS_FIX = (
+    "bad 写使用者会觉得差的取值，good 写会觉得好的取值，两个数不能相等。"
+    "如果这一项在候选之间其实没有差别，就不该是一条准则。"
+)
+BAD_TYPICAL = "常见范围的下限 {low} 不小于上限 {high}。"
+BAD_TYPICAL_FIX = (
+    'low 写较小的数，high 写较大的数，和哪一头算"好"没有关系。'
+    "如果只有一个常见的数而不是范围，就省略 typical。"
+)
+
+UNKNOWN_SOURCE = "引文指向的资料 {actual} 不在资料清单里。"
+UNKNOWN_SOURCE_FIX = "在 sources 里补上这条资料，或者把 source 改成已有的标识：{known}。"
+UNKNOWN_SOURCE_NONE_FIX = "资料清单是空的。在 sources 里补上这条资料，或者删掉这条引文。"
+BAD_URL = "网址 {actual} 不是以 http:// 或 https:// 开头的。"
+EMPTY_URL = "网址是空的。"
+BAD_URL_FIX = (
+    "写完整的网址，从 https:// 或 http:// 开始，全部小写。"
+    "没有网址的资料（比如一本书），省略 url 这个字段。"
+)
+BAD_DATE_FORMAT = "日期 {actual} 不是 YYYY-MM-DD 的写法。"
+BAD_DATE_FORMAT_FIX = "写成四位年、两位月、两位日，用连字符隔开，例如 2026-11-30。"
+NO_SUCH_DATE = "{actual} 这一天不存在。"
+NO_SUCH_DATE_FIX = "核对年、月、日，写一个日历上有的日期。"
+ACCESSED_AFTER_CREATED = "查阅日期 {accessed} 晚于写作日期 {created}。"
+ACCESSED_AFTER_CREATED_FIX = (
+    "核对这两个日期。authoring.created 是文件写成的那一天，资料只能是当天或者之前查阅的。"
+)
+
+UNKNOWN_CONSTRAINT_CRITERION = "硬约束指向的准则 {actual} 不存在。"
+UNKNOWN_CONSTRAINT_CRITERION_FIX = "把 criterion 改成一条数值准则的标识：{known}。"
+NO_NUMBER_CRITERIA_FIX = "这份文件里没有数值准则，删掉这条硬约束。"
+CONSTRAINT_ON_LEVELS = "硬约束指向的 {actual} 是分档准则。"
+CONSTRAINT_ON_LEVELS_FIX = (
+    "硬约束只能加在数值准则上，删掉这一条。达不到这项要求的候选，使用者不列进来就行；"
+    "可以把这句提醒写进 options.guidance。"
+)
+WRONG_DIRECTION = (
+    '{name}的"好"（{good}）比"差"（{bad}）{relation}，硬约束应该是 {expected}，现在是 {actual}。'
+)
+SMALLER = "小"
+LARGER = "大"
+WRONG_DIRECTION_FIX = (
+    "把 op 改成 {expected}：{meaning}。如果你的本意就是现在这个方向，"
+    "那是这条准则的 bad 和 good 写反了。"
+)
+OP_MEANINGS = {"<=": "这一项不能超过使用者填的门槛", ">=": "这一项不能低于使用者填的门槛"}
+SECOND_CONSTRAINT = "准则 {actual} 上已经有一条硬约束了（{first}）。"
+SECOND_CONSTRAINT_FIX = "一条准则只留一条硬约束，删掉多出来的。"
+UNKNOWN_DEPENDENCY_CRITERION = "关联指向的准则 {actual} 不存在。"
+UNKNOWN_DEPENDENCY_CRITERION_FIX = "改成已有准则的标识：{known}。"
+SELF_DEPENDENCY = "关联的两头都是 {actual}。"
+SELF_DEPENDENCY_FIX = "一条关联说的是两条不同的准则。改掉其中一个，或者删掉这条关联。"
+SAME_PAIR = "{a} 和 {b} 之间已经有一条关联了（{first}）。"
+SAME_PAIR_FIX = "把两条的说明并进同一条的 note，删掉多出来的。"
+
+MANY_CRITERIA = "有 {count} 条准则。超过 {warn} 条之后，两两比较的次数增加得很快，权重也更难给准。"
+MANY_CRITERIA_FIX = "看看有没有可以合并的，或者在候选之间拉不开差距的。确实都需要，就保留。"
+UNUSED_SOURCE = "资料 {actual} 没有被任何引文引用。"
+UNUSED_SOURCE_FIX = "在用到它的那条依据里加一条引文（quotes），写明原句；或者把它从资料清单里删掉。"
+NOTHING_EXCLUDED = "没有列出考虑过但没有纳入的因素。"
+NOTHING_EXCLUDED_FIX = (
+    "把你考虑过又放弃的因素和原因写进 excluded，让使用者看到被省掉了什么。确实没有，就保留为空。"
+)
+RANKING_WORD = (
+    "这段文字里有 {words}，读起来像是在替使用者排序或者推荐。这条提醒靠关键词判断，可能误报。"
+)
+RANKING_WORD_FIX = (
+    "问题文件只描述问题，不替使用者判断哪一项更重要、该选哪个。"
+    "换成不带排序和推荐的说法。如果是误报，保留原文就行。"
+)
+NO_SOURCES = "资料清单是空的。"
+NO_SOURCES_FIX = (
+    "查过的资料列进 sources，并在依据里用 quotes 引用。"
+    "确实只凭常识写的，就保留为空，把理由（reason）写充分。"
+)
