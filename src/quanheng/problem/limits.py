@@ -24,6 +24,8 @@ PROBLEM_ID_PATTERN = rf"[a-z0-9][a-z0-9-]{{{PROBLEM_ID_MIN - 2},{PROBLEM_ID_MAX 
 IDENTIFIER_MAX = 32
 IDENTIFIER_PATTERN = rf"[A-Za-z0-9_-]{{1,{IDENTIFIER_MAX}}}"
 IDENTIFIER_FIELDS = frozenset({"Source.id", "Criterion.id", "Level.id"})
+# Strings that point at an identifier defined elsewhere in the file.
+REFERENCE_FIELDS = frozenset({"Quote.source", "Constraint.criterion", "Dependency.criteria"})
 
 # ---- 日期和网址 ----
 DATE_FIELDS = frozenset({"Authoring.created", "Source.accessed"})

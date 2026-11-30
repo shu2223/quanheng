@@ -352,3 +352,259 @@ LONE_SURROGATE_FIX = (
     "删掉它，或者换成完整的字符。代理字符必须成对出现，例如 \\uD83D\\uDE00 合起来才是一个字符；"
     "直接写出那个字符最保险。"
 )
+
+# ---- 字段说明：规范里的字段表和"缺少必填字段"的改法都用它 ----
+CLASS_NAMES = {
+    "ProblemFile": "最外层",
+    "Scope": "适用范围（scope）",
+    "Authoring": "作者信息（authoring）",
+    "Source": "资料（sources 的每一项）",
+    "Options": "候选的说明（options）",
+    "Criterion": "准则（criteria 的每一项）",
+    "NumberInput": '数值输入（input，type 为 "number"）',
+    "Anchor": "参照值（bad、good）",
+    "Typical": "常见范围（typical）",
+    "Basis": "依据（basis）",
+    "Quote": "引文（quotes 的每一项）",
+    "LevelsInput": '分档输入（input，type 为 "levels"）',
+    "Level": "档位（levels 的每一项）",
+    "Constraint": "可以考虑的硬约束（constraints 的每一项）",
+    "Dependency": "关联（dependencies 的每一项）",
+    "Excluded": "没有纳入的因素（excluded 的每一项）",
+}
+FIELD_DOCS = {
+    "ProblemFile.kind": "文件类型",
+    "ProblemFile.spec_version": "这份文件依据的规范版本",
+    "ProblemFile.model": "要填的是哪个模型。现在只有选择模型",
+    "ProblemFile.id": "问题的标识。同一个问题出新版本时保持不变",
+    "ProblemFile.version": "版本号，从 1 开始。文件每改一次加一",
+    "ProblemFile.language": "文件的语言。现在只接受中文",
+    "ProblemFile.title": "用一句问话写出要决定的问题",
+    "ProblemFile.summary": "两三句说明：比较的是什么，不讨论什么",
+    "ProblemFile.scope": "适用范围。使用者据此判断这份文件适不适合自己",
+    "ProblemFile.authoring": "谁写的、写于哪天。如实填写",
+    "ProblemFile.sources": "资料清单。依据里的引文按标识指向这里",
+    "ProblemFile.options": "一个候选指的是什么、怎么命名",
+    "ProblemFile.criteria": "准则：要比较的各个方面",
+    "ProblemFile.constraints": "可以考虑的硬约束。只是建议，门槛由使用者填",
+    "ProblemFile.dependencies": "哪些准则之间有关联，并不相互独立",
+    "ProblemFile.excluded": "考虑过但没有纳入的因素，以及原因",
+    "Scope.applies_to": "适用的情况，每项一句",
+    "Scope.not_for": "不适用的情况，每项一句",
+    "Scope.assumptions": "作者做的假设，每项一句",
+    "Authoring.author": "作者：模型名或人名",
+    "Authoring.created": "写作日期",
+    "Source.id": "资料的标识，引文靠它指过来",
+    "Source.title": "资料的标题",
+    "Source.url": "资料的网址",
+    "Source.publisher": "发布这份资料的机构或网站",
+    "Source.accessed": "查阅日期",
+    "Options.noun": '候选的统称，例如"房子"',
+    "Options.guidance": "一个候选指的是什么、使用者该怎么给它起名字",
+    "Criterion.id": "准则的标识",
+    "Criterion.name": "准则的名称",
+    "Criterion.definition": "量的到底是什么：含什么，不含什么",
+    "Criterion.why": "为什么要比这一项",
+    "Criterion.how_to_get": "使用者怎么取得这个数，或者怎么判断属于哪一档",
+    "Criterion.input": "输入方式：数值或分档",
+    "NumberInput.type": "输入方式的类型",
+    "NumberInput.unit": '单位，例如"日元/月"',
+    "NumberInput.bad": '建议的"差"的参照值和它的依据，写成 {"value": 数字, "basis": {…}}',
+    "NumberInput.good": '建议的"好"的参照值和它的依据，写成 {"value": 数字, "basis": {…}}',
+    "NumberInput.typical": "常见范围和它的依据。只用来提醒可能填错了，不进入计算",
+    "NumberInput.usually_uncertain": "这个值是不是通常拿不准。是的话，表单默认让使用者填一个范围",
+    "Anchor.value": "参照值",
+    "Anchor.basis": '为什么取这个数，写成 {"reason": "…"}，可以再带 quotes',
+    "Typical.low": "常见范围的下限",
+    "Typical.high": "常见范围的上限",
+    "Typical.basis": '这个范围的依据，写成 {"reason": "…"}，可以再带 quotes',
+    "Basis.reason": "理由：为什么取这个数",
+    "Basis.quotes": "引文：指向资料清单里的资料，附上原句",
+    "Quote.source": "资料的标识，必须在资料清单里",
+    "Quote.text": "资料里的原句，照原样抄录",
+    "LevelsInput.type": "输入方式的类型",
+    "LevelsInput.levels": "档位，从差到好排列",
+    "Level.id": "档位的标识",
+    "Level.label": "档位的名称",
+    "Level.description": "这一档的说明",
+    "Constraint.criterion": "加在哪条准则上，写准则的标识",
+    "Constraint.op": '方向："<=" 是不超过，">=" 是不低于',
+    "Constraint.prompt": "向使用者问门槛的那句话",
+    "Constraint.reason": "为什么值得设这条底线",
+    "Dependency.criteria": "有关联的两条准则的标识",
+    "Dependency.note": "它们怎么关联",
+    "Excluded.name": "没有纳入的因素",
+    "Excluded.reason": "为什么没有纳入",
+}
+
+# ---- 结构阶段 ----
+KIND_MISSING = "缺少 kind。"
+KIND_WRONG = 'kind 必须是 "problem"，现在是{actual}。'
+KIND_IS_DECISION = '这个 kind 是决策文件的，问题文件的 kind 是 "problem"。'
+KIND_FIX = '在最外层写上 "kind": "problem"。'
+VERSION_MISSING = "缺少 spec_version。"
+VERSION_NOT_STRING = "spec_version 要写成带引号的字符串，现在是{actual}。"
+VERSION_BAD_FORMAT = 'spec_version 要写成"主版本.次版本"，例如 "1.0"，现在是{actual}。'
+VERSION_FIX = '写成 "spec_version": "{version}"，带引号。'
+VERSION_TOO_NEW = "这份文件声明的规范版本是 {actual}，这个校验器只认识到 {newest}。"
+VERSION_TOO_NEW_FIX = (
+    "如果文件确实是按更新的规范写的，请更新权衡（quanheng）之后再校验；"
+    '如果是按 {newest} 写的，把 spec_version 改成 "{newest}"。'
+)
+VERSION_UNKNOWN = "没有 {actual} 这个版本的规范。校验器支持的版本：{supported}。"
+
+MISSING = "缺少必填的字段 {name}。"
+MISSING_FIX = "在 {where} 里补上 {name}：{doc}。"
+MISSING_TOP_FIX = "在最外层的对象里补上 {name}：{doc}。"
+MISSING_TYPE_FIX = '在这个对象里写上 "type": "number"（数值）或 "type": "levels"（分档）。'
+EXTRA = "{name} 不是规范 {version} 定义的字段。"
+EXTRA_FIX = "删掉它。{where}可以有的字段：{allowed}。"
+EXTRA_RENAME_FIX = "把键名改成 {target}。"
+EXTRA_DUPLICATE_OF_FIX = "这里已经有 {target} 了，删掉 {name}，把想说的内容并进 {target}。"
+# （键名，这类内容为什么不能有、该怎么办）。键名不分大小写。
+EXTRA_HINTS: tuple[tuple[frozenset[str], str], ...] = (
+    (
+        frozenset({"weight", "weights", "importance", "priority", "rank", "ranking", "order"}),
+        "问题文件不能带权重、重要性或排序，它们是使用者自己的判断，由他在权衡里设定。删掉这个字段。",
+    ),
+    (
+        frozenset({"score", "scores", "points", "point"}),
+        "问题文件不带分数。档位只要从差到好排好：最差一档记 0 分、最好一档记 10 分是刻度的定义，"
+        "中间各档的分数由使用者设定。删掉这个字段。",
+    ),
+    (
+        frozenset({"min", "max", "minimum", "maximum", "range", "valid_range", "bounds"}),
+        "文件不能规定使用者能填什么。想提示常见的取值范围，用 typical"
+        "（low、high、basis），它只用来提醒，不拦着使用者。删掉这个字段。",
+    ),
+    (
+        frozenset({"cap_at_good", "cap", "capped"}),
+        '超过"好"之后是否不再加分，由使用者在自己的决策里决定，文件不能设定。删掉这个字段。',
+    ),
+    (
+        frozenset(
+            {"recommendation", "recommendations", "recommended", "recommend", "conclusion"}
+            | {"winner", "best", "verdict", "default", "preferred"}
+        ),
+        "问题文件不能推荐或预设任何候选、任何结论。删掉这个字段。",
+    ),
+    (
+        frozenset({"formula", "expression", "expr", "code", "script", "compute", "calc"}),
+        "问题文件不能带公式、表达式或代码。需要使用者自己算的量，把算法用文字写进 how_to_get。"
+        "删掉这个字段。",
+    ),
+    (
+        frozenset({"threshold", "limit", "value_limit"}),
+        "硬约束的门槛由使用者自己填，文件只写哪条准则、哪个方向、为什么。删掉这个字段。",
+    ),
+    (
+        frozenset({"candidates", "alternatives", "choices", "items", "data"}),
+        "问题文件不带候选和它们的数据，候选由使用者在权衡里填。删掉这个字段。",
+    ),
+)
+# 档位上的 value 多半是想给分数。
+EXTRA_LEVEL_VALUE = "Level.value"
+# 常见的错名字 -> 规范里的名字，按所在的对象分。
+FIELD_ALIASES = {
+    "Criterion.description": "definition",
+    "Criterion.label": "name",
+    "Criterion.title": "name",
+    "Criterion.rationale": "why",
+    "Criterion.reason": "why",
+    "Criterion.how_to_measure": "how_to_get",
+    "Criterion.how": "how_to_get",
+    "Criterion.measurement": "how_to_get",
+    "Level.name": "label",
+    "Level.title": "label",
+    "Level.text": "label",
+    "Level.desc": "description",
+    "Source.name": "title",
+    "Source.link": "url",
+    "Source.href": "url",
+    "Source.date": "accessed",
+    "Source.accessed_at": "accessed",
+    "Source.accessed_on": "accessed",
+    "Basis.rationale": "reason",
+    "Basis.explanation": "reason",
+    "Basis.citations": "quotes",
+    "Basis.quote": "quotes",
+    "Basis.sources": "quotes",
+    "Quote.quote": "text",
+    "Quote.source_id": "source",
+    "Quote.id": "source",
+    "NumberInput.worst": "bad",
+    "NumberInput.best": "good",
+    "NumberInput.units": "unit",
+    "NumberInput.common_range": "typical",
+    "NumberInput.uncertain": "usually_uncertain",
+    "Typical.min": "low",
+    "Typical.max": "high",
+    "Anchor.reason": "basis",
+    "Constraint.criterion_id": "criterion",
+    "Constraint.operator": "op",
+    "Constraint.question": "prompt",
+    "Constraint.why": "reason",
+    "Dependency.reason": "note",
+    "Dependency.description": "note",
+    "Excluded.factor": "name",
+    "Excluded.why": "reason",
+    "Scope.applies": "applies_to",
+    "Scope.not_applicable": "not_for",
+    "Options.name": "noun",
+    "Options.description": "guidance",
+    "ProblemFile.name": "title",
+    "ProblemFile.question": "title",
+    "ProblemFile.description": "summary",
+    "ProblemFile.author": "authoring",
+    "ProblemFile.references": "sources",
+}
+
+WRONG_TYPE = "这里应该是{expected}，现在是{actual}。"
+WRONG_TYPE_FIX = "改成{expected}。"
+EXPECTED_NAMES = {
+    "string": "字符串",
+    "integer": "整数",
+    "number": "数字",
+    "boolean": "布尔值（true 或 false）",
+    "list": "列表（写在 [ ] 里）",
+    "object": "对象（写在 { } 里）",
+    "union": "对象（写在 { } 里）",
+    "fixed": "规定的取值",
+}
+ACTUAL = "{type} {value}"
+NULL_VALUE = "这里写了 null。"
+NULL_FIX = "问题文件里不用 null：这个字段不需要就整个省略，需要就写上内容。"
+UNQUOTE_FIX = "去掉引号，写成 {value}。"
+UNQUOTE_BOOLEAN_FIX = "去掉引号，写成 true 或 false。"
+NEEDS_NUMBER_FIX = "写成一个数字，不带引号、单位和文字，例如 70000。单位写在 unit 里。"
+NEEDS_INTEGER_FIX = "写成不带小数点的整数，例如 1。"
+NEEDS_BOOLEAN_FIX = "写成 true 或 false，不带引号。"
+NEEDS_QUOTES_FIX = "加上双引号，写成 {value}。"
+NEEDS_LIST_FIX = "写成列表，哪怕只有一项：[{value}]。"
+NEEDS_OBJECT_FIX = "写成一个对象。{where}的字段：{fields}。"
+PAIR_SIZE = "这里要恰好两个准则的标识，现在有 {count} 个。"
+PAIR_FIX = "一条关联只说两条准则。三条以上的关联拆成几条，每条写一对。"
+
+FIXED = "{name} 只能是 {allowed}，现在是{actual}。"
+FIXED_FIX = "改成 {allowed}。"
+FIXED_FIXES = {
+    "ProblemFile.model": '规范 1.0 只有选择模型，写成 "model": "choice"。',
+    "ProblemFile.language": (
+        '规范 1.0 只接受中文的问题文件，写成 "language": "zh-CN"，全文用中文写。'
+    ),
+    "Constraint.op": '只有两种写法："<=" 是不超过，">=" 是不低于。',
+    "Criterion.input": (
+        '输入方式只有两种："number"（数值）和 "levels"（分档）。'
+        "是或否这样的选择，写成两个档位的 levels；"
+        "要使用者自己算出来的量仍然用 number，把算法写进 how_to_get。"
+    ),
+}
+OR = " 或 "
+LIST_SEPARATOR = "、"
+ACTUAL_OBJECT = "一个对象"
+ACTUAL_LIST = "一个列表"
+ACTUAL_NULL = "空值 null"
+NEEDS_INPUT_FIX = (
+    '写成一个对象：数值输入是 {"type": "number", "bad": {…}, "good": {…}}，'
+    '分档输入是 {"type": "levels", "levels": […]}。'
+)
