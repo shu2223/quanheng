@@ -163,8 +163,9 @@ def _bad_json(text: str, exc: json.JSONDecodeError | _ConstantError) -> Finding:
     line = _line(text, pos)
     column = pos - (text.rfind("\n", 0, pos) + 1) + 1
     message = zh.BAD_JSON.format(line=line, column=column, problem=problem)
-    if hints:
-        message += zh.BAD_JSON_CAUSES.format(causes="；".join(cause for cause, _ in hints))
+    causes = [cause for cause, _ in hints if cause != problem]  # not what was just said
+    if causes:
+        message += zh.BAD_JSON_CAUSES.format(causes="；".join(causes))
     fix = "".join(fix for _, fix in hints) or zh.BAD_JSON_FIX
     return finding("P003", "", message, fix)
 

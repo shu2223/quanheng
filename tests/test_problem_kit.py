@@ -10,7 +10,7 @@ import pytest
 
 from quanheng.errors import QuanhengError
 from quanheng.problem import chars, limits, zh
-from quanheng.problem.check import check_bytes
+from quanheng.problem.check import check_bytes, render_text
 from quanheng.problem.kit import kit_files, render_spec, schema, write_kit
 from quanheng.problem.model import CLASSES
 from quanheng.problem.rules import RULES
@@ -207,6 +207,13 @@ def test_the_finding_shown_in_the_spec_is_real(problem_dict: dict[str, Any]) -> 
     (found,) = check_bytes(json.dumps(problem_dict).encode()).findings
     shown = f"{found.rule} 错误 {found.loc}\n  {found.message}\n  改法：{found.fix}"
     assert shown in render_spec()
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.zh-CN.md"])
+def test_the_output_shown_in_the_readme_is_real(name: str, problem_dict: dict[str, Any]) -> None:
+    problem_dict["criteria"][0]["input"]["bad"]["basis"]["quotes"][0]["source"] = "s9"
+    output = render_text(check_bytes(json.dumps(problem_dict).encode()))
+    assert output in (ROOT / name).read_text(encoding="utf-8")
 
 
 # ---- 编写指南 ----

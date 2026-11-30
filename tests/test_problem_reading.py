@@ -169,6 +169,13 @@ def test_the_message_does_not_blame_slashes_inside_strings() -> None:
     assert zh.JSON_HINT_COMMENT[1] not in found.fix
 
 
+def test_the_message_does_not_say_the_same_thing_twice() -> None:
+    # 新一些的 Python 自己就会说"多了一个逗号"，这时不再把它当作"最可能的原因"重复一遍。
+    found = expect(b'{"a": 1,}', "P003")
+    assert found.message.count(zh.JSON_HINT_TRAILING_COMMA[0]) <= 1
+    assert zh.JSON_HINT_TRAILING_COMMA[1] in found.fix
+
+
 def test_the_parser_text_is_not_shown_raw() -> None:
     # 解析器的英文报错换成中文说明；认不出的情况也不把英文原样丢给作者。
     for text in ('{"a": 1,}', "{'a': 1}", '{"a" 1}', "{", '{"a": [1 2]}'):
