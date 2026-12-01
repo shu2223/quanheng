@@ -9,10 +9,32 @@ import { zh } from "../zh";
 import { waitingText } from "./ModelStep";
 
 type Op = S["PatchOp"]["op"];
-interface OpDraft {
+/** One change of a what-if: a number, or for a cell that holds a level, the level to set. */
+export interface OpDraft {
   target: string;
   op: Op;
   value: number | null;
+  level: string | null;
+}
+
+/** The levels a what-if target can be set to, when it is a cell that holds a level. */
+export function levelsOfTarget(model: ChoiceModel, target: string): S["Level"][] | null {
+  const [head, option, criterion] = target.split(".");
+  if (head !== "scores" || !option || !criterion) return null;
+  if (!model.scores[option]?.[criterion]?.level) return null;
+  return model.criteria.find((c) => c.id === criterion)?.levels ?? null;
+}
+
+/** The change as the service takes it. A level can only be set; nothing is multiplied or added. */
+export function patchOf(model: ChoiceModel, o: OpDraft): S["PatchOp"] {
+  return levelsOfTarget(model, o.target) !== null
+    ? { target: o.target, op: "set", level: o.level }
+    : { target: o.target, op: o.op, value: o.value };
+}
+
+export function opReady(model: ChoiceModel, o: OpDraft): boolean {
+  if (!o.target) return false;
+  return levelsOfTarget(model, o.target) !== null ? o.level !== null : o.value !== null;
 }
 
 const OPTION_COLORS = ["var(--accent-fill)", "var(--rival)", "#5e5ce6", "#ac8e68", "#64d2ff", "#ff9f0a"];
@@ -221,7 +243,7 @@ function Lines(props: {
               <li className="row" key={line.text}>
                 <span className="line-text">{line.text}</span>
                 {props.onTry && props.canTry?.(line) && (
-                  <button type="button" className="btn btn-tinted" style={{ minHeight: "1.75rem" }} onClick={() => props.onTry!(line)}>
+                  <button type="button" className="btn btn-tinted btn-small" onClick={() => props.onTry!(line)}>
                     {zh.tryThis}
                   </button>
                 )}
@@ -280,7 +302,9 @@ function WhatIf(props: {
   const [busy, setBusy] = useState(false);
   const groups = targets(model);
   const first = groups[0]?.items[0]?.value ?? "";
-  const ready = ops.length > 0 && ops.every((o) => o.target && o.value !== null);
+  const ready = ops.length > 0 && ops.every((o) => opReady(model, o));
+  const hasLevels = model.criteria.some((c) => c.levels);
+  const change = (i: number, patch: Partial<OpDraft>) => setOps(ops.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   async function run() {
     setBusy(true);
@@ -288,7 +312,7 @@ function WhatIf(props: {
     try {
       const r = await api.whatif(
         model,
-        ops.map((o) => ({ target: o.target, op: o.op, value: o.value! })),
+        ops.map((o) => patchOf(model, o)),
         props.samples,
         props.seed,
       );
@@ -302,16 +326,24 @@ function WhatIf(props: {
   }
 
   return (
-    <Section title={zh.whatifTitle} lead={zh.whatifLead} id="whatif">
+    <Section
+      title={zh.whatifTitle}
+      lead={zh.whatifLead}
+      footer={hasLevels ? zh.levelScoresNotAnalysed : undefined}
+      id="whatif"
+    >
       <div className="group">
-        {ops.map((o, i) => (
+        {ops.map((o, i) => {
+          const levels = levelsOfTarget(model, o.target);
+          return (
           <div className="row-block" key={i}>
             <div className="op-row">
               <select
                 className="select"
                 aria-label={zh.whatifTarget}
                 value={o.target}
-                onChange={(e) => setOps(ops.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}
+                // Another target is another kind of thing: what was typed for the old one is dropped.
+                onChange={(e) => change(i, { target: e.target.value, value: null, level: null })}
               >
                 {groups.map((g) => (
                   <optgroup key={g.group} label={g.group}>
@@ -325,16 +357,36 @@ function WhatIf(props: {
               </select>
               <Segmented<Op>
                 small
-                label={zh.whatifTarget}
-                value={o.op}
-                onChange={(op) => setOps(ops.map((x, j) => (j === i ? { ...x, op } : x)))}
-                options={(["set", "scale", "shift"] as const).map((v) => ({ value: v, label: zh.whatifOps[v] }))}
+                label={zh.whatifHow}
+                value={levels ? "set" : o.op}
+                onChange={(op) => change(i, { op })}
+                // "Multiply by" and "add" mean nothing for a level.
+                options={(["set", "scale", "shift"] as const).map((v) => ({
+                  value: v,
+                  label: zh.whatifOps[v],
+                  disabled: levels !== null && v !== "set",
+                }))}
               />
-              <NumberField
-                label={zh.whatifValue}
-                value={o.value}
-                onChange={(n) => setOps(ops.map((x, j) => (j === i ? { ...x, value: n } : x)))}
-              />
+              {levels ? (
+                <select
+                  className="select"
+                  aria-label={zh.whatifLevel}
+                  title={zh.whatifLevelOnly}
+                  value={o.level ?? ""}
+                  onChange={(e) => change(i, { level: e.target.value })}
+                >
+                  <option value="" disabled>
+                    {zh.chooseLevel}
+                  </option>
+                  {levels.map((level) => (
+                    <option key={level.id} value={level.id}>
+                      {level.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <NumberField label={zh.whatifValue} value={o.value} onChange={(n) => change(i, { value: n })} />
+              )}
               {ops.length > 1 ? (
                 <button type="button" className="remove-btn" onClick={() => setOps(ops.filter((_, j) => j !== i))}>
                   {zh.remove}
@@ -344,9 +396,14 @@ function WhatIf(props: {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
         <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-plain" onClick={() => setOps([...ops, { target: first, op: "set", value: null }])}>
+          <button
+            type="button"
+            className="btn btn-plain"
+            onClick={() => setOps([...ops, { target: first, op: "set", value: null, level: null }])}
+          >
             {zh.whatifAdd}
           </button>
           <button type="button" className="btn" disabled={!ready || busy} onClick={() => void run()} aria-busy={busy}>
@@ -466,19 +523,24 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
 
   const { result, explanation: e } = current.response;
   const opsOrDefault: OpDraft[] =
-    ops.length > 0 ? ops : [{ target: targets(model)[0]?.items[0]?.value ?? "", op: "scale", value: null }];
+    ops.length > 0
+      ? ops
+      : [{ target: targets(model)[0]?.items[0]?.value ?? "", op: "scale", value: null, level: null }];
 
   const tryLine = (line: S["Line"]) => {
     const t = (result.tipping_points ?? []).find((p) => p.target === line.target);
     if (t && t.flips_at !== null) {
-      setOps([{ target: t.target, op: "set", value: pastTippingPoint(t.flips_at, t.current) }]);
+      // A cell that holds a level is tried at the level the engine named; a number, just past
+      // the value where the verdict turns.
+      if (t.level) setOps([{ target: t.target, op: "set", value: null, level: t.level }]);
+      else setOps([{ target: t.target, op: "set", value: pastTippingPoint(t.flips_at, t.current), level: null }]);
     } else if (line.target?.startsWith("constraints.")) {
       const index = Number(line.target.split(".")[1]);
       const gap = result.constraint_gaps.find((g) => g.index === index);
       const k = model.constraints?.[index];
       if (k && gap) {
         const value = k.op === "<=" ? k.threshold + gap.gap : k.threshold - gap.gap;
-        setOps([{ target: line.target, op: "set", value: Number(value.toPrecision(4)) }]);
+        setOps([{ target: line.target, op: "set", value: Number(value.toPrecision(4)), level: null }]);
       }
     }
     document.getElementById("whatif")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -520,6 +582,24 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
               ))}
             </ul>
           </details>
+          {e.origins && (
+            <details className="disclosure">
+              <summary>{e.origins.title}</summary>
+              <ul className="lines">
+                {e.origins.items.map((item) => (
+                  <li className="row-block origin" key={item.target}>
+                    <div>{item.text}</div>
+                    {item.reason && <div className="row-secondary">{`${zh.reason}：${item.reason}`}</div>}
+                    {(item.quotes ?? []).map((quote, i) => (
+                      <div className="row-secondary" key={i}>
+                        {quote}
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <details className="disclosure">
             <summary>{zh.settings}</summary>
             <div className="row">

@@ -1142,6 +1142,12 @@ textarea.field {
   padding: 0 1rem;
 }
 
+.origin {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- weights ---------- */
 
 .pair {

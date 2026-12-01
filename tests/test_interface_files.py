@@ -8,6 +8,11 @@ losing anything.
 ``*.problem-detail.json`` is what the service answers when the interface asks for a problem
 file, written and checked the same way; the interface's tests draw the problem page from it.
 
+``rent-three-rooms.solve.json`` is what the service answers when the interface asks it to
+solve the repository's example of a decision made from a problem file: the result (rounded,
+as the benchmark files are) and every sentence of the explanation. The interface's tests
+draw the result page from it.
+
 ``*.model.json`` and ``*.saved.json`` go the other way. The interface's tests write them
 (``npx vitest run -u`` in ``web/``): the first is what it sends to the engine after the draft
 is filled in and confirmed, the second is the file it saves. This module shows that the
@@ -20,8 +25,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from test_golden import rounded_view
 
-from quanheng.choice.explain import explain_choice
+from quanheng.choice.explain import Line, explain_choice, explain_sections
 from quanheng.choice.model import ChoiceModel, SuggestedAnchor, SuggestedOrder
 from quanheng.choice.solve import solve_choice
 from quanheng.io import dump_text, load_model
@@ -141,6 +147,47 @@ def test_the_problem_page_data_is_what_the_service_answers(
     detail["decisions"][0].update(id="abcdef123456", updated_at="2026-12-01T00:00:00.000+00:00")
     text = json.dumps(detail, ensure_ascii=False, indent=2) + "\n"
     path = FILES / "rent-one-room-tokyo.problem-detail.json"
+    if request.config.getoption("--update-golden"):
+        path.write_bytes(text.encode("utf-8"))
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_the_result_page_data_is_what_the_service_answers(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    base = "http://127.0.0.1:8765"
+    settings = Settings(
+        data_dir=tmp_path, token="t", allowed_origins=frozenset({base}), static_dir=tmp_path / "x"
+    )
+    client = TestClient(create_app(settings), base_url=base, headers={"X-Quanheng-Token": "t"})
+    example = json.loads((ROOT / "examples" / "rent-three-rooms.json").read_text(encoding="utf-8"))
+    answer = client.post("/api/solve", json={"model": example}).json()
+    answer["result"] = rounded_view(answer["result"])
+
+    # The example's sentences about levels do not make its five nearest tipping points.
+    # One of them is added here as the engine words it, so the interface's tests can try it.
+    model = load_model(ROOT / "examples" / "rent-three-rooms.json")
+    result = solve_choice(model)
+    sentences = explain_sections(
+        model,
+        result.model_copy(
+            update={
+                "tipping_points": [
+                    t for t in result.tipping_points if t.target == "scores.o1.noise"
+                ]
+            }
+        ),
+    )
+    assert sentences.tipping is not None
+    (line,) = sentences.tipping.items
+    assert line == Line(
+        text='如果 樱台 的"安静程度"是"关窗后还听得到"或更差，结论就会翻转（你选的是"关窗后安静"）',
+        target="scores.o1.noise",
+    )
+    answer["level_line"] = line.model_dump()
+
+    text = json.dumps(answer, ensure_ascii=False, indent=2) + "\n"
+    path = FILES / "rent-three-rooms.solve.json"
     if request.config.getoption("--update-golden"):
         path.write_bytes(text.encode("utf-8"))
     assert path.read_text(encoding="utf-8") == text

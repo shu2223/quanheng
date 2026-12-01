@@ -47,7 +47,14 @@ export function reconcile(criteria: DraftCriterion[], existing: S["PairwiseJudgm
   });
 }
 
-function swing(c: DraftCriterion): string {
+/** What a criterion's weight is about: the whole way from its worst to its best. */
+export function swing(c: DraftCriterion): string {
+  if (c.levels !== null) {
+    // A level is told by its name; its scores 0 and 10 would say nothing.
+    const worst = c.levels[0];
+    const best = c.levels[c.levels.length - 1];
+    return worst && best ? zh.swingLevels(worst.label, best.label) : "";
+  }
   if (c.bad === null || c.good === null) return "";
   return zh.swing(fmtNumber(c.bad), fmtNumber(c.good), c.unit);
 }
