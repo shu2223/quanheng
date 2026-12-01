@@ -455,3 +455,15 @@ test("the message about a name typed twice is tied to the fields it is about", a
     expect(field).toHaveAttribute("aria-describedby", message.id);
   }
 });
+
+test("a decision row says which problem it came from, without repeating a title it shares", async () => {
+  vi.spyOn(api, "list").mockResolvedValue([
+    { id: "abcdef123456", title: summary.title, updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: summary.title, problem_version: 1 },
+    { id: "bcdefa123456", title: "我们家的房子", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: summary.title, problem_version: 2 },
+    { id: "cdefab123456", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
+  ]);
+  show("#/");
+  expect(await screen.findByText(/出自同名问题文件，第 1 版/)).toBeInTheDocument();
+  expect(screen.getByText(new RegExp(`出自“${summary.title.replace(/[？?]/g, ".")}”第 2 版`))).toBeInTheDocument();
+  expect(screen.getAllByText(/出自/)).toHaveLength(2); // a decision of no problem says nothing about one
+});

@@ -45,6 +45,13 @@ function ProblemRow(props: { problem: S["ProblemSummary"]; today: Date; showId: 
   );
 }
 
+/** Which problem file a decision was made from, without repeating the title it shares with it. */
+function fromProblem(d: S["DecisionSummary"]): string {
+  const title = d.problem_title ?? "";
+  if (d.problem_version === null) return zh.fromProblemTitle(title);
+  return title === d.title ? zh.fromSameProblem(d.problem_version) : zh.fromProblemShort(title, d.problem_version);
+}
+
 export function Home() {
   const toast = useToast();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -208,8 +215,7 @@ export function Home() {
                           <span className="row-title">{d.title || zh.untitled}</span>
                           <span className="row-secondary">
                             {fmtWhen(d.updated_at, now, zh.justNow)}
-                            {d.problem_title !== null &&
-                              ` · ${d.problem_version !== null ? zh.fromProblemShort(d.problem_title, d.problem_version) : `出自“${d.problem_title}”`}`}
+                            {d.problem_title !== null && ` · ${fromProblem(d)}`}
                             {!d.valid && ` · ${zh.unfinished}`}
                           </span>
                         </span>

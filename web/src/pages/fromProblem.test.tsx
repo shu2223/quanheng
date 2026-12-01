@@ -769,6 +769,8 @@ test("before anything is made, the form lists item by item what switching carryi
   expect(screen.queryByText(`会沿用 ${yes.length} 项`)).not.toBeInTheDocument(); // the list waits for the switch
 
   await userEvent.click(toggle);
+  // Switched on, the list says it all: the one-line forecast above it goes.
+  expect(screen.queryByText(/^打开后会沿用/)).not.toBeInTheDocument();
   const preview = document.querySelector<HTMLElement>(".carry-preview")!;
   // The service's sentences, to the letter: the same list the decision's page shows afterwards.
   expect(listed(preview)).toEqual([...yes, ...no].map((x) => x.text));

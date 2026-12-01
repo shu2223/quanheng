@@ -127,7 +127,7 @@ export const zh = {
   carryOverFileGone: (version: number) =>
     `那一次用的是这个问题的另一份文件（第 ${version} 版），它已经不在问题库里。两份文件没法比较，所以这次沿用不了；把那份文件重新导入就可以。`,
   carryOverFooter:
-    "只沿用你上次确认过或改过、而且问题文件对这条准则的说明、建议和依据都没变的参照值和档位，以及你设定过的权重。候选、数值、硬约束和“不再加分”的开关不沿用。打开开关就逐项列出会沿用什么、不会沿用什么。",
+    "只沿用你上次确认过或改过、而且问题文件对这条准则的说明、建议和依据都没变的参照值和档位，以及你设定过的权重。候选、数值、硬约束和“不再加分”的开关不沿用。",
   carryPreview: (carried: number, waiting: number) =>
     waiting === 0 ? `打开后会沿用 ${carried} 项。` : `打开后会沿用 ${carried} 项；另有 ${waiting} 项不沿用，仍要你自己确认。`,
   willCarry: (n: number) => `会沿用 ${n} 项`,
@@ -138,6 +138,8 @@ export const zh = {
     `这份决策新建时沿用了“${title}”（${saved} 保存）里你定下的内容。下面逐项列出，沿用过来的在下一步都可以再改。候选的数值还没有填。`,
   carriedTitle: (n: number) => `沿用了 ${n} 项`,
   fromProblemShort: (title: string, version: number) => `出自“${title}”第 ${version} 版`,
+  fromSameProblem: (version: number) => `出自同名问题文件，第 ${version} 版`,
+  fromProblemTitle: (title: string) => `出自“${title}”`,
   carriedNone: "没有沿用任何一项。",
   notCarriedTitle: (n: number) => `没有沿用 ${n} 项`,
   notCarriedFooter: "没有沿用的参照值和档位顺序仍然等你确认，就在下一步各条准则的卡片上。",

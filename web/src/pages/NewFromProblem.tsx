@@ -201,7 +201,8 @@ export function NewFromProblem(props: { hash: string }) {
                   disabled={busy || !source.file_at_hand}
                 />
               </label>
-              {source.file_at_hand && (
+              {/* What switching on would do, in one line; once it is on, the list says it. */}
+              {source.file_at_hand && !carry && (
                 <div className="row-block">
                   <div className="row-secondary">
                     {zh.carryPreview(
@@ -215,7 +216,7 @@ export function NewFromProblem(props: { hash: string }) {
             {/* What switching it on would do, item by item, before anything is made: the same
                 list the decision's page shows afterwards. */}
             {carry && (
-              <div className="carry-preview">
+              <div className="carry-preview fade-in">
                 <div className="caption caption-inset">
                   {zh.willCarry(source.carried.filter((item) => item.carried).length)}
                 </div>

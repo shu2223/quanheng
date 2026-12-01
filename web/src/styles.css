@@ -263,9 +263,10 @@ textarea {
   background: var(--fill);
 }
 
-/* A group clips what reaches past its rounded edge, the usual focus ring included. A row
-   that fills the group draws its ring just inside itself instead, where all of it shows. */
-.group .row-link:focus-visible {
+/* A group clips what reaches past its rounded edge, the usual focus ring included. A control
+   that fills a row of the group draws its ring just inside itself instead, where all of it
+   shows: a ring cut down to its top edge reads as a separator, not as the keyboard's place. */
+.group :is(.row-link, .add-row, summary):focus-visible {
   outline-offset: -2px;
 }
 
