@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
-import { problems, toModel, unconfirmed, type Draft } from "../model/draft";
+import { issues, toModel, unconfirmed, type Draft } from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
 import type { Step } from "../router";
 import { Loading, NumberField, Section, Segmented } from "../ui";
@@ -440,7 +440,7 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
   }, [key]);
 
   if (!model || pending.length > 0) {
-    const n = pending.length || problems(draft).length;
+    const n = pending.length || issues(draft).length;
     return (
       <div className="center-state fade-in">
         <div>{pending.length > 0 ? zh.unconfirmedBlock(n) : zh.problemsBlock(n)}</div>

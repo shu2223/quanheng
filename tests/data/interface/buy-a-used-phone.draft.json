@@ -1,0 +1,660 @@
+{
+  "kind": "choice",
+  "schema_version": 2,
+  "title": "这几台二手手机买哪台？",
+  "description": "",
+  "problem": {
+    "id": "buy-a-used-phone",
+    "version": 1,
+    "hash": "939d4394d3656d3cd95f96745a2573d182902864128305819a55c97edf613652",
+    "title": "这几台二手手机买哪台？"
+  },
+  "options": [
+    {
+      "id": "o1",
+      "name": "樱台",
+      "note": ""
+    },
+    {
+      "id": "o2",
+      "name": "站前",
+      "note": ""
+    },
+    {
+      "id": "o3",
+      "name": "河畔",
+      "note": ""
+    }
+  ],
+  "criteria": [
+    {
+      "id": "price",
+      "name": "价格",
+      "unit": "%",
+      "bad": 80.0,
+      "good": 50.0,
+      "cap_at_good": false,
+      "from_problem": "price",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 80.0,
+          "basis": {
+            "reason": "只比全新便宜两成，再加上二手的风险，已经不划算。",
+            "quotes": [
+              {
+                "text": "上市一到两年的机型，二手成交价多为全新售价的 50% 到 75%。",
+                "source": {
+                  "title": "（虚构）二手手机成交价调查 2026 年第三季度",
+                  "url": "https://example.org/used-phone-prices-2026q3",
+                  "publisher": "",
+                  "accessed": "2026-11-26"
+                }
+              }
+            ]
+          },
+          "state": "unconfirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 50.0,
+          "basis": {
+            "reason": "调查里常见成交价的下端。",
+            "quotes": [
+              {
+                "text": "上市一到两年的机型，二手成交价多为全新售价的 50% 到 75%。",
+                "source": {
+                  "title": "（虚构）二手手机成交价调查 2026 年第三季度",
+                  "url": "https://example.org/used-phone-prices-2026q3",
+                  "publisher": "",
+                  "accessed": "2026-11-26"
+                }
+              }
+            ]
+          },
+          "state": "unconfirmed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "condition",
+      "name": "成色",
+      "unit": "",
+      "bad": 0.0,
+      "good": 10.0,
+      "cap_at_good": false,
+      "from_problem": "condition",
+      "anchors": null,
+      "levels": [
+        {
+          "id": "cracked",
+          "label": "有裂痕或缺角",
+          "score": 0.0
+        },
+        {
+          "id": "dented",
+          "label": "有明显磕碰",
+          "score": 1.6666666666666667
+        },
+        {
+          "id": "scratched",
+          "label": "有明显划痕",
+          "score": 3.3333333333333335
+        },
+        {
+          "id": "light",
+          "label": "有轻微划痕",
+          "score": 5.0
+        },
+        {
+          "id": "faint",
+          "label": "细看才有痕迹",
+          "score": 6.666666666666667
+        },
+        {
+          "id": "like-new",
+          "label": "几乎看不出用过",
+          "score": 8.333333333333334
+        },
+        {
+          "id": "sealed",
+          "label": "未拆封",
+          "score": 10.0
+        }
+      ],
+      "level_order": {
+        "origin": "problem",
+        "suggested": [
+          "cracked",
+          "dented",
+          "scratched",
+          "light",
+          "faint",
+          "like-new",
+          "sealed"
+        ],
+        "state": "unconfirmed"
+      }
+    },
+    {
+      "id": "battery",
+      "name": "电池健康度",
+      "unit": "%",
+      "bad": 80.0,
+      "good": 100.0,
+      "cap_at_good": false,
+      "from_problem": "battery",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 80.0,
+          "basis": {
+            "reason": "厂商自己把这个数当作电池明显老化的界线。",
+            "quotes": [
+              {
+                "text": "电池在完成设计的充电循环次数后，应仍可保持最高达 80% 的初始容量。",
+                "source": {
+                  "title": "（虚构）手机电池与性能说明",
+                  "url": "https://example.org/battery-and-performance",
+                  "publisher": "（虚构）手机厂商支持页面",
+                  "accessed": "2026-11-25"
+                }
+              }
+            ]
+          },
+          "state": "unconfirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 100.0,
+          "basis": {
+            "reason": "和全新的电池一样。",
+            "quotes": []
+          },
+          "state": "unconfirmed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "warranty-left",
+      "name": "剩余保修",
+      "unit": "月",
+      "bad": 0.0,
+      "good": 12.0,
+      "cap_at_good": false,
+      "from_problem": "warranty-left",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 0.0,
+          "basis": {
+            "reason": "已经过保，出了故障全部自费。",
+            "quotes": []
+          },
+          "state": "unconfirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 12.0,
+          "basis": {
+            "reason": "相当于刚买的全新机器的官方保修期。",
+            "quotes": [
+              {
+                "text": "整机自购买之日起保修一年。",
+                "source": {
+                  "title": "（虚构）手机保修条款",
+                  "url": "https://example.org/warranty-terms",
+                  "publisher": "",
+                  "accessed": "2026-11-26"
+                }
+              }
+            ]
+          },
+          "state": "unconfirmed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "storage",
+      "name": "存储容量",
+      "unit": "GB",
+      "bad": 128.0,
+      "good": 512.0,
+      "cap_at_good": false,
+      "from_problem": "storage",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 128.0,
+          "basis": {
+            "reason": "只够装常用的应用和一两年的照片，打算再用两年以上会比较紧。",
+            "quotes": []
+          },
+          "state": "unconfirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 512.0,
+          "basis": {
+            "reason": "按一般的用量，两三年内用不满。",
+            "quotes": []
+          },
+          "state": "unconfirmed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "accessories",
+      "name": "配件",
+      "unit": "",
+      "bad": 0.0,
+      "good": 10.0,
+      "cap_at_good": false,
+      "from_problem": "accessories",
+      "anchors": null,
+      "levels": [
+        {
+          "id": "bare",
+          "label": "只有裸机",
+          "score": 0.0
+        },
+        {
+          "id": "cable",
+          "label": "有原装充电线",
+          "score": 5.0
+        },
+        {
+          "id": "full",
+          "label": "原装配件和包装齐全",
+          "score": 10.0
+        }
+      ],
+      "level_order": {
+        "origin": "problem",
+        "suggested": [
+          "bare",
+          "cable",
+          "full"
+        ],
+        "state": "unconfirmed"
+      }
+    },
+    {
+      "id": "protection",
+      "name": "交易保障",
+      "unit": "",
+      "bad": 0.0,
+      "good": 10.0,
+      "cap_at_good": false,
+      "from_problem": "protection",
+      "anchors": null,
+      "levels": [
+        {
+          "id": "none",
+          "label": "不能验货也不能退",
+          "score": 0.0
+        },
+        {
+          "id": "in-person",
+          "label": "可以当面验货",
+          "score": 3.3333333333333335
+        },
+        {
+          "id": "inspected",
+          "label": "平台验机后发货",
+          "score": 6.666666666666667
+        },
+        {
+          "id": "returnable",
+          "label": "平台验机且七天可退",
+          "score": 10.0
+        }
+      ],
+      "level_order": {
+        "origin": "problem",
+        "suggested": [
+          "none",
+          "in-person",
+          "inspected",
+          "returnable"
+        ],
+        "state": "unconfirmed"
+      }
+    }
+  ],
+  "constraints": [],
+  "dependencies": [
+    {
+      "criteria": [
+        "price",
+        "condition"
+      ],
+      "note": "成色好的机器卖得贵。"
+    },
+    {
+      "criteria": [
+        "price",
+        "battery"
+      ],
+      "note": "电池健康度高的机器卖得贵。"
+    },
+    {
+      "criteria": [
+        "price",
+        "storage"
+      ],
+      "note": "容量大的机器，全新售价和二手价都更高。价格用了百分比，这层关系已经减弱，但没有消除。"
+    },
+    {
+      "criteria": [
+        "price",
+        "warranty-left"
+      ],
+      "note": "还在保修期内的机器卖得贵。"
+    },
+    {
+      "criteria": [
+        "condition",
+        "battery"
+      ],
+      "note": "用得久的机器，外观和电池往往一起变差。"
+    },
+    {
+      "criteria": [
+        "battery",
+        "warranty-left"
+      ],
+      "note": "还在保修期内的机器买来不久，电池损耗通常也小。"
+    },
+    {
+      "criteria": [
+        "price",
+        "protection"
+      ],
+      "note": "有平台验机和退货保障的机器，报价里通常包含了这部分服务的费用。"
+    }
+  ],
+  "scores": {
+    "o1": {
+      "price": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "%",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "condition": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "battery": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "%",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "warranty-left": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "storage": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "GB",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "accessories": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "protection": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      }
+    },
+    "o2": {
+      "price": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "%",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "condition": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "battery": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "%",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "warranty-left": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "storage": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "GB",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "accessories": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "protection": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      }
+    },
+    "o3": {
+      "price": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "%",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "condition": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "battery": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "%",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "warranty-left": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "storage": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "GB",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "accessories": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "protection": {
+        "value": {
+          "kind": "exact",
+          "value": null
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      }
+    }
+  },
+  "weights": {
+    "values": {
+      "price": 50.0,
+      "condition": 50.0,
+      "battery": 50.0,
+      "warranty-left": 50.0,
+      "storage": 50.0,
+      "accessories": 50.0,
+      "protection": 50.0
+    },
+    "certainty": "medium",
+    "consistency_ratio": null,
+    "pairwise": null,
+    "set_by_user": false
+  }
+}

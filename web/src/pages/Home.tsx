@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, type S } from "../api/client";
-import { blankDraft } from "../model/draft";
+import { blankDraft, SCHEMA_VERSION, tooNew } from "../model/draft";
 import { go } from "../router";
 import { Loading, NavBar, Section, useToast } from "../ui";
 import { zh } from "../zh";
@@ -62,15 +62,19 @@ export function Home() {
   }
 
   async function importFile(file: File) {
+    let data: unknown;
     try {
-      const data: unknown = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
       const ok = typeof data === "object" && data !== null && !Array.isArray(data);
       const kind = ok ? (data as Record<string, unknown>).kind : undefined;
       if (!ok || (kind !== undefined && kind !== "choice")) throw new Error("not a decision");
-      await open(data);
     } catch {
       toast(zh.importFailed);
+      return;
     }
+    const newer = tooNew(data);
+    if (newer !== null) toast(zh.tooNew(newer, SCHEMA_VERSION));
+    else await open(data);
   }
 
   async function remove(id: string) {

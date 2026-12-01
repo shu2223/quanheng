@@ -1,0 +1,225 @@
+{
+  "kind": "choice",
+  "schema_version": 2,
+  "title": "租 A 还是租 B？",
+  "description": "两套房子二选一的示例。",
+  "problem": null,
+  "options": [
+    {
+      "id": "a",
+      "name": "A",
+      "note": ""
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "note": ""
+    }
+  ],
+  "criteria": [
+    {
+      "id": "rent",
+      "name": "房租",
+      "unit": "日元/月",
+      "cap_at_good": false,
+      "from_problem": null,
+      "bad": 90000,
+      "good": 60000,
+      "anchors": {
+        "bad": {
+          "origin": "user"
+        },
+        "good": {
+          "origin": "user"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "commute",
+      "name": "通勤",
+      "unit": "分钟",
+      "cap_at_good": false,
+      "from_problem": null,
+      "bad": 60,
+      "good": 20,
+      "anchors": {
+        "bad": {
+          "origin": "user"
+        },
+        "good": {
+          "origin": "user"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "light",
+      "name": "采光",
+      "unit": "分",
+      "cap_at_good": false,
+      "from_problem": null,
+      "bad": 0,
+      "good": 10,
+      "anchors": {
+        "bad": {
+          "origin": "user"
+        },
+        "good": {
+          "origin": "user"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "size",
+      "name": "面积",
+      "unit": "平方米",
+      "cap_at_good": false,
+      "from_problem": null,
+      "bad": 20,
+      "good": 35,
+      "anchors": {
+        "bad": {
+          "origin": "user"
+        },
+        "good": {
+          "origin": "user"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    }
+  ],
+  "constraints": [
+    {
+      "criterion": "rent",
+      "op": "<=",
+      "threshold": 85000
+    }
+  ],
+  "dependencies": [],
+  "scores": {
+    "a": {
+      "rent": {
+        "value": {
+          "kind": "exact",
+          "value": 78000
+        },
+        "unit": "日元/月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "commute": {
+        "value": {
+          "kind": "range",
+          "low": 25,
+          "high": 35
+        },
+        "unit": "分钟",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "light": {
+        "value": {
+          "kind": "range",
+          "low": 6,
+          "high": 8
+        },
+        "unit": "分",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "size": {
+        "value": {
+          "kind": "exact",
+          "value": 25
+        },
+        "unit": "平方米",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      }
+    },
+    "b": {
+      "rent": {
+        "value": {
+          "kind": "exact",
+          "value": 70000
+        },
+        "unit": "日元/月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "commute": {
+        "value": {
+          "kind": "range",
+          "low": 40,
+          "high": 55
+        },
+        "unit": "分钟",
+        "source": {
+          "type": "llm_inferred",
+          "reason": "按地图估算，未实测"
+        },
+        "confirmed": true,
+        "level": null
+      },
+      "light": {
+        "value": {
+          "kind": "three_point",
+          "low": 4,
+          "mode": 5,
+          "high": 7
+        },
+        "unit": "分",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "size": {
+        "value": {
+          "kind": "exact",
+          "value": 28
+        },
+        "unit": "平方米",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      }
+    }
+  },
+  "weights": {
+    "values": {
+      "rent": 30,
+      "commute": 35,
+      "light": 15,
+      "size": 20
+    },
+    "certainty": "medium",
+    "consistency_ratio": null,
+    "pairwise": null,
+    "set_by_user": false
+  }
+}

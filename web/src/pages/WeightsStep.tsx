@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { api, ApiFailure, type S } from "../api/client";
-import { problems, shares, unconfirmed, type Certainty, type Draft, type DraftCriterion } from "../model/draft";
+import {
+  issues,
+  setWeightsByUser,
+  shares,
+  unconfirmed,
+  type Certainty,
+  type Draft,
+  type DraftCriterion,
+} from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
 import { Section, Segmented, useToast } from "../ui";
 import { zh } from "../zh";
@@ -137,7 +145,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
     return draft.criteria[i]?.name || zh.criterionPlaceholder(i + 1);
   };
   const ratio = draft.weights.consistency_ratio;
-  const blocked = unconfirmed(draft).length + problems(draft).length;
+  const blocked = unconfirmed(draft).length + issues(draft).length;
 
   const certainties: { value: Certainty; label: string }[] = [
     { value: "high", label: zh.certainty.high },
@@ -200,15 +208,13 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
                     ib={ib}
                     ratio={j.ratio}
                     onChange={(r) =>
-                      update((d) => ({
-                        ...d,
-                        weights: {
-                          ...d.weights,
+                      update((d) =>
+                        setWeightsByUser(d, {
                           pairwise: reconcile(d.criteria, d.weights.pairwise).map((x) =>
                             x.a === j.a && x.b === j.b ? { ...x, ratio: r } : x,
                           ),
-                        },
-                      }))
+                        }),
+                      )
                     }
                   />
                 );
@@ -238,14 +244,12 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
                       aria-label={c.name || zh.criterionPlaceholder(i + 1)}
                       aria-valuetext={share ? fmtPercent(share[c.id]!) : undefined}
                       onChange={(e) =>
-                        update((d) => ({
-                          ...d,
-                          weights: {
-                            ...d.weights,
+                        update((d) =>
+                          setWeightsByUser(d, {
                             values: { ...d.weights.values, [c.id]: Number(e.target.value) },
                             consistency_ratio: null,
-                          },
-                        }))
+                          }),
+                        )
                       }
                     />
                   </div>
@@ -281,7 +285,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
         <Segmented<Certainty>
           label={zh.certaintyTitle}
           value={draft.weights.certainty}
-          onChange={(certainty) => update((d) => ({ ...d, weights: { ...d.weights, certainty } }))}
+          onChange={(certainty) => update((d) => setWeightsByUser(d, { certainty }))}
           options={certainties}
         />
       </Section>
@@ -290,8 +294,8 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
         <span className="action-bar-note">
           {unconfirmed(draft).length > 0
             ? zh.unconfirmedBlock(unconfirmed(draft).length)
-            : problems(draft).length > 0
-              ? zh.problemsBlock(problems(draft).length)
+            : issues(draft).length > 0
+              ? zh.problemsBlock(issues(draft).length)
               : null}
         </span>
         <div className="btn-row">

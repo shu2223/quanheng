@@ -148,6 +148,10 @@ export const zh = {
   atLeastOneCriterion: "至少需要 1 条准则",
   titleRequired: "写下要决定的问题",
   nameRequired: "需要一个名字",
+  levelMismatch: "选的档位和格子里的分数对不上，请重新选一次",
+  levelsBroken: "这条准则的档位表不完整，或者分数不是从 0 到 10、从差到好不下降，无法计算",
+  tooNew: (found: number, known: number) =>
+    `这份决策文件是第 ${found} 版，这个版本的权衡只认识到第 ${known} 版。请更新权衡之后再打开。`,
 
   networkError: "连不上本地服务。它可能已经停止了，请回到终端重新运行 quanheng serve。",
 } as const;

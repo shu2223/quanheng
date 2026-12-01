@@ -1,3 +1,4 @@
+import { normalize } from "../model/draft";
 import { pastTippingPoint, splitVerdict } from "./ResultStep";
 import { positionOf, RATIOS, reconcile } from "./WeightsStep";
 
@@ -21,7 +22,7 @@ test("slider positions map onto the 1–9 scale and back", () => {
 });
 
 test("reconcile keeps existing judgments and fills new pairs with 'equal'", () => {
-  const c = (id: string) => ({ id, name: id, unit: "", bad: 0, good: 1, cap_at_good: false });
+  const c = (id: string) => normalize({ criteria: [{ id, name: id, bad: 0, good: 1 }] }).criteria[0]!;
   const out = reconcile([c("x"), c("y"), c("z")], [{ a: "y", b: "x", ratio: 3 }]);
   expect(out).toEqual([
     { a: "x", b: "y", ratio: 1 / 3 },

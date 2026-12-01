@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure } from "../api/client";
-import { normalize, type Draft } from "../model/draft";
+import { normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
 import { go, type Step } from "../router";
 import { Loading, NavBar, Segmented } from "../ui";
 import { zh } from "../zh";
@@ -38,6 +38,12 @@ export function Editor(props: { id: string; step: Step }) {
     api.get(props.id).then(
       (d) => {
         if (!live) return;
+        // A file from a newer version is not opened: saving it would drop what that version added.
+        const newer = tooNew(d.model);
+        if (newer !== null) {
+          setLoadError(zh.tooNew(newer, SCHEMA_VERSION));
+          return;
+        }
         const loaded = normalize(d.model);
         latest.current = loaded;
         setDraft(loaded);

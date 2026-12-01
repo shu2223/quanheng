@@ -5,18 +5,21 @@ import {
   addCriterion,
   addOption,
   emptyValue,
-  problems as findProblems,
+  issues as findIssues,
   removeCriterion,
   removeOption,
+  rescaleWeights,
+  setAnchor,
   setCell,
+  setCriterionText,
   unconfirmed,
   type Draft,
   type DraftCriterion,
   type DraftQuantity,
   type DraftValue,
+  type Issue,
   type Kind,
   type Num,
-  type Problem,
 } from "../model/draft";
 import { NumberField, Section, Segmented, Switch, useToast } from "../ui";
 import { zh } from "../zh";
@@ -31,13 +34,13 @@ function convert(v: DraftValue, kind: Kind): DraftValue {
   return { ...emptyValue("three_point"), low, high } as DraftValue;
 }
 
-function ProblemText(props: { problem?: Problem; reveal: boolean }) {
-  const p = props.problem;
+function IssueText(props: { issue?: Issue; reveal: boolean }) {
+  const p = props.issue;
   if (!p || (!props.reveal && p.message === zh.required)) return null;
   return <div className="field-error">{p.message}</div>;
 }
 
-function shown(p: Problem | undefined, reveal: boolean): boolean {
+function shown(p: Issue | undefined, reveal: boolean): boolean {
   return !!p && (reveal || p.message !== zh.required);
 }
 
@@ -52,9 +55,10 @@ function QuantityField(props: {
 }) {
   const { q } = props;
   const v = q.value;
-  // Typing your own value replaces whatever an LLM or a file proposed.
+  // Typing your own value replaces whatever an LLM or a file proposed, and a level chosen
+  // before: the cell is a plain number from here on.
   const edit = (value: DraftValue) =>
-    props.onChange({ ...q, value, source: { type: "user_input" }, confirmed: false });
+    props.onChange({ ...q, value, source: { type: "user_input" }, confirmed: false, level: null });
   const field = (name: string, x: Num, set: (n: Num) => DraftValue) => (
     <NumberField label={`${props.label} ${name}`} value={x} onChange={(n) => edit(set(n))} invalid={props.invalid} />
   );
@@ -64,7 +68,7 @@ function QuantityField(props: {
         className="select"
         aria-label={`${props.label}：写法`}
         value={v.kind}
-        onChange={(e) => props.onChange({ ...q, value: convert(v, e.target.value as Kind) })}
+        onChange={(e) => props.onChange({ ...q, value: convert(v, e.target.value as Kind), level: null })}
       >
         <option value="exact">{zh.kinds.exact}</option>
         <option value="range">{zh.kinds.range}</option>
@@ -127,13 +131,13 @@ function CriterionCard(props: {
   c: DraftCriterion;
   index: number;
   update: Update;
-  problemAt: (path: string) => Problem | undefined;
+  issueAt: (path: string) => Issue | undefined;
   reveal: boolean;
 }) {
-  const { draft, c, update, problemAt, reveal } = props;
+  const { draft, c, update, issueAt, reveal } = props;
   const toast = useToast();
-  const setCriterion = (patch: Partial<DraftCriterion>) =>
-    update((d) => ({ ...d, criteria: d.criteria.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
+  const setCap = (cap_at_good: boolean) =>
+    update((d) => ({ ...d, criteria: d.criteria.map((x) => (x.id === c.id ? { ...x, cap_at_good } : x)) }));
 
   // Moving an anchor changes what "from bad to good" means, so the weight is converted to keep
   // the same exchange rate (design 8.2).
@@ -158,7 +162,8 @@ function CriterionCard(props: {
       });
       const points: Record<string, number> = {};
       for (const [k, w] of Object.entries(r.values)) points[k] = w * 100;
-      update((d) => ({ ...d, weights: { ...d.weights, values: points, pairwise: null } }));
+      // A conversion, not the person setting weights: `set_by_user` stays as it was.
+      update((d) => rescaleWeights(d, points));
       toast(zh.rescaled);
     } catch (e) {
       toast(e instanceof ApiFailure ? `${zh.rescaleFailed}：${e.message}` : zh.networkError);
@@ -175,14 +180,14 @@ function CriterionCard(props: {
             aria-label={zh.criteria}
             placeholder={zh.criterionPlaceholder(props.index + 1)}
             value={c.name}
-            aria-invalid={shown(problemAt(`criteria.${c.id}.name`), reveal)}
-            onChange={(e) => setCriterion({ name: e.target.value })}
+            aria-invalid={shown(issueAt(`criteria.${c.id}.name`), reveal)}
+            onChange={(e) => update((d) => setCriterionText(d, c.id, { name: e.target.value }))}
           />
           <button type="button" className="remove-btn" onClick={() => update((d) => removeCriterion(d, c.id))}>
             {zh.remove}
           </button>
         </div>
-        <ProblemText problem={problemAt(`criteria.${c.id}.name`)} reveal={reveal} />
+        <IssueText issue={issueAt(`criteria.${c.id}.name`)} reveal={reveal} />
       </div>
       <div className="row">
         <span className="row-label">{zh.unitLabel}</span>
@@ -190,7 +195,7 @@ function CriterionCard(props: {
           className="field row-grow"
           placeholder={zh.unitPlaceholder}
           value={c.unit}
-          onChange={(e) => setCriterion({ unit: e.target.value })}
+          onChange={(e) => update((d) => setCriterionText(d, c.id, { unit: e.target.value }))}
         />
       </div>
       <div className="row-block">
@@ -201,25 +206,25 @@ function CriterionCard(props: {
               <NumberField
                 label={`${name} ${which === "bad" ? zh.badLabel : zh.goodLabel}`}
                 value={c[which]}
-                invalid={shown(problemAt(`criteria.${c.id}.${which}`), reveal)}
-                onChange={(n) => setCriterion({ [which]: n })}
+                invalid={shown(issueAt(`criteria.${c.id}.${which}`), reveal)}
+                onChange={(n) => update((d) => setAnchor(d, c.id, which, n))}
                 onCommit={(before, after) => void anchorsMoved(which, before, after)}
               />
               {c.unit && <span className="unit">{c.unit}</span>}
             </label>
           ))}
         </div>
-        <ProblemText problem={problemAt(`criteria.${c.id}.bad`) ?? problemAt(`criteria.${c.id}.good`)} reveal={reveal} />
+        <IssueText issue={issueAt(`criteria.${c.id}.bad`) ?? issueAt(`criteria.${c.id}.good`)} reveal={reveal} />
       </div>
       <div className="row">
         <span className="row-grow">{zh.capLabel}</span>
-        <Switch label={zh.capLabel} checked={c.cap_at_good} onChange={(on) => setCriterion({ cap_at_good: on })} />
+        <Switch label={zh.capLabel} checked={c.cap_at_good} onChange={setCap} />
       </div>
       <div className="subhead">{zh.valuesHeader}</div>
       {draft.options.map((o, i) => {
         const q = draft.scores[o.id]![c.id]!;
         const path = `scores.${o.id}.${c.id}`;
-        const problem = problemAt(path);
+        const problem = issueAt(path);
         const pending = (q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed;
         const optionName = o.name || zh.optionPlaceholder(i + 1);
         return (
@@ -241,7 +246,7 @@ function CriterionCard(props: {
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <ProblemText problem={problem} reveal={reveal} />
+              <IssueText issue={problem} reveal={reveal} />
             </div>
             <Provenance q={q} onConfirm={() => update((d) => setCell(d, o.id, c.id, { ...q, confirmed: true }))} />
           </div>
@@ -256,14 +261,17 @@ function CriterionCard(props: {
 export function ModelStep(props: { draft: Draft; update: Update; next: () => void }) {
   const { draft, update } = props;
   const [reveal, setReveal] = useState(false);
-  const problems = findProblems(draft);
-  const problemAt = (path: string) => problems.find((p) => p.path === path);
+  const problems = findIssues(draft);
+  const issueAt = (path: string) => problems.find((p) => p.path === path);
   const pending = unconfirmed(draft);
-  const quoted = pending.filter((path) => {
+  // Cells whose value passed through an LLM. What a problem file suggested (reference values,
+  // orders of levels) is confirmed on its criterion's card, never in bulk.
+  const cells = pending.filter((path) => path.startsWith("scores."));
+  const quoted = cells.filter((path) => {
     const [, o, c] = path.split(".");
     return draft.scores[o!]![c!]!.source.type === "quoted";
   });
-  const inferred = pending.length - quoted.length;
+  const inferred = cells.length - quoted.length;
 
   function showProblems() {
     setReveal(true);
@@ -312,7 +320,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
               className="field row-grow"
               placeholder={zh.titlePlaceholder}
               value={draft.title}
-              aria-invalid={shown(problemAt("title"), reveal)}
+              aria-invalid={shown(issueAt("title"), reveal)}
               onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
             />
           </div>
@@ -327,7 +335,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
             />
           </div>
         </div>
-        <ProblemText problem={problemAt("title")} reveal={reveal} />
+        <IssueText issue={issueAt("title")} reveal={reveal} />
       </Section>
 
       <Section title={zh.options} footer={zh.optionsFooter}>
@@ -340,7 +348,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
                 aria-label={zh.optionPlaceholder(i + 1)}
                 placeholder={zh.optionPlaceholder(i + 1)}
                 value={o.name}
-                aria-invalid={shown(problemAt(`options.${o.id}`), reveal)}
+                aria-invalid={shown(issueAt(`options.${o.id}`), reveal)}
                 onChange={(e) =>
                   update((d) => ({
                     ...d,
@@ -374,7 +382,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
             </button>
           </div>
         </div>
-        <ProblemText problem={problemAt("options")} reveal={reveal} />
+        <IssueText issue={issueAt("options")} reveal={reveal} />
       </Section>
 
       <Section title={zh.criteria} footer={zh.criteriaFooter}>
@@ -385,7 +393,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
             c={c}
             index={i}
             update={update}
-            problemAt={problemAt}
+            issueAt={issueAt}
             reveal={reveal}
           />
         ))}
@@ -394,7 +402,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
             {zh.addCriterion}
           </button>
         </div>
-        <ProblemText problem={problemAt("criteria")} reveal={reveal} />
+        <IssueText issue={issueAt("criteria")} reveal={reveal} />
       </Section>
 
       <Section title={zh.constraints} footer={zh.constraintsFooter}>
@@ -439,7 +447,7 @@ export function ModelStep(props: { draft: Draft; update: Update; next: () => voi
                 <NumberField
                   label={zh.constraints}
                   value={k.threshold}
-                  invalid={shown(problemAt(`constraints.${i}`), reveal)}
+                  invalid={shown(issueAt(`constraints.${i}`), reveal)}
                   onChange={(n) =>
                     update((d) => ({
                       ...d,

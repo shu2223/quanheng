@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
 import example from "../../../examples/rent-a-or-b.json";
-import { normalize, type Draft } from "../model/draft";
+import rentDraft from "../../../tests/data/interface/rent-one-room-tokyo.draft.json";
+import { normalize, unconfirmed, type Draft } from "../model/draft";
 import { ToastProvider } from "../ui";
 import type { Update } from "./Editor";
 import { ModelStep } from "./ModelStep";
@@ -52,4 +53,42 @@ test("editing an inferred value makes it the person's own", async () => {
   await userEvent.type(high, "50");
   expect(latest.scores.b!.commute!.value).toEqual({ kind: "range", low: 40, high: 50 });
   expect(latest.scores.b!.commute!.source).toEqual({ type: "user_input" });
+});
+
+test("typing over a suggested reference value makes it the person's own; the other one still waits", async () => {
+  let latest = normalize(rentDraft);
+  render(<Harness initial={latest} onDraft={(x) => (latest = x)} />);
+  const good = screen.getByLabelText("面积 好");
+  await userEvent.clear(good);
+  await userEvent.type(good, "35");
+  const area = latest.criteria.find((c) => c.id === "area")!;
+  expect(area.good).toBe(35);
+  expect(area.anchors!.good).toMatchObject({ origin: "problem", suggested: 30, state: "changed" });
+  expect(area.anchors!.bad).toMatchObject({ origin: "problem", state: "unconfirmed" });
+  expect(unconfirmed(latest)).toContain("criteria.area.bad");
+  expect(unconfirmed(latest)).not.toContain("criteria.area.good");
+  // Typed back to what the file suggested, it waits again.
+  await userEvent.clear(good);
+  await userEvent.type(good, "30");
+  expect(unconfirmed(latest)).toContain("criteria.area.good");
+});
+
+test("renaming a criterion from a problem file makes it the person's own", async () => {
+  let latest = normalize(rentDraft);
+  render(<Harness initial={latest} onDraft={(x) => (latest = x)} />);
+  await userEvent.type(screen.getByDisplayValue("房租"), "（含管理费）");
+  const rent = latest.criteria.find((c) => c.id === "rent")!;
+  expect(rent.name).toBe("房租（含管理费）");
+  expect(rent.from_problem).toBeNull();
+  expect(latest.criteria.find((c) => c.id === "area")!.from_problem).toBe("area");
+});
+
+test("removing a criterion removes the notes about it", async () => {
+  let latest = normalize(rentDraft);
+  render(<Harness initial={latest} onDraft={(x) => (latest = x)} />);
+  expect(latest.dependencies).toHaveLength(3);
+  const card = document.querySelector<HTMLElement>('[data-path="criteria.rent"]')!;
+  await userEvent.click(within(card).getByRole("button", { name: "移除" }));
+  expect(latest.criteria.map((c) => c.id)).not.toContain("rent");
+  expect(latest.dependencies).toEqual([]);
 });
