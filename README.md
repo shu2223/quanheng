@@ -16,7 +16,7 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1c-1 | Problem files: structure, rule table, checker, generated specification and schema, authoring kit | Have an LLM write a problem file and check it until it has no errors | Done |
 | 1c-2 | Decision file version 2 and the engine: confirmation gate, level criteria, drafts from a problem | Generate a draft from a problem file on the command line and solve the filled-in decision | Done |
 | 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Done |
-| 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Not started |
+| 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Done |
 | 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting | Optional enhancement | Not started |
 | 2 | Timing model | Designed separately | Not started |
 | 3 | Allocation model | Designed separately | Not started |
@@ -130,6 +130,17 @@ Every finding has a rule number, a place, a message and a fix. Exit code 0 means
 3. **New decision.** "用它新建决策": name 2 to 20 options the way the file says to.
 4. **Fill in and confirm.** Each criterion's card shows the author's definition, why it is compared and how to get the value. The two suggested reference values stand side by side with their reasons and quotes (marked as unverified). Confirm them with that criterion's own button, or type your own value; a value you changed needs no confirmation. Nothing confirms several criteria at once. For a criterion with levels you confirm the order from worst to best, choose one level per option (or score a cell directly when unsure), and may move the scores of the levels in between, which are your preference and start at equal steps. Constraints the file suggests are all off until you switch one on and give it a threshold.
 5. **Weights and result.** As for any decision. A what-if on a cell that holds a level sets it to another level. The result page lists where each reference value came from: confirmed or changed, with the reason and quotes it came with.
+
+**Using the same problem a second time.** Once a decision of the problem is filled in whole (every value given, nothing left to confirm), the page for a new decision has one more switch, "沿用上次的参照值和权重" (carry over the reference values and weights of last time). It names the decision it would carry over from, when that was saved and which options it compared. It is off until you switch it on. Then:
+
+- A reference value keeps the value and state you left it with last time (confirmed stays confirmed, a value you changed stays your value) only when the file suggests exactly what that decision recorded as the suggestion, with exactly the same basis. "Bad" and "good" are judged separately. A criterion whose name or unit changed gives nothing.
+- Levels keep your order and the scores you gave them only when their ids, names and order are unchanged.
+- Weights are carried only when you had set them, the criteria are the same, and each criterion has the reference values or levels it had last time.
+- Options, their values, constraints and the switch that stops giving credit beyond "good" are not carried.
+
+Before the new decision opens, a list says item by item what was carried, what was not, and why. What was not carried still waits for you. The comparison is with what the decision file recorded, so a new version of the problem file, a deleted one, or two files with the same version number are all judged by the same rule, criterion by criterion. One thing to know: a decision file does not keep a criterion's definition, so a problem file that changed only a definition, with the suggestion and basis untouched, looks the same to carry-over.
+
+When the oldest source of a problem file was looked up more than twelve months ago, the list on the first page and the problem page say that its sources are old.
 
 While anything is unconfirmed the interface will not compute, and neither will the engine when called directly (409, with the list of what is waiting). After a problem file is deleted, decisions made from it still open and compute; only the definitions are gone. The first page and the problem page offer the authoring kit as a download, the same files `quanheng problem kit` writes.
 
