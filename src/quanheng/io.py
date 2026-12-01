@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from quanheng import zh
+from quanheng.choice.draft import DecisionDraft, missing
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import ModelFileError
 
@@ -53,12 +54,31 @@ def load_model(path: Path) -> ChoiceModel:
     try:
         return ChoiceModel.model_validate_json(text)
     except ValidationError as exc:
+        gaps = _gaps_of_a_draft(text)
+        if gaps:
+            raise ModelFileError("\n".join([zh.FILE_UNFINISHED.format(path=path), *gaps])) from exc
         raise ModelFileError(_format_validation_error(path, exc)) from exc
 
 
-def save_model(model: ChoiceModel, path: Path) -> None:
-    text = json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
+def _gaps_of_a_draft(text: str) -> list[str]:
+    """Where an unfinished decision draft still has gaps; empty when the text is not one."""
     try:
-        path.write_text(text, encoding="utf-8")
+        return missing(DecisionDraft.model_validate_json(text))
+    except ValidationError:
+        return []
+
+
+def dump_text(model: ChoiceModel | DecisionDraft) -> str:
+    """A decision or a draft as the text of its file: indented, Chinese as it is, LF at the end."""
+    return json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
+
+
+def save_model(model: ChoiceModel | DecisionDraft, path: Path, *, overwrite: bool = True) -> None:
+    """Write the file. With ``overwrite=False`` an existing file is left alone and reported."""
+    try:
+        with path.open("w" if overwrite else "x", encoding="utf-8", newline="\n") as stream:
+            stream.write(dump_text(model))
+    except FileExistsError as exc:
+        raise ModelFileError(zh.DRAFT_EXISTS.format(path=path)) from exc
     except OSError as exc:
         raise ModelFileError(zh.FILE_CANNOT_WRITE.format(path=path, reason=exc)) from exc

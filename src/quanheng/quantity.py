@@ -59,36 +59,42 @@ def _is_number(x: object) -> bool:
     return isinstance(x, int | float) and not isinstance(x, bool)
 
 
+def expand_shorthand(data: Any) -> Any:
+    """A bare number, or a list of two or three, as hand-written files give a value."""
+    if _is_number(data):
+        return {"value": {"kind": "exact", "value": data}}
+    if isinstance(data, list):
+        if not all(_is_number(x) for x in data):
+            raise ValueError("shorthand lists may contain only numbers")
+        if len(data) == 2:
+            return {"value": {"kind": "range", "low": data[0], "high": data[1]}}
+        if len(data) == 3:
+            return {
+                "value": {
+                    "kind": "three_point",
+                    "low": data[0],
+                    "mode": data[1],
+                    "high": data[2],
+                }
+            }
+        raise ValueError("shorthand list must have 2 (range) or 3 (three-point) numbers")
+    return data
+
+
+Source = Annotated[UserInput | Quoted | Imported | LlmInferred, Field(discriminator="type")]
+
+
 class Quantity(Model):
     value: Annotated[Exact | Range | ThreePoint, Field(discriminator="kind")]
     unit: str = ""
-    source: Annotated[UserInput | Quoted | Imported | LlmInferred, Field(discriminator="type")] = (
-        UserInput()
-    )
+    source: Source = UserInput()
     confirmed: bool = False
     level: str | None = None  # the level chosen, in a cell of a criterion that has levels
 
     @model_validator(mode="before")
     @classmethod
     def _expand_shorthand(cls, data: Any) -> Any:
-        if _is_number(data):
-            return {"value": {"kind": "exact", "value": data}}
-        if isinstance(data, list):
-            if not all(_is_number(x) for x in data):
-                raise ValueError("shorthand lists may contain only numbers")
-            if len(data) == 2:
-                return {"value": {"kind": "range", "low": data[0], "high": data[1]}}
-            if len(data) == 3:
-                return {
-                    "value": {
-                        "kind": "three_point",
-                        "low": data[0],
-                        "mode": data[1],
-                        "high": data[2],
-                    }
-                }
-            raise ValueError("shorthand list must have 2 (range) or 3 (three-point) numbers")
-        return data
+        return expand_shorthand(data)
 
     @property
     def needs_confirmation(self) -> bool:

@@ -120,6 +120,10 @@ def _build_parser() -> argparse.ArgumentParser:
     kit = problem.add_parser("kit")
     kit.add_argument("directory", type=Path, metavar="DIR")
     kit.add_argument("--force", action="store_true")
+    draft = problem.add_parser("draft")
+    draft.add_argument("file", type=Path, metavar="FILE")
+    draft.add_argument("--option", action="append", dest="options", default=[], metavar="NAME")
+    draft.add_argument("-o", "--output", type=Path, default=None, metavar="OUTPUT")
     return parser
 
 
@@ -136,13 +140,16 @@ def _run(args: argparse.Namespace) -> str:
 
 
 def _problem(args: argparse.Namespace) -> int:
-    """``quanheng problem check``, ``schema`` and ``kit``."""
+    """``quanheng problem check``, ``schema``, ``kit`` and ``draft``."""
     if args.problem_command == "check":
         from quanheng.problem.check import check_path, render_text
 
         report = check_path(args.file)
         print(report.model_dump_json(indent=2) if args.as_json else render_text(report))
         return 0 if report.ok else 2  # reminders alone do not fail a file
+
+    if args.problem_command == "draft":
+        return _problem_draft(args)
 
     from quanheng.problem.kit import schema, write_kit
 
@@ -155,6 +162,31 @@ def _problem(args: argparse.Namespace) -> int:
         print(f"{zh.ERROR_PREFIX}{exc}", file=sys.stderr)
         return 2
     print(zh.KIT_WRITTEN.format(directory=args.directory, count=len(written)))
+    return 0
+
+
+def _problem_draft(args: argparse.Namespace) -> int:
+    """``quanheng problem draft``: a decision draft from a problem file and option names."""
+    from quanheng.io import dump_text, save_model
+    from quanheng.problem.check import load_path, render_text
+    from quanheng.problem.identity import content_hash
+    from quanheng.problem.instantiate import instantiate
+
+    problem, report = load_path(args.file)
+    if report.findings:  # reminders are shown too; only errors stop the draft
+        print(render_text(report), file=sys.stderr)
+    if problem is None:
+        return 2
+    try:
+        draft = instantiate(problem, content_hash(problem), args.options)
+        if args.output is None:
+            print(dump_text(draft), end="")
+            return 0
+        save_model(draft, args.output, overwrite=False)
+    except QuanhengError as exc:
+        print(f"{zh.ERROR_PREFIX}{exc}", file=sys.stderr)
+        return 2
+    print(zh.DRAFT_WRITTEN.format(path=args.output))
     return 0
 
 

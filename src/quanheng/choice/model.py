@@ -11,7 +11,7 @@ A mark that is missing is never read as "confirmed": a version 2 file without on
 
 import itertools
 from collections.abc import Mapping, Sequence
-from typing import Annotated, Any, Final, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 
 from pydantic import Field, StringConstraints, model_validator
 
@@ -22,7 +22,7 @@ from quanheng.weights import WeightSpec
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+$")]
 
-SCHEMA_VERSION: Final = 2
+SCHEMA_VERSION: Literal[2] = 2
 LEVEL_BAD, LEVEL_GOOD = 0.0, 10.0  # the scale of a criterion with levels
 MIN_LEVELS, MAX_LEVELS = 2, 7
 
@@ -386,7 +386,9 @@ class _ModelCell:
 
 class ChoiceModel(Model):
     kind: Literal["choice"] = "choice"
-    schema_version: Literal[2] = SCHEMA_VERSION
+    # No default: a file that leaves it out is version 1 (see `upgrade`), and code that
+    # builds a model has to say which version it means.
+    schema_version: Literal[2]
     title: str
     description: str = ""
     problem: ProblemRef | None = None

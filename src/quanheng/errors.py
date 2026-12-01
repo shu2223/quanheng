@@ -20,3 +20,15 @@ class PatchError(QuanhengError):
 
 class ModelFileError(QuanhengError):
     """Raised when a model file cannot be read or is invalid."""
+
+
+class DraftIncompleteError(QuanhengError):
+    """Raised when a decision draft still has gaps and so is not a decision yet."""
+
+    def __init__(self, missing: list[str]) -> None:
+        self.missing = missing
+        super().__init__("the draft is not filled in: " + ", ".join(missing))
+
+
+class InstantiateError(QuanhengError):
+    """Raised when no decision draft can be built from a problem file with what was given."""

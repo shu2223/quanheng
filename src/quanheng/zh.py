@@ -98,6 +98,7 @@ FILE_NOT_OBJECT = "文件 {path} 的最外层必须是一个 JSON 对象"
 FILE_WRONG_KIND = '文件 {path} 的 kind 必须是 "choice"，现在是 {kind}'
 FILE_INVALID = "文件 {path} 内容有误："
 FILE_CANNOT_WRITE = "无法写入文件 {path}：{reason}"
+FILE_UNFINISHED = "文件 {path} 是一份还没有填完的决策草稿，以下位置还空着："
 SAMPLES_NOT_INT = "抽样次数必须是整数：{value}"
 SAMPLES_OUT_OF_RANGE = "抽样次数必须在 {low} 到 {high} 之间：{value}"
 SEED_NOT_INT = "种子必须是整数：{value}"
@@ -141,7 +142,7 @@ LEVEL_LAST_SCORE = "最好一档（最后一个）的分数必须是 {good}，�
 LEVEL_SCORES_DESCEND = "档位的分数从差到好不能下降：{level} 的分数 {value} 比前一档的 {previous} 低"
 CELL_LEVEL_NOT_LEVELS = "{place} 带有档位 {level}，但准则 {criterion} 不是分档准则"
 CELL_LEVEL_UNKNOWN = "{place} 的档位 {level} 不在准则 {criterion} 的档位表里"
-CELL_LEVEL_NOT_EXACT = "{place} 选了档位 {level}，取值就必须是确定值，不能是范围"
+CELL_LEVEL_NOT_EXACT = "{place} 选了档位 {level}，取值就必须是确定值，也就是这一档的分数"
 CELL_LEVEL_SCORE = "{place} 选的是档位 {level}，取值必须是这一档的分数 {score}，现在是 {value}"
 CELL_LEVEL_SOURCE = "{place} 选了档位 {level}，来源就必须是手填（user_input）"
 CONSTRAINT_ON_LEVELS = "constraints.{index} 不能加在分档准则 {criterion} 上"
@@ -152,6 +153,16 @@ DEPENDENCY_UNKNOWN = "dependencies.{index} 引用了不存在的准则 {criterio
 DEPENDENCY_SAME = "dependencies.{index} 的两条准则不能是同一条"
 
 # ---- 问题文件 ----
+DRAFT_OPTION_COUNT = (
+    "候选要有 {low} 到 {high} 个，现在是 {count} 个（每个候选用一个 --option 名称）"
+)
+DRAFT_OPTION_BLANK = "第 {n} 个候选的名称是空的"
+DRAFT_OPTION_DUPLICATE = "候选的名称不能重复：{name}"
+DRAFT_EXISTS = "文件 {path} 已经存在。为了不盖掉填到一半的决策，换一个文件名，或者先把它移走"
+DRAFT_WRITTEN = (
+    "决策草稿已写入 {path}。接下来：填上每个候选的数值；逐条核对问题文件建议的参照值和"
+    "档位顺序，同意就把它的 state 改为 confirmed；然后运行 quanheng solve {path}"
+)
 KIT_WRITTEN = "编写套件已写入 {directory}，共 {count} 个文件。从 AUTHORING.md 读起。"
 
 # ---- 本地服务 ----

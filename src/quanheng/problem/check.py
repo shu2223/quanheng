@@ -55,8 +55,8 @@ def check_bytes(data: bytes) -> Report:
     return load_bytes(data)[1]
 
 
-def check_path(path: Path) -> Report:
-    """Check a file on disk. A path that cannot be read is a finding too."""
+def load_path(path: Path) -> tuple[ProblemFile | None, Report]:
+    """The problem file at this path with its report. A path that cannot be read is a finding."""
     try:
         if path.is_dir():
             reason = zh.UNREADABLE_IS_DIRECTORY
@@ -65,8 +65,8 @@ def check_path(path: Path) -> Report:
                 data = stream.read(limits.MAX_BYTES + 1)  # never more than the limit allows
             if len(data) > limits.MAX_BYTES:
                 size = max(path.stat().st_size, len(data))
-                return Report(findings=[too_large(size)])
-            return check_bytes(data)
+                return None, Report(findings=[too_large(size)])
+            return load_bytes(data)
     except FileNotFoundError:
         reason = zh.UNREADABLE_NOT_FOUND
     except PermissionError:
@@ -74,9 +74,14 @@ def check_path(path: Path) -> Report:
     except OSError as exc:
         reason = zh.UNREADABLE_OTHER.format(kind=type(exc).__name__)
     except Exception as exc:
-        return _internal_error(exc)
+        return None, _internal_error(exc)
     message = zh.UNREADABLE.format(reason=reason)
-    return Report(findings=[finding("P000", "", message, zh.UNREADABLE_FIX)])
+    return None, Report(findings=[finding("P000", "", message, zh.UNREADABLE_FIX)])
+
+
+def check_path(path: Path) -> Report:
+    """Check a file on disk. A path that cannot be read is a finding too."""
+    return load_path(path)[1]
 
 
 def _summary(report: Report) -> str:
