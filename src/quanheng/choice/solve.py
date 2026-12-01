@@ -29,7 +29,21 @@ ASSUMPTIONS = [
     "proportional_weight_noise",
 ]
 
+# Added to the list only for a decision they apply to.
+LEVEL_SCORES = "level_scores_are_preferences"
+DEPENDENCIES = "dependencies_treated_as_independent"
+
 Level = Literal["clear", "leaning", "toss_up", "mostly_infeasible"]
+
+
+def assumptions(model: ChoiceModel) -> list[str]:
+    """What this computation assumes, as codes; the explanation has the sentences."""
+    codes = list(ASSUMPTIONS)
+    if any(c.levels is not None for c in model.criteria):
+        codes.append(LEVEL_SCORES)
+    if model.dependencies:
+        codes.append(DEPENDENCIES)
+    return codes
 
 
 def _central(
@@ -194,5 +208,5 @@ def solve_choice(
             info_values(model, draws, outcome, winner) if analyses and winner is not None else []
         ),
         warnings=warnings,
-        assumptions=list(ASSUMPTIONS),
+        assumptions=assumptions(model),
     )

@@ -1,11 +1,20 @@
 import math
+import re
+
+from pydantic import Field
 
 from quanheng import zh
 from quanheng._base import Model
-from quanheng.choice.model import ChoiceModel, Criterion
+from quanheng.choice.model import (
+    BasisQuote,
+    ChoiceModel,
+    Criterion,
+    SuggestedAnchor,
+    SuggestedOrder,
+)
 from quanheng.choice.result import ChoiceResult, Thresholds, TippingPoint
 from quanheng.quantity import Exact, Quantity, Range
-from quanheng.whatif import WhatIfResult
+from quanheng.whatif import Change, WhatIfResult
 
 MAX_TIPPING = 5
 MAX_INFO = 3
@@ -60,6 +69,17 @@ def _criterion(model: ChoiceModel, criterion_id: str) -> Criterion:
     return next(c for c in model.criteria if c.id == criterion_id)
 
 
+def _level_label(criterion: Criterion, level_id: str) -> str:
+    """The name of a level as the user reads it; the id itself if the level is gone."""
+    level = criterion.level(level_id)
+    return level.label if level is not None else level_id
+
+
+def _inline(text: str) -> str:
+    """Text a problem file's author wrote, on one line: a sentence here is one line."""
+    return re.sub(r"\s*\n\s*", " ", text.strip())
+
+
 def _numbers_text(nums: list[float]) -> str:
     if len(nums) == 1:
         return fmt_number(nums[0])
@@ -107,6 +127,20 @@ class Section(Model):
     notes: list[str]
 
 
+class OriginLine(Model):
+    """Where one reference value, or one order of levels, came from."""
+
+    target: str  # "criteria.rent.bad" or "criteria.light.level_order"
+    text: str
+    reason: str | None = None  # the problem file's reason for a value it suggested
+    quotes: list[str] = Field(default_factory=list)  # each one says it is unverified
+
+
+class OriginSection(Model):
+    title: str
+    items: list[OriginLine]
+
+
 class ChoiceExplanation(Model):
     """Every sentence the engine says about a result, in display order.
 
@@ -123,6 +157,7 @@ class ChoiceExplanation(Model):
     gaps: Section | None
     notes: list[str]
     assumptions: Section
+    origins: OriginSection | None = None  # only for a decision built from a problem file
     meta: str
 
 
@@ -194,6 +229,21 @@ def _tipping_line(model: ChoiceModel, t: TippingPoint) -> str:
         )
     crit = _criterion(model, parts[2])
     option = _option_name(model, parts[1])
+    held = model.scores[parts[1]][parts[2]].level
+    if t.level is not None and held is not None and crit.levels is not None:
+        # A cell that holds a level is told in the names of its levels, never in scores.
+        order = [level.id for level in crit.levels]
+        at, now = order.index(t.level), order.index(held)
+        beyond = zh.OR_WORSE if at < now else zh.OR_BETTER
+        if at in (0, len(order) - 1):  # nothing lies beyond the worst or the best level
+            beyond = ""
+        return zh.TIPPING_LEVEL.format(
+            option=option,
+            criterion=crit.name,
+            level=_level_label(crit, t.level),
+            beyond=beyond,
+            current=_level_label(crit, held),
+        )
     value = fmt_number(t.flips_at)
     if at_current:
         return zh.TIPPING_SCORE_AT_CURRENT.format(
@@ -292,9 +342,81 @@ def _notes(model: ChoiceModel, result: ChoiceResult) -> list[str]:
     return lines
 
 
+def _assumption_lines(model: ChoiceModel) -> list[str]:
+    lines = list(zh.ASSUMPTION_LINES)
+    if any(c.levels is not None for c in model.criteria):
+        lines.append(zh.ASSUMPTION_LEVEL_SCORES)
+    for dependency in model.dependencies:
+        a, b = (_criterion(model, cid).name for cid in dependency.criteria)
+        lines.append(zh.ASSUMPTION_DEPENDENCY.format(a=a, b=b, note=_inline(dependency.note)))
+    return lines
+
+
+def _quote_line(quote: BasisQuote) -> str:
+    source = quote.source
+    details = [source.publisher, source.url or ""]
+    details.append(zh.ORIGIN_QUOTE_ACCESSED.format(date=source.accessed))
+    shown = zh.ORIGIN_QUOTE_SOURCE.format(
+        title=source.title, details=zh.LIST_COMMA.join(d for d in details if d)
+    )
+    return zh.ORIGIN_QUOTE.format(text=_inline(quote.text), source=shown)
+
+
+def _origin_section(model: ChoiceModel) -> OriginSection | None:
+    """What a problem file suggested, what became of it, and the reasons it gave.
+
+    The reasons and quotes are the file author's words. Nothing checked the quotes against
+    their sources, and each line says so.
+    """
+    items: list[OriginLine] = []
+    for c in model.criteria:
+        if c.anchors is not None:
+            sides = (("bad", c.bad, c.anchors.bad), ("good", c.good, c.anchors.good))
+            for side, value, origin in sides:
+                if not isinstance(origin, SuggestedAnchor):
+                    continue
+                text = zh.ORIGIN_ANCHOR[origin.state].format(
+                    criterion=c.name,
+                    side=zh.SIDE_NAMES[side],
+                    value=fmt_number(value),
+                    unit=_unit(c.unit),
+                    suggested=fmt_number(origin.suggested),
+                )
+                items.append(
+                    OriginLine(
+                        target=f"criteria.{c.id}.{side}",
+                        text=text,
+                        reason=_inline(origin.basis.reason),
+                        quotes=[_quote_line(q) for q in origin.basis.quotes],
+                    )
+                )
+        if c.levels is not None and isinstance(c.level_order, SuggestedOrder):
+            text = zh.ORIGIN_ORDER[c.level_order.state].format(
+                criterion=c.name,
+                order=zh.LEVEL_ARROW.join(level.label for level in c.levels),
+                suggested=zh.LEVEL_ARROW.join(
+                    _level_label(c, level_id) for level_id in c.level_order.suggested
+                ),
+            )
+            items.append(OriginLine(target=f"criteria.{c.id}.level_order", text=text))
+    return OriginSection(title=zh.ORIGINS_TITLE, items=items) if items else None
+
+
+def _meta_line(model: ChoiceModel, result: ChoiceResult) -> str:
+    m = result.meta
+    line = zh.META_LINE.format(
+        samples=fmt_number(m.samples),
+        seed=str(m.seed),
+        engine=m.engine_version,
+        numpy=m.numpy_version,
+    )
+    if model.problem is not None:
+        line += zh.META_PROBLEM.format(id=model.problem.id, version=model.problem.version)
+    return line
+
+
 def explain_sections(model: ChoiceModel, result: ChoiceResult) -> ChoiceExplanation:
     infeasible = result.verdict.level == "mostly_infeasible"
-    m = result.meta
     return ChoiceExplanation(
         title=model.title,
         verdict=_verdict_line(model, result),
@@ -305,13 +427,9 @@ def explain_sections(model: ChoiceModel, result: ChoiceResult) -> ChoiceExplanat
         info=None if infeasible else _info_section(model, result),
         gaps=_gap_section(model, result) if infeasible else None,
         notes=_notes(model, result),
-        assumptions=Section(title=zh.ASSUMPTIONS_TITLE, items=[], notes=list(zh.ASSUMPTION_LINES)),
-        meta=zh.META_LINE.format(
-            samples=fmt_number(m.samples),
-            seed=str(m.seed),
-            engine=m.engine_version,
-            numpy=m.numpy_version,
-        ),
+        assumptions=Section(title=zh.ASSUMPTIONS_TITLE, items=[], notes=_assumption_lines(model)),
+        origins=_origin_section(model),
+        meta=_meta_line(model, result),
     )
 
 
@@ -348,6 +466,14 @@ def render_text(e: ChoiceExplanation) -> str:
         blocks.append(info)
     blocks.append(e.notes)
     blocks.append(_bulleted(e.assumptions))
+    if e.origins is not None:
+        origins = [e.origins.title]
+        for item in e.origins.items:
+            origins.append(zh.BULLET + item.text)
+            if item.reason is not None:
+                origins.append(zh.DETAIL + zh.ORIGIN_REASON.format(reason=item.reason))
+            origins.extend(zh.DETAIL + quote for quote in item.quotes)
+        blocks.append(origins)
     blocks.append([e.meta])
     return "\n\n".join("\n".join(b) for b in blocks if b)
 
@@ -356,8 +482,9 @@ def explain_choice(model: ChoiceModel, result: ChoiceResult) -> str:
     return render_text(explain_sections(model, result))
 
 
-def _change_line(model: ChoiceModel, target: str, before: list[float], after: list[float]) -> str:
-    parts = target.split(".")
+def _change_line(model: ChoiceModel, change: Change) -> str:
+    parts = change.target.split(".")
+    before, after = change.before, change.after
     if parts[0] == "weights":
         name = zh.WHATIF_WEIGHT_TARGET.format(criterion=_criterion(model, parts[1]).name)
         b, a = f"{before[0]:.2f}", f"{after[0]:.2f}"
@@ -366,16 +493,20 @@ def _change_line(model: ChoiceModel, target: str, before: list[float], after: li
         name = zh.WHATIF_CONSTRAINT_TARGET.format(criterion=_criterion(model, crit_id).name)
         b, a = fmt_number(before[0]), fmt_number(after[0])
     else:
+        crit = _criterion(model, parts[2])
         name = zh.WHATIF_SCORE_TARGET.format(
-            option=_option_name(model, parts[1]), criterion=_criterion(model, parts[2]).name
+            option=_option_name(model, parts[1]), criterion=crit.name
         )
-        b, a = _numbers_text(before), _numbers_text(after)
+        if change.before_level is not None and change.after_level is not None:
+            b, a = _level_label(crit, change.before_level), _level_label(crit, change.after_level)
+        else:
+            b, a = _numbers_text(before), _numbers_text(after)
     return zh.WHATIF_CHANGE.format(target=name, before=b, after=a)
 
 
 def explain_whatif_sections(model: ChoiceModel, whatif: WhatIfResult) -> WhatIfExplanation:
     return WhatIfExplanation(
-        changes=[_change_line(model, c.target, c.before, c.after) for c in whatif.changes],
+        changes=[_change_line(model, c) for c in whatif.changes],
         before=_verdict_line(model, whatif.before),
         after=_verdict_line(model, whatif.after),
         flipped=zh.WHATIF_FLIPPED if whatif.winner_changed else zh.WHATIF_NOT_FLIPPED,

@@ -46,6 +46,11 @@ TIPPING_REST = "其余 {n} 个输入在参照范围内怎么变都不会翻转�
 TIPPING_NONE = "在参照范围内，任何单个输入怎么变都不会翻转结论"
 BELOW = "低于"
 ABOVE = "高于"
+TIPPING_LEVEL = (
+    '如果 {option} 的"{criterion}"是"{level}"{beyond}，结论就会翻转（你选的是"{current}"）'
+)
+OR_WORSE = "或更差"
+OR_BETTER = "或更好"
 
 # ---- 信息 ----
 INFO_TITLE = "最值得补的信息"
@@ -76,13 +81,40 @@ ASSUMPTION_LINES = (
     "权重按你选的把握程度上下浮动",
 )
 
+ASSUMPTION_LEVEL_SCORES = "分档准则各档的分数是你设定的偏好，没改过的按等距计算"
+ASSUMPTION_DEPENDENCY = '"{a}"和"{b}"有关联，计算时仍按相互独立处理。问题文件作者的说明：{note}'
+
+# ---- 参照值的来历 ----
+ORIGINS_TITLE = "参照值的来历"
+SIDE_NAMES = {"bad": "差", "good": "好"}
+ORIGIN_ANCHOR = {
+    "confirmed": '"{criterion}"的"{side}"是 {value}{unit}：问题文件的建议，你已确认',
+    "changed": (
+        '"{criterion}"的"{side}"是 {value}{unit}：你改过，问题文件建议的是 {suggested}{unit}'
+    ),
+    "unconfirmed": '"{criterion}"的"{side}"是 {value}{unit}：问题文件的建议，尚未确认',
+}
+ORIGIN_ORDER = {
+    "confirmed": '"{criterion}"的档位从差到好是 {order}：问题文件的建议，你已确认',
+    "changed": '"{criterion}"的档位从差到好是 {order}：你调整过，问题文件建议的是 {suggested}',
+    "unconfirmed": '"{criterion}"的档位从差到好是 {order}：问题文件的建议，尚未确认',
+}
+LEVEL_ARROW = " → "
+ORIGIN_REASON = "理由：{reason}"
+ORIGIN_QUOTE = '引文（未经核实）："{text}"——{source}'
+ORIGIN_QUOTE_SOURCE = "{title}（{details}）"
+ORIGIN_QUOTE_ACCESSED = "{date} 查阅"
+LIST_COMMA = "，"
+
 # ---- 文字讲解的缩进（只用于命令行） ----
 BULLET = "  · "
 INDENT = "  "
 NUMBERED = "  {n}. "
+DETAIL = "    "
 
 # ---- 末行 ----
 META_LINE = "抽样 {samples} 次，种子 {seed}，引擎 {engine}，NumPy {numpy}"
+META_PROBLEM = "，问题文件 {id} 第 {version} 版"
 
 # ---- 数值写法 ----
 RANGE_TEXT = "{low}–{high}"

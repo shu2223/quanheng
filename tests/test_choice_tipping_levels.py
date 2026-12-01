@@ -185,4 +185,8 @@ def test_cells_without_a_level_are_computed_as_before(levels_dict: dict[str, Any
     b = solve_choice(ChoiceModel.model_validate(plain))
     assert a.tipping_points == b.tipping_points
     assert all(p.level is None for p in a.tipping_points)
-    assert a.model_dump_json() == b.model_dump_json()
+    # 整份结果只差一处：有分档准则的那份多一条假设（档位分数是偏好）
+    extra = "level_scores_are_preferences"
+    assert extra in a.assumptions and extra not in b.assumptions
+    assert [code for code in a.assumptions if code != extra] == b.assumptions
+    assert a.model_copy(update={"assumptions": b.assumptions}) == b
