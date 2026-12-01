@@ -1,5 +1,5 @@
 // The problem library: the two groups on the first page, importing, and the problem page.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import detailFile from "../../../tests/data/interface/rent-one-room-tokyo.problem-detail.json";
@@ -51,8 +51,8 @@ test("the first page has a group of problems and a group of decisions", async ()
   const problems = (await screen.findByRole("heading", { name: "问题" })).closest("section")!;
   const decisions = screen.getByRole("heading", { name: "决策" }).closest("section")!;
   expect(within(problems).getByText("在东京租一居室，这几套房子选哪套？")).toBeInTheDocument();
-  expect(within(problems).getByText("示例作者 · 第 1 版 · 1 份决策")).toBeInTheDocument();
-  expect(within(problems).getByText("某个模型 · 第 3 版")).toBeInTheDocument();
+  expect(within(problems).getByText("署名 示例作者 · 第 1 版 · 1 份决策")).toBeInTheDocument();
+  expect(within(problems).getByText("署名 某个模型 · 第 3 版")).toBeInTheDocument();
   expect(within(problems).queryByText("租 A 还是租 B？")).not.toBeInTheDocument();
   expect(within(decisions).getByText("租 A 还是租 B？")).toBeInTheDocument();
   expect(within(problems).queryByText(/资料较早|版本号相同/)).not.toBeInTheDocument();
@@ -184,7 +184,7 @@ test("the problem page shows everything the file says, marked as its author's wo
   vi.spyOn(api, "problem").mockResolvedValue(detail);
   show(`#/p/${summary.hash}`);
   expect(await screen.findByRole("heading", { level: 1, name: summary.title })).toBeInTheDocument();
-  expect(screen.getByText("示例作者 写于 2026-11-30 · 第 1 版")).toBeInTheDocument();
+  expect(screen.getByText("署名 示例作者，写于 2026-11-30 · 第 1 版")).toBeInTheDocument();
   expect(screen.getByText("rent-one-room-tokyo")).toBeInTheDocument();
   expect(screen.getByText(/权衡只校验过它的格式，没有核实/)).toBeInTheDocument();
 
@@ -224,8 +224,10 @@ test("a source opens in a new window without saying where the visitor came from"
   vi.spyOn(api, "problem").mockResolvedValue(detail);
   show(`#/p/${summary.hash}`);
   const sources = (await screen.findByRole("heading", { name: "资料" })).closest("section")!;
-  const link = within(sources).getByRole("link", { name: "（虚构）东京 23 区一居室租金统计" });
+  // The link's text is where it leads. The title is the author's and is not part of the link.
+  const link = within(sources).getByRole("link", { name: "https://example.org/rent-2026" });
   expect(link).toHaveAttribute("href", "https://example.org/rent-2026");
+  expect(within(sources).getByText("（虚构）东京 23 区一居室租金统计").closest("a")).toBeNull();
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
   expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
@@ -278,7 +280,11 @@ test("the delete button stays armed until the person moves on: no timer, Escape 
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     await userEvent.click(button);
-    vi.advanceTimersByTime(60_000); // someone reading the note below takes their time
+    // Someone reading the note below takes their time. Inside `act`, so that a timer that
+    // disarmed the button would be seen to have done so.
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(screen.getByRole("button", { name: "确认删除" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "删除这份问题文件" })).toBeInTheDocument();
@@ -300,4 +306,107 @@ test("a problem that is not in the library says so", async () => {
 test("a quote names its source even when the list of sources lacks it", () => {
   const basis = resolveBasis({ reason: "r", quotes: [{ source: "s9", text: "t" }] }, new Map());
   expect(basis.quotes[0]!.source).toEqual({ title: "s9", url: null, publisher: "", accessed: "" });
+});
+
+// ---------- fixes after the independent review ----------
+
+test("editing the pasted text takes its report, and the button that would import it, away", async () => {
+  vi.spyOn(api, "checkProblem").mockResolvedValue(report([finding("P903", "warning", "excluded")]));
+  const bring = vi.spyOn(api, "importProblem");
+  show("#/import");
+  const box = screen.getByLabelText("问题文件的全文");
+  await userEvent.type(box, "a file");
+  await userEvent.click(screen.getByRole("button", { name: "校验" }));
+  expect(await screen.findByRole("button", { name: "仍然导入" })).toBeInTheDocument();
+  // The title is the file's wording: it is quoted and said to be the file's.
+  expect(screen.getByText(`文件里写的标题：“${summary.title}”`)).toBeInTheDocument();
+
+  await userEvent.type(box, " that is now another text");
+  expect(screen.queryByRole("button", { name: "仍然导入" })).not.toBeInTheDocument();
+  expect(screen.queryByText("可以导入")).not.toBeInTheDocument();
+  expect(bring).not.toHaveBeenCalled();
+});
+
+test("leaving the import page while the check runs imports nothing and pulls nobody back", async () => {
+  let answer: (r: S["ProblemCheck"]) => void = () => {};
+  vi.spyOn(api, "checkProblem").mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const bring = vi.spyOn(api, "importProblem").mockResolvedValue({ problem: summary, warnings: [], already: false });
+  show("#/import");
+  await userEvent.type(screen.getByLabelText("问题文件的全文"), "a clean file");
+  await userEvent.click(screen.getByRole("button", { name: "校验" }));
+  await userEvent.click(screen.getByRole("button", { name: "权衡" })); // back to the first page
+  expect(await screen.findByText("还没有问题文件")).toBeInTheDocument();
+  await act(async () => {
+    answer(report([]));
+    await Promise.resolve();
+  });
+  expect(bring).not.toHaveBeenCalled();
+  expect(window.location.hash).toBe("#/");
+});
+
+test("an address that names nothing leads to the first page instead of breaking it", async () => {
+  for (const address of ["#/p/%", "#/d/%", "#/p/..", "#/d/../result", "#/p/abc", `#/d/${"x".repeat(13)}`]) {
+    const view = show(address);
+    expect(await screen.findByText("还没有问题文件")).toBeInTheDocument();
+    view.unmount();
+  }
+});
+
+test("a source's link reads as the address it leads to, whatever its title claims", async () => {
+  const claimed: S["ProblemDetail"] = JSON.parse(JSON.stringify(detail));
+  claimed.problem.sources![0] = {
+    ...claimed.problem.sources![0]!,
+    title: "国家统计局 https://www.stats.gov.cn/",
+    url: "https://www.stats.gov.cn@evil.example/x",
+  };
+  claimed.problem.sources![1] = { ...claimed.problem.sources![1]!, title: "本机", url: "http://127.0.0.1:8765/#/import" };
+  vi.spyOn(api, "problem").mockResolvedValue(claimed);
+  show(`#/p/${summary.hash}`);
+  const sources = (await screen.findByRole("heading", { name: "资料" })).closest("section")!;
+  const link = within(sources).getByRole("link", { name: "https://evil.example/x" });
+  expect(link).toHaveAttribute("href", "https://evil.example/x");
+  expect(within(sources).getByText("国家统计局 https://www.stats.gov.cn/").closest("a")).toBeNull();
+  // Nothing on this machine is ever linked to.
+  expect(within(sources).getByText("本机")).toBeInTheDocument();
+  expect(within(sources).queryByRole("link", { name: /127\.0\.0\.1/ })).not.toBeInTheDocument();
+});
+
+test("a double click does not delete, and a press elsewhere disarms", async () => {
+  vi.spyOn(api, "problem").mockResolvedValue(detail);
+  const remove = vi.spyOn(api, "removeProblem").mockResolvedValue();
+  show(`#/p/${summary.hash}`);
+  await userEvent.dblClick(await screen.findByRole("button", { name: "删除这份问题文件" }));
+  expect(remove).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "确认删除" })).toBeInTheDocument(); // armed, and waiting
+  fireEvent.pointerDown(document.body);
+  expect(screen.getByRole("button", { name: "删除这份问题文件" })).toBeInTheDocument();
+  expect(remove).not.toHaveBeenCalled();
+});
+
+test("deleting a decision brings the counts on the problem rows up to date", async () => {
+  vi.spyOn(api, "problems")
+    .mockResolvedValueOnce([{ ...summary, decisions: 1 }])
+    .mockResolvedValue([{ ...summary, decisions: 0 }]);
+  vi.spyOn(api, "list").mockResolvedValue([
+    { id: "abcdef123456", title: "租哪套", updated_at: "2026-11-01T00:00:00.000+00:00", valid: false },
+  ]);
+  vi.spyOn(api, "remove").mockResolvedValue();
+  show("#/");
+  expect(await screen.findByText(/1 份决策/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "删除" }));
+  await userEvent.click(screen.getByRole("button", { name: "确认删除" }));
+  await waitFor(() => expect(screen.queryByText(/1 份决策/)).not.toBeInTheDocument());
+});
+
+test("a decision file that cannot be read faithfully is not imported, and the places are named", async () => {
+  const create = vi.spyOn(api, "create");
+  const { container } = show("#/");
+  await screen.findByText("还没有决策");
+  const file = new File([JSON.stringify({ kind: "choice", schema_version: 1, problem: { id: "x" } })], "d.json", {
+    type: "application/json",
+  });
+  await userEvent.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+  expect(await screen.findByText("没有导入：这份决策文件里有 1 处权衡读不懂。")).toBeInTheDocument();
+  expect(screen.getByText("problem")).toBeInTheDocument();
+  expect(create).not.toHaveBeenCalled();
 });

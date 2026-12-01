@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, ApiFailure, type S } from "../api/client";
 import {
   issues,
+  recordOf,
   setWeightsByUser,
   shares,
   unconfirmed,
@@ -132,8 +133,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
         (r) => {
           if (id !== request.current) return;
           setWorst(r.most_inconsistent);
-          const points: Record<string, number> = {};
-          for (const [k, w] of Object.entries(r.weights)) points[k] = w * 100;
+          const points = recordOf(Object.entries(r.weights).map(([k, w]) => [k, w * 100] as const));
           update((d) => ({
             ...d,
             weights: { ...d.weights, values: points, consistency_ratio: r.consistency_ratio, pairwise: judgments },

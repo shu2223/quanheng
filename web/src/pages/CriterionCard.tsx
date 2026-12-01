@@ -15,6 +15,7 @@ import {
   LEVEL_GOOD,
   moveLevel,
   orderWaiting,
+  recordOf,
   removeCriterion,
   rescaleWeights,
   scoreDirectly,
@@ -194,7 +195,12 @@ function SuggestedSide(props: { c: DraftCriterion; side: Side; origin: Exclude<A
         <div className="row-secondary">{zh.noMark}</div>
       ) : (
         <>
-          <div className="num">{zh.suggestedIs(withUnit(fmtExact(origin.suggested), c.unit))}</div>
+          {/* The file suggested the number for its own name and unit. Once the person has
+              changed either, the number is shown bare: it was never meant in the new unit. */}
+          <div className="num">
+            {zh.suggestedIs(c.from_problem === null ? fmtExact(origin.suggested) : withUnit(fmtExact(origin.suggested), c.unit))}
+          </div>
+          {c.from_problem === null && <div className="row-secondary">{zh.suggestedForOriginal}</div>}
           <BasisView basis={origin.basis} />
         </>
       )}
@@ -375,8 +381,9 @@ function LevelCell(props: {
   const scored = q.level === null && (q.value.kind !== "exact" || q.value.value !== null);
   const [direct, setDirect] = useState(scored);
   const path = `scores.${option.id}.${c.id}`;
+  const pending = (q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed;
   return (
-    <div className="row-block" data-path={path}>
+    <div className={`row-block${pending && q.source.type === "llm_inferred" ? " cell-inferred" : ""}`} data-path={path}>
       <div className="cell-row">
         <span className="row-label">{props.optionName}</span>
         <div className="row-grow cell-value">
@@ -432,6 +439,9 @@ function LevelCell(props: {
       <div className="cell-issue">
         <IssueText issue={props.issue} reveal={props.reveal} />
       </div>
+      {/* A score that did not come from the person shows where it came from and is confirmed
+          here, exactly as in a number criterion. A chosen level is always the person's own. */}
+      <Provenance q={q} onConfirm={() => update((d) => setCell(d, option.id, c.id, { ...q, confirmed: true }))} />
     </div>
   );
 }
@@ -462,12 +472,9 @@ export function CriterionCard(props: {
     const now = { bad: which === "bad" ? after : c.bad, good: which === "good" ? after : c.good };
     if (old.bad === null || old.good === null || now.bad === null || now.good === null) return;
     if (old.bad === old.good || now.bad === now.good) return;
-    const values: Record<string, number> = {};
-    for (const x of draft.criteria) {
-      const w = draft.weights.values[x.id];
-      if (w === null || w === undefined) return;
-      values[x.id] = w;
-    }
+    const weights = draft.criteria.map((x) => [x.id, draft.weights.values[x.id] ?? null] as const);
+    if (weights.some(([, w]) => w === null)) return;
+    const values = recordOf(weights as (readonly [string, number])[]);
     try {
       const r = await api.rescale({
         values,
@@ -475,8 +482,7 @@ export function CriterionCard(props: {
         old: { bad: old.bad, good: old.good },
         new: { bad: now.bad, good: now.good },
       });
-      const points: Record<string, number> = {};
-      for (const [k, w] of Object.entries(r.values)) points[k] = w * 100;
+      const points = recordOf(Object.entries(r.values).map(([k, w]) => [k, w * 100] as const));
       // A conversion, not the person setting weights: `set_by_user` stays as it was.
       update((d) => rescaleWeights(d, points));
       toast(zh.rescaled);

@@ -8,7 +8,7 @@ import solved from "../../../tests/data/interface/rent-three-rooms.solve.json";
 import { api, type ChoiceModel, type S } from "../api/client";
 import { normalize, toModel } from "../model/draft";
 import { ToastProvider } from "../ui";
-import { levelsOfTarget, opReady, patchOf, ResultStep } from "./ResultStep";
+import { forgetResults, levelsOfTarget, opReady, patchOf, ResultStep } from "./ResultStep";
 import { swing, WeightsStep } from "./WeightsStep";
 
 const draft = normalize(rooms);
@@ -30,6 +30,7 @@ const whatif = {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  forgetResults(); // each test gets the answer its own mock gives, not one remembered from another
 });
 
 // ---------- weights ----------
@@ -165,4 +166,26 @@ test("a decision without levels or a problem file says none of that", async () =
   await waitFor(() => expect(screen.getByRole("heading", { name: "如果……会怎样？" })).toBeInTheDocument());
   expect(screen.queryByText(/档位分数的影响/)).not.toBeInTheDocument();
   expect(screen.queryByText("参照值的来历")).not.toBeInTheDocument();
+});
+
+test("an answer is shown only under the question it answers", async () => {
+  vi.spyOn(api, "solve").mockResolvedValue(withLevelLine());
+  vi.spyOn(api, "whatif").mockResolvedValue(whatif as unknown as S["WhatIfResponse"]);
+  render(<ResultStep draft={draft} edit={() => {}} />);
+  const line = await screen.findByText(levelLine.text);
+  const section = screen.getByRole("heading", { name: "如果……会怎样？" }).closest("section")!;
+  await userEvent.click(within(line.closest("li")!).getByRole("button", { name: "试一试" }));
+  await userEvent.click(within(section).getByRole("button", { name: "对比" }));
+  expect(await screen.findByText("结论翻转了。")).toBeInTheDocument();
+  // Another target is another question; the old answer does not stay under it.
+  await userEvent.selectOptions(within(section).getByLabelText("改哪个"), "scores.o2.light");
+  expect(screen.queryByText("结论翻转了。")).not.toBeInTheDocument();
+});
+
+test("one test's result does not stand in for another's", async () => {
+  // The cache is cleared before each test, so a rejected call is seen as one.
+  const solve = vi.spyOn(api, "solve").mockRejectedValue(new Error("down"));
+  render(<ResultStep draft={draft} edit={() => {}} />);
+  await waitFor(() => expect(solve).toHaveBeenCalled());
+  expect(screen.queryByRole("heading", { name: "如果……会怎样？" })).not.toBeInTheDocument();
 });

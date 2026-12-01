@@ -37,11 +37,32 @@ test("the summary of a report is its last paragraph", () => {
   expect(reportSummary("没有错误，也没有提醒。")).toBe("没有错误，也没有提醒。");
 });
 
-test("only web addresses become links", () => {
+test("only web addresses become links, as the browser will read them", () => {
   expect(webAddress("https://example.org/a")).toBe("https://example.org/a");
-  expect(webAddress("http://example.org")).toBe("http://example.org");
+  expect(webAddress("http://example.org")).toBe("http://example.org/");
   for (const other of ["javascript:alert(1)", "data:text/html,x", " https://x", "ftp://x", "", null, undefined]) {
     expect(webAddress(other)).toBeNull();
+  }
+  // An address that is no address.
+  expect(webAddress("https://")).toBeNull();
+  // A name in front of the host makes an address look like another one: it is dropped, so the
+  // text shown is the place the link leads to.
+  expect(webAddress("https://www.stats.gov.cn@evil.example/x?y=1")).toBe("https://evil.example/x?y=1");
+  expect(webAddress("http://javascript:alert(1)@evil.example/")).toBe("http://evil.example/");
+  expect(webAddress("http:///evil.example")).toBe("http://evil.example/");
+  expect(webAddress("https://evil.example/a b")).toBe("https://evil.example/a%20b");
+});
+
+test("an address on this machine is never made into a link", () => {
+  for (const local of [
+    "http://127.0.0.1:8765/#/import",
+    "http://localhost:8765/",
+    "http://app.localhost/",
+    "http://[::1]:8765/",
+    "http://0.0.0.0/",
+    `http://${window.location.hostname}:1/`,
+  ]) {
+    expect(webAddress(local)).toBeNull();
   }
 });
 

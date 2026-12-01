@@ -3,6 +3,9 @@ import rooms from "../../../examples/rent-three-rooms.json";
 import laptopDraft from "../../../tests/data/interface/buy-a-laptop.draft.json";
 import phoneDraft from "../../../tests/data/interface/buy-a-used-phone.draft.json";
 import rentDraft from "../../../tests/data/interface/rent-one-room-tokyo.draft.json";
+import rentModel from "../../../tests/data/interface/rent-one-room-tokyo.model.json";
+import rentSaved from "../../../tests/data/interface/rent-one-room-tokyo.saved.json";
+import exampleModel from "../../../tests/data/interface/rent-a-or-b.model.json";
 import {
   addCriterion,
   addOption,
@@ -12,6 +15,7 @@ import {
   confirmAnchor,
   confirmAnchors,
   confirmOrder,
+  damage,
   evenlySpaced,
   issues,
   moveLevel,
@@ -584,4 +588,149 @@ test("normalize survives junk", () => {
     expect(() => unconfirmed(normalize(x))).not.toThrow();
     expect(() => toModel(normalize(x))).not.toThrow();
   }
+});
+
+// ---------- files that are not opened ----------
+
+// A file as it comes off the disk, to be damaged at will: these tests write what no type allows.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = Record<string, any>;
+
+test("nothing the interface or the service writes counts as unreadable", () => {
+  const drafts = [example, rooms, laptopDraft, phoneDraft, rentDraft, rentSaved, rentModel, exampleModel];
+  for (const file of drafts) {
+    expect(damage(file)).toEqual([]);
+    // ...and neither does the same file once this interface has read it and written it back.
+    expect(damage(saved(normalize(file)))).toEqual([]);
+  }
+  expect(damage(saved(blankDraft()))).toEqual([]);
+  let edited = confirmAnchors(fresh(), "rent");
+  edited = chooseLevel(edited, "o1", "light", "bright");
+  edited = scoreDirectly(edited, "o1", "light");
+  edited = removeCriterion(addCriterion(addOption(edited)), "area");
+  expect(damage(saved(edited))).toEqual([]);
+});
+
+test("a file with what only version 2 has, that does not say it is version 2, is unreadable", () => {
+  // Read as version 1 it would hand every reference value to the person as their own.
+  const stripped = saved(rentDraft) as Loose;
+  delete stripped.schema_version;
+  for (const c of stripped.criteria) delete c.anchors;
+  expect(damage(stripped).map((x) => x.path)).toContain("problem");
+  expect(damage({ ...saved(rentDraft) as object, schema_version: 1 }).length).toBeGreaterThan(0);
+  expect(damage({ ...saved(rentDraft) as object, schema_version: "2" }).map((x) => x.path)).toContain("schema_version");
+  expect(damage({ schema_version: 1, criteria: [{ id: "a", anchors: "x" }] }).map((x) => x.path)).toEqual([
+    "criteria.a.anchors",
+  ]);
+  expect(damage({ schema_version: 1, scores: { o: { a: { value: 1, level: "low" } } } })).toHaveLength(1);
+  expect(damage({ schema_version: 1, weights: { set_by_user: false } })).toHaveLength(1);
+  expect(damage(7)).toHaveLength(1);
+});
+
+test("version 2 content that cannot be read makes the file unreadable", () => {
+  const base = saved(rentDraft) as Loose;
+  const paths = (change: (d: Loose) => void) => {
+    const d = saved(base) as Loose;
+    change(d);
+    return damage(d).map((x) => x.path);
+  };
+  expect(paths((d) => (d.problem.version = "1"))).toContain("problem");
+  expect(paths((d) => (d.problem = null))).toContain("criteria.rent.from_problem");
+  expect(paths((d) => (d.scores.o1.rent = { value: { kind: "exact", value: 1 }, source: { type: "llm_infered" } }))).toEqual([
+    "scores.o1.rent.source",
+  ]);
+  expect(paths((d) => (d.scores.o1.rent = { value: { kind: "exact", value: 1 }, source: "web" }))).toEqual([
+    "scores.o1.rent.source",
+  ]);
+  expect(paths((d) => (d.scores.o1.light = { value: { kind: "exact", value: 5 }, level: "nope" }))).toEqual([
+    "scores.o1.light.level",
+  ]);
+  expect(paths((d) => (d.scores.o1.rent = { value: { kind: "exact", value: 5 }, level: "bright" }))).toEqual([
+    "scores.o1.rent.level",
+  ]);
+  const light = (d: Loose) => d.criteria.find((c: Loose) => c.id === "light");
+  expect(paths((d) => (light(d).levels[1].score = null))).toEqual(["criteria.light.levels"]);
+  expect(paths((d) => (light(d).levels[0].score = 1))).toEqual(["criteria.light.levels"]);
+  expect(paths((d) => (light(d).levels[1].id = light(d).levels[0].id))).toContain("criteria.light.levels");
+  expect(paths((d) => (light(d).anchors = { bad: { origin: "user" }, good: { origin: "user" } }))).toEqual([
+    "criteria.light.anchors",
+  ]);
+  expect(paths((d) => (d.criteria[0].level_order = { origin: "user" }))).toEqual(["criteria.rent.level_order"]);
+  expect(paths((d) => d.constraints.push({ criterion: "light", op: ">=", threshold: 5 }))).toEqual(["constraints.0"]);
+  expect(paths((d) => (d.dependencies = [{ criteria: ["rent", "gone"], note: "x" }]))).toEqual(["dependencies.0"]);
+});
+
+test("a mark that says \"user\" and something else besides waits", () => {
+  const d = saved(rentDraft) as Loose;
+  d.criteria[0].anchors.bad = { ...d.criteria[0].anchors.bad, origin: "user" };
+  const light = d.criteria.find((c: Loose) => c.id === "light");
+  light.level_order = { ...light.level_order, origin: "user" };
+  const read = normalize(d);
+  expect(criterion(read, "rent").anchors!.bad).toBeNull();
+  expect(criterion(read, "light").level_order).toBeNull();
+  expect(unconfirmed(read)).toEqual(expect.arrayContaining(["criteria.rent.bad", "criteria.light.level_order"]));
+});
+
+test("typing the suggested number over a mark that said \"confirmed\" about another number does not confirm it", () => {
+  const d = saved(rentDraft) as Loose;
+  const suggested = d.criteria[0].anchors.bad.suggested as number;
+  d.criteria[0].anchors.bad.state = "confirmed";
+  d.criteria[0].bad = suggested + 1;
+  const read = normalize(d);
+  expect(anchorWaiting(criterion(read, "rent"), "bad")).toBe(true);
+  const typed = setAnchor(read, "rent", "bad", suggested);
+  expect(anchor(typed, "rent", "bad").state).toBe("unconfirmed");
+  expect(anchorWaiting(criterion(typed, "rent"), "bad")).toBe(true);
+  // A confirmed value typed again as it stands is still confirmed.
+  const confirmed = confirmAnchors(fresh(), "rent");
+  expect(anchor(setAnchor(confirmed, "rent", "bad", suggested), "rent", "bad").state).toBe("confirmed");
+});
+
+test("ids that are also names of what every object inherits are ordinary ids", () => {
+  const names = { rent: "__proto__", commute: "constructor", area: "toString", light: "hasOwnProperty", noise: "valueOf" };
+  const text = Object.entries(names).reduce(
+    (all, [from, to]) => all.replaceAll(`"${from}"`, `"${to}"`),
+    JSON.stringify(rentSaved).replaceAll('"o1"', '"__proto__"'),
+  );
+  const file = JSON.parse(text) as Loose;
+  expect(damage(file)).toEqual([]);
+  const d = normalize(file);
+  expect(saved(d)).toEqual(saved(normalize(saved(d)))); // nothing is lost on the way to disk and back
+  const ids = Object.values(names);
+  expect(Object.keys(d.weights.values)).toEqual(ids);
+  for (const id of ids) expect(typeof d.weights.values[id]).toBe("number");
+  expect(Object.keys(d.scores)).toContain("__proto__");
+  expect(Object.keys(d.scores.__proto__!)).toEqual(ids);
+  const model = toModel(d)!;
+  expect(Object.keys(model.weights.values)).toEqual(ids);
+  expect(Object.keys(model.scores)).toEqual(d.options.map((o) => o.id));
+  expect(Object.keys(shares(d)!)).toEqual(ids);
+  // A weight the file does not give is the default, not something inherited.
+  const fewer = { ...file.weights.values };
+  delete fewer.constructor;
+  expect(normalize({ ...file, weights: { ...file.weights, values: fewer } }).weights.values.constructor).toBe(50);
+  const grown = addCriterion(addOption(d));
+  expect(Object.keys(grown.scores.__proto__!)).toHaveLength(ids.length + 1);
+  expect(Object.keys(removeCriterion(grown, "__proto__").weights.values)).not.toContain("__proto__");
+});
+
+test("a conversion worked out before a criterion was added or removed does not replace the weights", () => {
+  const before = fresh();
+  const answer = { rent: 40, commute: 15, area: 15, light: 15, noise: 15 }; // for the five criteria of then
+  const added = addCriterion(before);
+  const newId = added.criteria.at(-1)!.id;
+  const merged = rescaleWeights(added, answer);
+  expect(Object.keys(merged.weights.values)).toEqual(added.criteria.map((c) => c.id));
+  expect(merged.weights.values[newId]).toBe(added.weights.values[newId]); // untouched
+  const held = (d: Draft) => ["rent", "commute", "area", "light", "noise"].reduce((sum, id) => sum + d.weights.values[id]!, 0);
+  expect(held(merged)).toBeCloseTo(held(added)); // the others keep their share of the whole...
+  expect(merged.weights.values.rent! / merged.weights.values.commute!).toBeCloseTo(40 / 15); // ...in the new proportions
+  expect(issues(merged).filter((x) => x.path === "weights")).toEqual([]);
+
+  const removed = removeCriterion(before, "noise");
+  const kept = rescaleWeights(removed, answer);
+  expect(Object.keys(kept.weights.values)).toEqual(["rent", "commute", "area", "light"]);
+  expect(kept.weights.values.rent! / kept.weights.values.area!).toBeCloseTo(40 / 15);
+  // A conversion also ends what the pairwise comparison said about consistency.
+  expect(rescaleWeights({ ...before, weights: { ...before.weights, consistency_ratio: 0.2 } }, answer).weights.consistency_ratio).toBeNull();
 });

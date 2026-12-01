@@ -151,6 +151,18 @@ function str(x: unknown, fallback = ""): string {
   return typeof x === "string" ? x : fallback;
 }
 
+/** The value a record holds under a key itself. Ids come from files, and "constructor" or
+ * "__proto__" are valid ids: what an object inherits must never be read as file content. */
+function own(record: Record<string, unknown>, key: string): unknown {
+  return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+}
+
+/** A record with these entries. Unlike `record[key] = value`, it holds any key as its own,
+ * "__proto__" included. */
+export function recordOf<T>(entries: Iterable<readonly [string, T]>): Record<string, T> {
+  return Object.fromEntries(entries) as Record<string, T>;
+}
+
 /**
  * The version a saved file says it is, when this interface does not know that version yet.
  * Such a file must not be opened for editing: saving it would drop whatever the newer
@@ -159,6 +171,117 @@ function str(x: unknown, fallback = ""): string {
 export function tooNew(raw: unknown): number | null {
   const version = isRecord(raw) ? raw.schema_version : undefined;
   return typeof version === "number" && version > SCHEMA_VERSION ? version : null;
+}
+
+// ---------- files this interface does not open ----------
+
+const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred", "imported"];
+const LATER_CRITERION_FIELDS = ["from_problem", "anchors", "levels", "level_order"] as const;
+
+function present(x: unknown): boolean {
+  return x !== undefined && x !== null;
+}
+
+function levelsReadable(x: unknown): x is { id: string; score: number }[] {
+  if (!Array.isArray(x) || x.length < MIN_LEVELS || x.length > MAX_LEVELS) return false;
+  const seen = new Set<string>();
+  let last = LEVEL_BAD;
+  for (const [i, level] of x.entries()) {
+    if (!isRecord(level) || typeof level.id !== "string" || !ID.test(level.id) || seen.has(level.id)) return false;
+    const score = num(level.score);
+    if (score === null || score < last) return false;
+    if ((i === 0 && score !== LEVEL_BAD) || (i === x.length - 1 && score !== LEVEL_GOOD)) return false;
+    seen.add(level.id);
+    last = score;
+  }
+  return true;
+}
+
+/**
+ * What in a saved file this interface cannot read faithfully, and where. A file with any such
+ * place is not opened for editing. `normalize` reads generously, which is right for a draft
+ * that is merely unfinished; but where a file says something about where a value came from, or
+ * about levels, and says it in a way that cannot be read, a generous reading would decide on
+ * the person's behalf what they have confirmed, and the next save would write that guess down.
+ *
+ * Empty for every file this interface or the service has written.
+ */
+export function damage(raw: unknown): Issue[] {
+  if (!isRecord(raw)) return [{ path: "", message: zh.damage.notObject }];
+  const out: Issue[] = [];
+  const add = (path: string, message: string) => out.push({ path, message });
+  const version = raw.schema_version;
+  if (version !== undefined && version !== 1 && version !== SCHEMA_VERSION) add("schema_version", zh.damage.version);
+  const second = version === SCHEMA_VERSION;
+  // Fields that only version 2 has, in a file that does not say it is version 2. Read as
+  // version 1, every reference value in it would count as the person's own.
+  const later = (path: string, x: unknown) => {
+    if (!second && present(x)) add(path, zh.damage.laterField);
+  };
+
+  later("problem", raw.problem);
+  const hasProblem = readProblemRef(raw.problem) !== null;
+  if (second && present(raw.problem) && !hasProblem) add("problem", zh.damage.problemRef);
+
+  const levelIds = new Map<string, Set<string> | null>(); // per criterion; null: a number criterion
+  for (const [i, c] of (Array.isArray(raw.criteria) ? raw.criteria : []).entries()) {
+    if (!isRecord(c)) continue;
+    const at = `criteria.${typeof c.id === "string" ? c.id : i}`;
+    for (const field of LATER_CRITERION_FIELDS) later(`${at}.${field}`, c[field]);
+    const levelled = present(c.levels);
+    if (typeof c.id === "string") {
+      const ids = levelsReadable(c.levels) ? new Set(c.levels.map((l) => l.id)) : new Set<string>();
+      levelIds.set(c.id, levelled ? ids : null);
+    }
+    if (!second) continue;
+    if (present(c.from_problem) && (typeof c.from_problem !== "string" || !hasProblem)) {
+      add(`${at}.from_problem`, zh.damage.fromProblem);
+    }
+    if (levelled) {
+      if (!levelsReadable(c.levels)) add(`${at}.levels`, zh.damage.levels);
+      if (present(c.anchors)) add(`${at}.anchors`, zh.damage.anchorsOnLevels);
+    } else if (present(c.level_order)) add(`${at}.level_order`, zh.damage.orderOnNumbers);
+  }
+
+  for (const [o, row] of Object.entries(isRecord(raw.scores) ? raw.scores : {})) {
+    if (!isRecord(row)) continue;
+    for (const [c, cell] of Object.entries(row)) {
+      if (!isRecord(cell)) continue;
+      const at = `scores.${o}.${c}`;
+      // A source this interface does not know cannot be shown, so it cannot be confirmed.
+      if (present(cell.source) && !(isRecord(cell.source) && SOURCE_TYPES.includes(cell.source.type))) {
+        add(`${at}.source`, zh.damage.source);
+      }
+      later(`${at}.level`, cell.level);
+      if (second && present(cell.level)) {
+        const known = typeof cell.level === "string" && (levelIds.get(c)?.has(cell.level) ?? false);
+        if (!known) add(`${at}.level`, zh.damage.cellLevel);
+      }
+    }
+  }
+
+  for (const [i, k] of (Array.isArray(raw.constraints) ? raw.constraints : []).entries()) {
+    if (isRecord(k) && typeof k.criterion === "string" && present(levelIds.get(k.criterion))) {
+      add(`constraints.${i}`, zh.damage.constraintOnLevels);
+    }
+  }
+
+  if (!second) {
+    if (Array.isArray(raw.dependencies) ? raw.dependencies.length > 0 : present(raw.dependencies)) {
+      add("dependencies", zh.damage.laterField);
+    }
+    if (isRecord(raw.weights)) later("weights.set_by_user", raw.weights.set_by_user);
+    return out;
+  }
+  if (present(raw.dependencies) && !Array.isArray(raw.dependencies)) add("dependencies", zh.damage.dependency);
+  for (const [i, dep] of (Array.isArray(raw.dependencies) ? raw.dependencies : []).entries()) {
+    const pair = isRecord(dep) && Array.isArray(dep.criteria) ? (dep.criteria as unknown[]) : [];
+    const [a, b] = pair;
+    const readable =
+      pair.length === 2 && typeof a === "string" && typeof b === "string" && a !== b && levelIds.has(a) && levelIds.has(b);
+    if (!readable) add(`dependencies.${i}`, zh.damage.dependency);
+  }
+  return out;
 }
 
 export function emptyValue(kind: Kind): DraftValue {
@@ -246,7 +369,9 @@ function readBasis(x: unknown): Basis | null {
 /** A mark as it stands in the file, or null when it is missing or cannot be read. */
 function readAnchorOrigin(x: unknown): AnchorOrigin {
   if (!isRecord(x)) return null;
-  if (x.origin === "user") return { origin: "user" };
+  // "The person's own" says nothing else. With anything else beside it the mark contradicts
+  // itself, and a mark that cannot be read waits.
+  if (x.origin === "user") return Object.keys(x).length === 1 ? { origin: "user" } : null;
   const suggested = num(x.suggested);
   const basis = readBasis(x.basis);
   const state = readState(x.state);
@@ -256,7 +381,7 @@ function readAnchorOrigin(x: unknown): AnchorOrigin {
 
 function readOrderOrigin(x: unknown): OrderOrigin {
   if (!isRecord(x)) return null;
-  if (x.origin === "user") return { origin: "user" };
+  if (x.origin === "user") return Object.keys(x).length === 1 ? { origin: "user" } : null;
   const state = readState(x.state);
   const suggested = Array.isArray(x.suggested) ? x.suggested : null;
   if (x.origin !== "problem" || state === null || suggested === null) return null;
@@ -334,17 +459,19 @@ export function normalize(raw: unknown): Draft {
     criteria.push(readCriterion(c, id, legacy, problem !== null));
   }
   const rawScores = isRecord(data.scores) ? data.scores : {};
-  const scores: Draft["scores"] = {};
-  for (const o of options) {
-    const row = isRecord(rawScores[o.id]) ? (rawScores[o.id] as Record<string, unknown>) : {};
-    scores[o.id] = {};
-    for (const c of criteria) {
-      const q = readQuantity(row[c.id], c.unit);
-      // A level the criterion does not have says nothing; the number in the cell stays.
-      const known = q.level !== null && (c.levels?.some((l) => l.id === q.level) ?? false);
-      scores[o.id]![c.id] = known ? q : { ...q, level: null };
-    }
-  }
+  const scores: Draft["scores"] = recordOf(
+    options.map((o) => {
+      const rawRow = own(rawScores, o.id);
+      const row = isRecord(rawRow) ? rawRow : {};
+      const cells = criteria.map((c) => {
+        const q = readQuantity(own(row, c.id), c.unit);
+        // A level the criterion does not have says nothing; the number in the cell stays.
+        const known = q.level !== null && (c.levels?.some((l) => l.id === q.level) ?? false);
+        return [c.id, known ? q : { ...q, level: null }] as const;
+      });
+      return [o.id, recordOf(cells)] as const;
+    }),
+  );
   const numeric = new Set(criteria.filter((c) => c.levels === null).map((c) => c.id));
   const constraints: DraftConstraint[] = [];
   for (const k of Array.isArray(data.constraints) ? data.constraints : []) {
@@ -362,8 +489,12 @@ export function normalize(raw: unknown): Draft {
   }
   const w = isRecord(data.weights) ? data.weights : {};
   const rawValues = isRecord(w.values) ? w.values : {};
-  const values: Record<string, Num> = {};
-  for (const c of criteria) values[c.id] = c.id in rawValues ? num(rawValues[c.id]) : DEFAULT_WEIGHT;
+  const values: Record<string, Num> = recordOf(
+    criteria.map((c) => {
+      const weight = own(rawValues, c.id);
+      return [c.id, weight === undefined ? DEFAULT_WEIGHT : num(weight)] as const;
+    }),
+  );
   const certainty: Certainty =
     w.certainty === "fixed" || w.certainty === "high" || w.certainty === "low" ? w.certainty : "medium";
   const pairwise = Array.isArray(w.pairwise)
@@ -563,22 +694,17 @@ export function toModel(d: Draft): ChoiceModel | null {
     if (criterion === null) return null;
     criteria.push(criterion);
   }
-  const scores: ChoiceModel["scores"] = {};
-  for (const o of d.options) {
-    scores[o.id] = {};
-    for (const c of d.criteria) {
-      const q = d.scores[o.id]![c.id]!;
-      scores[o.id]![c.id] = {
-        value: value(q.value),
-        unit: c.unit,
-        source: q.source,
-        confirmed: q.confirmed,
-        level: q.level,
-      };
-    }
-  }
-  const values: Record<string, number> = {};
-  for (const c of d.criteria) values[c.id] = d.weights.values[c.id]!;
+  const scores: ChoiceModel["scores"] = recordOf(
+    d.options.map((o) => {
+      const cells = d.criteria.map((c) => {
+        const q = d.scores[o.id]![c.id]!;
+        const cell = { value: value(q.value), unit: c.unit, source: q.source, confirmed: q.confirmed, level: q.level };
+        return [c.id, cell] as const;
+      });
+      return [o.id, recordOf(cells)] as const;
+    }),
+  );
+  const values = recordOf(d.criteria.map((c) => [c.id, d.weights.values[c.id]!] as const));
   return {
     kind: "choice",
     schema_version: SCHEMA_VERSION,
@@ -608,8 +734,7 @@ function mapCriterion(d: Draft, id: string, change: (c: DraftCriterion) => Draft
 
 export function addOption(d: Draft): Draft {
   const id = newId("o", d.options.map((o) => o.id));
-  const row: Record<string, DraftQuantity> = {};
-  for (const c of d.criteria) row[c.id] = emptyQuantity(c.unit);
+  const row = recordOf(d.criteria.map((c) => [c.id, emptyQuantity(c.unit)] as const));
   return { ...d, options: [...d.options, { id, name: "", note: "" }], scores: { ...d.scores, [id]: row } };
 }
 
@@ -622,8 +747,9 @@ export function removeOption(d: Draft, id: string): Draft {
 /** A new number criterion of the person's own. */
 export function addCriterion(d: Draft): Draft {
   const id = newId("c", d.criteria.map((c) => c.id));
-  const scores: Draft["scores"] = {};
-  for (const o of d.options) scores[o.id] = { ...d.scores[o.id], [id]: emptyQuantity() };
+  const scores: Draft["scores"] = recordOf(
+    d.options.map((o) => [o.id, { ...d.scores[o.id], [id]: emptyQuantity() }] as const),
+  );
   const criterion: DraftCriterion = {
     id,
     name: "",
@@ -646,12 +772,13 @@ export function addCriterion(d: Draft): Draft {
 
 /** Remove a criterion with everything that names it: its cells, weight, constraints, notes. */
 export function removeCriterion(d: Draft, id: string): Draft {
-  const scores: Draft["scores"] = {};
-  for (const o of d.options) {
-    const row = { ...d.scores[o.id] };
-    delete row[id];
-    scores[o.id] = row;
-  }
+  const scores: Draft["scores"] = recordOf(
+    d.options.map((o) => {
+      const row = { ...d.scores[o.id] };
+      delete row[id];
+      return [o.id, row] as const;
+    }),
+  );
   const values = { ...d.weights.values };
   delete values[id];
   return {
@@ -682,20 +809,22 @@ export function setCell(d: Draft, option: string, criterion: string, q: DraftQua
 
 // ---------- reference values ----------
 
-function anchorAfterEdit(origin: AnchorOrigin, value: Num): AnchorOrigin {
+function anchorAfterEdit(origin: AnchorOrigin, before: Num, value: Num): AnchorOrigin {
   // A value typed over a missing mark does not settle it; only confirming does.
   if (origin === null || origin.origin === "user") return origin;
   if (value !== origin.suggested) return { ...origin, state: "changed" };
-  // Back at the suggested number. Unless it was confirmed all along, it waits again: typing
-  // and undoing must never count as a confirmation.
-  return { ...origin, state: origin.state === "confirmed" ? "confirmed" : "unconfirmed" };
+  // Back at the suggested number. It stays confirmed only if it was confirmed and never left
+  // that number; otherwise it waits again: typing must never count as a confirmation, not
+  // after an undo and not over a mark that said "confirmed" about some other value.
+  const stood = origin.state === "confirmed" && before === origin.suggested;
+  return { ...origin, state: stood ? "confirmed" : "unconfirmed" };
 }
 
 /** Type a reference value. One that differs from the suggestion becomes the person's own. */
 export function setAnchor(d: Draft, id: string, side: Side, value: Num): Draft {
   return mapCriterion(d, id, (c) => {
     if (c.levels !== null || c.anchors === null) return c; // the scale of levels is fixed
-    return { ...c, [side]: value, anchors: { ...c.anchors, [side]: anchorAfterEdit(c.anchors[side], value) } };
+    return { ...c, [side]: value, anchors: { ...c.anchors, [side]: anchorAfterEdit(c.anchors[side], c[side], value) } };
   });
 }
 
@@ -725,15 +854,17 @@ export function confirmAnchors(d: Draft, id: string): Draft {
 function followLevels(d: Draft, c: DraftCriterion): Draft {
   if (c.levels === null) return d;
   const scoreOf = new Map(c.levels.map((l) => [l.id, l.score]));
-  const scores: Draft["scores"] = {};
-  for (const o of d.options) {
-    const q = d.scores[o.id]![c.id]!;
-    const score = q.level === null ? undefined : scoreOf.get(q.level);
-    scores[o.id] =
-      score === undefined
-        ? d.scores[o.id]!
-        : { ...d.scores[o.id], [c.id]: { ...q, value: { kind: "exact", value: score } } };
-  }
+  const scores: Draft["scores"] = recordOf(
+    d.options.map((o) => {
+      const q = d.scores[o.id]![c.id]!;
+      const score = q.level === null ? undefined : scoreOf.get(q.level);
+      const row: Record<string, DraftQuantity> =
+        score === undefined
+          ? d.scores[o.id]!
+          : { ...d.scores[o.id], [c.id]: { ...q, value: { kind: "exact", value: score } } };
+      return [o.id, row] as const;
+    }),
+  );
   return { ...d, scores };
 }
 
@@ -830,7 +961,24 @@ export function setWeightsByUser(d: Draft, patch: Partial<Omit<DraftWeights, "se
  * conversion, not the person setting weights, so `set_by_user` stays as it was.
  */
 export function rescaleWeights(d: Draft, values: Record<string, number>): Draft {
-  return { ...d, weights: { ...d.weights, values, pairwise: null } };
+  const ids = d.criteria.map((c) => c.id);
+  const answered = (id: string) => typeof own(values, id) === "number";
+  const settled = { pairwise: null, consistency_ratio: null };
+  if (ids.length === Object.keys(values).length && ids.every(answered)) {
+    return { ...d, weights: { ...d.weights, ...settled, values: recordOf(ids.map((id) => [id, values[id]!] as const)) } };
+  }
+  // The answer was worked out for other criteria than the draft has now: one was added or
+  // removed while the request was under way. The criteria it does cover keep the share of
+  // the whole they hold now and take the new proportions among themselves; the others keep
+  // their weights.
+  const common = ids.filter((id) => answered(id) && typeof d.weights.values[id] === "number");
+  const held = common.reduce((sum, id) => sum + d.weights.values[id]!, 0);
+  const given = common.reduce((sum, id) => sum + values[id]!, 0);
+  if (common.length === 0 || !(held > 0) || !(given > 0)) return d;
+  const merged = recordOf(
+    ids.map((id) => [id, common.includes(id) ? (values[id]! * held) / given : (d.weights.values[id] ?? null)] as const),
+  );
+  return { ...d, weights: { ...d.weights, ...settled, values: merged } };
 }
 
 /** Normalized weights (sum 1), or null if they cannot be normalized yet. */
@@ -839,7 +987,5 @@ export function shares(d: Draft): Record<string, number> | null {
   if (ws.some((w) => w === null || w < 0)) return null;
   const total = ws.reduce<number>((a, w) => a + w!, 0);
   if (total <= 0) return null;
-  const out: Record<string, number> = {};
-  d.criteria.forEach((c, i) => (out[c.id] = ws[i]! / total));
-  return out;
+  return recordOf(d.criteria.map((c, i) => [c.id, ws[i]! / total] as const));
 }

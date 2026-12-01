@@ -228,9 +228,10 @@ export function Loading(props: { label: string }) {
 
 /**
  * For actions that take something away: the first press arms it and changes its label, the
- * second one acts. It stays armed until focus moves on or Escape is pressed. There is no
- * timer: someone who reads slowly, or uses a switch or a screen reader, gets as long as
- * they need.
+ * second one acts. The second press of a double click does not count: the two presses must
+ * be two decisions. It stays armed until focus moves on, something else is pressed, or
+ * Escape is pressed. There is no timer: someone who reads slowly, or uses a switch or a
+ * screen reader, gets as long as they need.
  */
 export function ConfirmButton(props: {
   label: string;
@@ -240,15 +241,28 @@ export function ConfirmButton(props: {
   tone?: "quiet" | "destructive";
 }) {
   const [armed, setArmed] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const idle = props.tone === "destructive" ? "btn-destructive" : "btn-quiet";
+  useEffect(() => {
+    if (!armed) return;
+    // Not every browser gives a button the focus when it is pressed, so losing the focus
+    // cannot be the only way to disarm: a press anywhere else does it, too.
+    const elsewhere = (e: PointerEvent) => {
+      if (!button.current?.contains(e.target as Node)) setArmed(false);
+    };
+    document.addEventListener("pointerdown", elsewhere);
+    return () => document.removeEventListener("pointerdown", elsewhere);
+  }, [armed]);
   return (
     <button
+      ref={button}
       type="button"
       className={`btn ${armed ? "btn-danger" : idle}`}
       onClick={(e) => {
         e.stopPropagation();
-        if (armed) props.onConfirm();
-        else setArmed(true);
+        if (!armed) setArmed(true);
+        // `detail` counts the presses of a multiple click; from the keyboard it is 0.
+        else if (e.detail <= 1) props.onConfirm();
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") setArmed(false);

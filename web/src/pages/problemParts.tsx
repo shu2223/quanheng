@@ -43,9 +43,10 @@ export function resolveBasis(basis: S["ProblemBasis"], sources: Sources): Basis 
   };
 }
 
-/** Text an author wrote, shown as it is: plain text, line breaks kept, never markup. */
+/** Text an author wrote, shown as it is: plain text, line breaks kept, never markup. A run
+ * of empty lines is one empty line: a file cannot push the rest of the page out of sight. */
 export function Prose(props: { children: string; className?: string }) {
-  return <div className={`prose ${props.className ?? ""}`}>{props.children}</div>;
+  return <div className={`prose ${props.className ?? ""}`}>{props.children.replace(/\n{3,}/g, "\n\n")}</div>;
 }
 
 /** A small caption with what it captions underneath. */
@@ -58,14 +59,18 @@ export function Captioned(props: { caption: string; children: ReactNode }) {
   );
 }
 
-/** The title of a source: a link when it has a web address. It opens in a new window and
- * says nothing about where the visitor came from. */
-export function SourceTitle(props: { title: string; url?: string | null }) {
+/**
+ * Where a source's link leads. The link's text is the address itself, never the title: the
+ * title is the author's wording and may name any site it likes. It opens in a new window and
+ * says nothing about where the visitor came from. Nothing is shown for an address that is not
+ * made into a link.
+ */
+export function SourceAddress(props: { url?: string | null }) {
   const url = webAddress(props.url);
-  if (url === null) return <>{props.title}</>;
+  if (url === null) return null;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
-      {props.title}
+    <a className="source-address" href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+      {url}
     </a>
   );
 }
@@ -83,9 +88,10 @@ export function BasisView(props: { basis: Basis }) {
           <blockquote className="quote">
             <Prose>{quote.text}</Prose>
             <footer>
-              <SourceTitle title={quote.source.title} url={quote.source.url} />
+              {quote.source.title}
               {quote.source.publisher && ` · ${quote.source.publisher}`}
               {` · ${zh.accessedOn(quote.source.accessed)}`}
+              <SourceAddress url={quote.source.url} />
             </footer>
           </blockquote>
         </Captioned>

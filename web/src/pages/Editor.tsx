@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, type ProblemFile } from "../api/client";
-import { normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
+import { damage, normalize, SCHEMA_VERSION, tooNew, type Draft, type Issue } from "../model/draft";
 import { go, type Step } from "../router";
 import { Loading, NavBar, saveBlob, Segmented } from "../ui";
 import { zh } from "../zh";
@@ -14,6 +14,9 @@ type SaveState = "saved" | "saving" | "error";
 const SAVE_DELAY_MS = 500;
 
 export type Update = (change: (d: Draft) => Draft) => void;
+/** Where the problem file of a decision stands: being fetched, at hand, no longer in the
+ * library, or not to be had this time. */
+export type ProblemState = "loading" | "loaded" | "missing" | "failed";
 
 function download(draft: Draft) {
   const text = JSON.stringify(draft, null, 2) + "\n";
@@ -24,10 +27,15 @@ function download(draft: Draft) {
 export function Editor(props: { id: string; step: Step }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Places in the file this interface cannot read. Such a file is not opened: nothing of it
+  // becomes a draft, so nothing of it is ever saved back.
+  const [damaged, setDamaged] = useState<Issue[] | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   // The problem file the decision was built from, for the notes its author wrote. Null while
-  // it is loading, when the decision has none, and when the file is not in the library.
+  // it is loading, when the decision has none, and when it could not be had; `problemState`
+  // says which, because "not in the library any more" is a claim and must be true.
   const [problem, setProblem] = useState<ProblemFile | null>(null);
+  const [problemState, setProblemState] = useState<ProblemState>("loading");
   const latest = useRef<Draft | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const chain = useRef<Promise<void>>(Promise.resolve());
@@ -43,14 +51,24 @@ export function Editor(props: { id: string; step: Step }) {
           setLoadError(zh.tooNew(newer, SCHEMA_VERSION));
           return;
         }
+        const unreadable = damage(d.model);
+        if (unreadable.length > 0) {
+          setDamaged(unreadable);
+          return;
+        }
         const loaded = normalize(d.model);
         latest.current = loaded;
         setDraft(loaded);
         if (loaded.problem) {
           // By hash only: another version of the file may define things differently.
           api.problem(loaded.problem.hash).then(
-            (detail) => live && setProblem(detail.problem),
-            () => {}, // gone from the library: the decision has all it computes with
+            (detail) => {
+              if (!live) return;
+              setProblem(detail.problem);
+              setProblemState("loaded");
+            },
+            // Either way the decision has all it computes with.
+            (e: unknown) => live && setProblemState(e instanceof ApiFailure && e.status === 404 ? "missing" : "failed"),
           );
         }
       },
@@ -128,6 +146,25 @@ export function Editor(props: { id: string; step: Step }) {
       </>
     );
   }
+  if (damaged) {
+    return (
+      <>
+        <NavBar back={back} />
+        <main className="page fade-in">
+          <h1 className="large-title">{zh.damagedTitle}</h1>
+          <p className="lead">{zh.damagedLead}</p>
+          <ul className="group lines" aria-label={zh.damagedWhere}>
+            {damaged.map((place, i) => (
+              <li className="row-block" key={i}>
+                {place.path && <code className="finding-loc">{place.path}</code>}
+                <div>{place.message}</div>
+              </li>
+            ))}
+          </ul>
+        </main>
+      </>
+    );
+  }
   if (!draft) {
     return (
       <>
@@ -166,7 +203,13 @@ export function Editor(props: { id: string; step: Step }) {
       <NavBar back={back} center={steps} end={status} />
       <main className="page" key={props.step}>
         {props.step === "model" && (
-          <ModelStep draft={draft} update={update} next={() => goto("weights")} problem={problem} />
+          <ModelStep
+            draft={draft}
+            update={update}
+            next={() => goto("weights")}
+            problem={problem}
+            problemState={problemState}
+          />
         )}
         {props.step === "weights" && (
           <WeightsStep draft={draft} update={update} next={() => goto("result")} back={() => goto("model")} />

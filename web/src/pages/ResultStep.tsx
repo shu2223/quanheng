@@ -297,9 +297,13 @@ function WhatIf(props: {
   setOps: (ops: OpDraft[]) => void;
 }) {
   const { model, ops, setOps } = props;
-  const [outcome, setOutcome] = useState<S["WhatIfResponse"] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // What came back, and the changes it came back for. Once the form says something else, the
+  // answer on screen would be the answer to another question, so it is no longer shown.
+  const [answer, setAnswer] = useState<{ ops: OpDraft[]; outcome?: S["WhatIfResponse"]; error?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const current = answer !== null && answer.ops === ops ? answer : null;
+  const outcome = current?.outcome ?? null;
+  const error = current?.error ?? null;
   const groups = targets(model);
   const first = groups[0]?.items[0]?.value ?? "";
   const ready = ops.length > 0 && ops.every((o) => opReady(model, o));
@@ -308,7 +312,7 @@ function WhatIf(props: {
 
   async function run() {
     setBusy(true);
-    setError(null);
+    setAnswer(null);
     try {
       const r = await api.whatif(
         model,
@@ -316,10 +320,9 @@ function WhatIf(props: {
         props.samples,
         props.seed,
       );
-      setOutcome(r);
+      setAnswer({ ops, outcome: r });
     } catch (e) {
-      setOutcome(null);
-      setError(e instanceof ApiFailure ? e.message : zh.networkError);
+      setAnswer({ ops, error: e instanceof ApiFailure ? e.message : zh.networkError });
     } finally {
       setBusy(false);
     }
@@ -459,6 +462,11 @@ type Solved = { key: string; response?: S["SolveResponse"]; error?: string; unco
 
 // Results are a pure function of (model, samples, seed), so switching tabs need not recompute.
 const cache = new Map<string, Solved>();
+
+/** Forget every result. For tests: one test's answers must not stand in for another's. */
+export function forgetResults(): void {
+  cache.clear();
+}
 const CACHE_SIZE = 8;
 
 function remember(solved: Solved): Solved {

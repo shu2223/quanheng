@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
 import { reportSummary } from "../model/problem";
@@ -25,15 +25,27 @@ export function ImportProblem() {
   const [importing, setImporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
+  // What the report on screen is about. A report on pasted text holds only while that text
+  // stands in the box: once it is edited, the report and its "import" button describe
+  // something that is no longer there.
+  const [about, setAbout] = useState<"file" | "paste" | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const latest = useRef(0); // a newer check makes the answers to older ones void
+  const here = useRef(true); // false once the person has left this page
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   async function bring(bytes: Bytes) {
     setImporting(true);
     try {
       const imported = await api.importProblem(bytes);
       toast(imported.already ? zh.alreadyImported : zh.imported);
-      go({ page: "problem", hash: imported.problem.hash, view: "page" });
+      // Someone who has gone elsewhere meanwhile is told, not pulled back.
+      if (here.current) go({ page: "problem", hash: imported.problem.hash, view: "page" });
     } catch (e) {
       const findings = e instanceof ApiFailure ? (e.error.findings ?? []) : [];
       setStage({ at: "failed", message: failureText(e), findings });
@@ -42,14 +54,17 @@ export function ImportProblem() {
     }
   }
 
-  async function check(bytes: Bytes, name: string) {
+  async function check(bytes: Bytes, name: string, from: "file" | "paste") {
     const id = ++latest.current;
     setCopied(false);
     setManual(false);
+    setAbout(from);
     setStage({ at: "checking", name });
     try {
       const report = await api.checkProblem(bytes);
-      if (id !== latest.current) return;
+      // Void if a newer check was started, the checked text was edited, or the page was left:
+      // nothing is imported on behalf of someone who is no longer asking for it.
+      if (id !== latest.current || !here.current) return;
       // Nothing to read and nothing to decide: import it straight away.
       if (report.ok && report.total === 0) {
         setStage({ at: "checked", name, bytes, report });
@@ -100,7 +115,17 @@ export function ImportProblem() {
                   e.target.value = "";
                   // The bytes as they are on disk: a file in the wrong encoding is the
                   // checker's to report, not something to decode around.
-                  if (file) await check(new Uint8Array(await file.arrayBuffer()), file.name);
+                  if (!file) return;
+                  let bytes: Bytes;
+                  try {
+                    bytes = new Uint8Array(await file.arrayBuffer());
+                  } catch {
+                    latest.current++;
+                    setAbout("file");
+                    setStage({ at: "failed", message: zh.fileUnreadable, findings: [] });
+                    return;
+                  }
+                  await check(bytes, file.name, "file");
                 }}
               />
             </div>
@@ -115,14 +140,21 @@ export function ImportProblem() {
                 spellCheck={false}
                 autoComplete="off"
                 value={pasted}
-                onChange={(e) => setPasted(e.target.value)}
+                onChange={(e) => {
+                  setPasted(e.target.value);
+                  if (about === "paste") {
+                    latest.current++; // the answer to a check still under way is void, too
+                    setAbout(null);
+                    setStage({ at: "idle" });
+                  }
+                }}
               />
               <div className="btn-row row-gap">
                 <button
                   type="button"
                   className="btn btn-tinted"
                   disabled={busy || pasted.trim() === ""}
-                  onClick={() => void check(new TextEncoder().encode(pasted), zh.pastedText)}
+                  onClick={() => void check(new TextEncoder().encode(pasted), zh.pastedText, "paste")}
                 >
                   {zh.check}
                 </button>
@@ -168,10 +200,10 @@ export function ImportProblem() {
                 <div>
                   <strong>{report.ok ? zh.importReady : zh.importBlocked}</strong>
                   <div>{reportSummary(report.text)}</div>
-                  <div className="row-secondary row-gap">
-                    {zh.checkedWhat(stage.name)}
-                    {report.title !== null && ` · ${report.title}`}
-                  </div>
+                  <div className="row-secondary row-gap">{zh.checkedWhat(stage.name)}</div>
+                  {/* The title is the file's own wording, so it is quoted and said to be the
+                      file's: it must not read as part of what the checker says. */}
+                  {report.title !== null && <div className="row-secondary">{zh.fileTitleIs(report.title)}</div>}
                 </div>
               </div>
               <Findings findings={report.findings} />

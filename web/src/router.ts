@@ -14,15 +14,33 @@ export type Route =
   | { page: "decision"; id: string; step: Step };
 
 const STEPS: Step[] = ["model", "weights", "result"];
+// The shapes the service gives its ids. Anything else in an address is not an id.
+const DECISION_ID = /^[a-z0-9]{12}$/;
+const PROBLEM_HASH = /^[0-9a-f]{64}$/;
 
+/** One part of an address, decoded, if it has the shape asked for; otherwise null. An address
+ * can be typed or pasted, so it may hold anything, a broken escape like "%" included. */
+function part(raw: string | undefined, shape: RegExp): string | null {
+  if (!raw) return null;
+  try {
+    const text = decodeURIComponent(raw);
+    return shape.test(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The page an address names. An address that names nothing leads to the first page. */
 export function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts[0] === "d" && parts[1]) {
+  if (parts[0] === "d") {
+    const id = part(parts[1], DECISION_ID);
     const step = STEPS.includes(parts[2] as Step) ? (parts[2] as Step) : "model";
-    return { page: "decision", id: decodeURIComponent(parts[1]), step };
+    return id === null ? { page: "home" } : { page: "decision", id, step };
   }
-  if (parts[0] === "p" && parts[1]) {
-    return { page: "problem", hash: decodeURIComponent(parts[1]), view: parts[2] === "new" ? "new" : "page" };
+  if (parts[0] === "p") {
+    const problem = part(parts[1], PROBLEM_HASH);
+    return problem === null ? { page: "home" } : { page: "problem", hash: problem, view: parts[2] === "new" ? "new" : "page" };
   }
   if (parts[0] === "import") return { page: "import" };
   return { page: "home" };

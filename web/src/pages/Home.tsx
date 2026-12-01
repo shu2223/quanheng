@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, failureText, type S } from "../api/client";
-import { blankDraft, SCHEMA_VERSION, tooNew } from "../model/draft";
+import { blankDraft, damage, SCHEMA_VERSION, tooNew, type Issue } from "../model/draft";
 import { fmtWhen } from "../model/format";
 import { sourcesAreOld } from "../model/problem";
 import { go } from "../router";
@@ -47,6 +47,8 @@ export function Home() {
   const toast = useToast();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Why the decision file chosen last was not imported: the places that could not be read.
+  const [refused, setRefused] = useState<Issue[] | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const now = new Date();
 
@@ -78,8 +80,14 @@ export function Home() {
       return;
     }
     const newer = tooNew(data);
-    if (newer !== null) toast(zh.tooNew(newer, SCHEMA_VERSION));
-    else await open(data);
+    if (newer !== null) {
+      toast(zh.tooNew(newer, SCHEMA_VERSION));
+      return;
+    }
+    // A file this interface cannot read faithfully is not taken in: it could not be opened.
+    const unreadable = damage(data);
+    setRefused(unreadable.length > 0 ? unreadable : null);
+    if (unreadable.length === 0) await open(data);
   }
 
   async function remove(id: string) {
@@ -87,6 +95,11 @@ export function Home() {
       await api.remove(id);
       setLoaded((all) => all && { ...all, decisions: all.decisions.filter((d) => d.id !== id) });
       toast(zh.deleted);
+      // The problem rows say how many decisions were made from each; that may have changed.
+      api.problems().then(
+        (problems) => setLoaded((all) => all && { ...all, problems }),
+        () => {}, // the count stays as it was until the page is opened again
+      );
     } catch (e) {
       toast(failureText(e));
     }
@@ -154,6 +167,20 @@ export function Home() {
                   }}
                 />
               </div>
+              {refused && (
+                <div className="banner banner-red" role="alert">
+                  <div>
+                    <strong>{zh.damagedImport(refused.length)}</strong>
+                    <ul className="plain-list row-gap">
+                      {refused.map((place, i) => (
+                        <li key={i}>
+                          {place.path && <code className="finding-loc">{place.path}</code>} {place.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
               {loaded.decisions.length === 0 ? (
                 <div className="group">
                   <div className="row-block">

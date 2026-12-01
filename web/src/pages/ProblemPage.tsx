@@ -14,7 +14,7 @@ import {
   Prose,
   resolveBasis,
   sourcesOf,
-  SourceTitle,
+  SourceAddress,
   type Sources,
 } from "./problemParts";
 
@@ -235,13 +235,12 @@ function Detail(props: { detail: S["ProblemDetail"]; onDeleted: () => void }) {
           {sources.size === 0 && <li className="row row-secondary">{zh.sourcesEmpty}</li>}
           {[...sources.values()].map((source) => (
             <li className="row-block" key={source.id}>
-              <div className="row-title">
-                <SourceTitle title={source.title} url={source.url} />
-              </div>
+              <div className="row-title">{source.title}</div>
               <div className="row-secondary">
                 {source.publisher && `${source.publisher} · `}
                 {zh.accessedOn(source.accessed)}
               </div>
+              <SourceAddress url={source.url} />
             </li>
           ))}
         </ul>

@@ -141,7 +141,9 @@ test("the two reference values of a criterion are shown with reasons and quotes,
   expect(within(rent).getByText("常见范围的下端。")).toBeInTheDocument();
   expect(within(rent).getByText("引文（未经核实）")).toBeInTheDocument();
   expect(within(rent).getByText("一居室的月租金多在 7 万至 12 万日元之间。")).toBeInTheDocument();
-  expect(within(rent).getByRole("link", { name: "（虚构）东京 23 区一居室租金统计" })).toHaveAttribute("target", "_blank");
+  // The link reads as the address it leads to; the title beside it is the author's wording.
+  expect(within(rent).getAllByRole("link", { name: "https://example.org/rent-2026" })[0]).toHaveAttribute("target", "_blank");
+  expect(within(rent).getAllByText(/（虚构）东京 23 区一居室租金统计/).length).toBeGreaterThan(0);
   expect(within(rent).getAllByText("等待确认")).toHaveLength(2);
   expect(screen.getByText("还有 8 项未确认，引擎拒绝计算。")).toBeInTheDocument();
 
@@ -341,4 +343,78 @@ test("going from one step to the next keeps the page alive", async () => {
   expect(await screen.findByRole("heading", { name: "这些准则对你有多重要" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "模型" }));
   expect(await screen.findByRole("heading", { name: "硬约束" })).toBeInTheDocument();
+});
+
+// ---------- fixes after the independent review ----------
+
+function copyOf(file: unknown): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
+}
+
+test("a score typed in place of a level that came from elsewhere shows where from, and is confirmed there", async () => {
+  const file = copyOf(rentDraft);
+  const scores = file.scores as Record<string, Record<string, unknown>>;
+  scores.o1!.light = {
+    value: { kind: "exact", value: 5 },
+    unit: "",
+    source: { type: "llm_inferred", reason: "照片里看着偏暗" },
+    confirmed: false,
+    level: null,
+  };
+  const state = open(file);
+  expect(unconfirmed(state.draft)).toContain("scores.o1.light");
+  const cell = document.querySelector<HTMLElement>('[data-path="scores.o1.light"]')!;
+  expect(within(cell).getByText(/照片里看着偏暗/)).toBeInTheDocument();
+  await userEvent.click(within(cell).getByRole("button", { name: "确认" }));
+  expect(state.draft.scores.o1!.light!.confirmed).toBe(true);
+  expect(unconfirmed(state.draft)).not.toContain("scores.o1.light");
+});
+
+test("after the unit is changed, the suggested number is no longer shown in the new unit", () => {
+  open();
+  const rent = card("rent");
+  expect(within(rent).getByText("问题文件建议的是 110,000 日元/月")).toBeInTheDocument();
+  fireEvent.change(within(rent).getByLabelText(/单位$/), { target: { value: "美元" } });
+  expect(within(rent).getByText("问题文件建议的是 110,000")).toBeInTheDocument();
+  expect(within(rent).queryByText(/110,000 美元/)).not.toBeInTheDocument();
+  expect(within(rent).getAllByText("这个数是按问题文件原来的名称和单位建议的。")).toHaveLength(2);
+});
+
+function decision(model: unknown): S["Decision"] {
+  return { id: "abcdef123456", updated_at: "", model: model as S["Decision"]["model"], valid: false, issues: [] };
+}
+
+test("a decision file that cannot be read faithfully is not opened, and nothing is saved over it", async () => {
+  const file = copyOf(rentDraft);
+  delete file.schema_version; // read as version 1, its reference values would all be the person's own
+  vi.spyOn(api, "get").mockResolvedValue(decision(file));
+  const save = vi.spyOn(api, "save");
+  const fetched = vi.spyOn(api, "problem");
+  window.location.hash = "#/d/abcdef123456/model";
+  const view = render(<App />);
+  expect(await screen.findByRole("heading", { name: "这份决策文件没有打开" })).toBeInTheDocument();
+  expect(screen.getByText("problem")).toBeInTheDocument();
+  expect(screen.getAllByText("这是第 2 版才有的内容，文件却没有写明自己是第 2 版").length).toBeGreaterThan(1);
+  expect(screen.queryByRole("button", { name: /确认这两个参照值/ })).not.toBeInTheDocument();
+  view.unmount(); // leaving flushes whatever was waiting to be saved: nothing was
+  expect(save).not.toHaveBeenCalled();
+  expect(fetched).not.toHaveBeenCalled();
+});
+
+test("a problem file that is loading or could not be fetched is not said to be gone", async () => {
+  vi.spyOn(api, "get").mockResolvedValue(decision(rentDraft));
+  let fail: (e: unknown) => void = () => {};
+  vi.spyOn(api, "problem").mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  window.location.hash = "#/d/abcdef123456/model";
+  const view = render(<App />);
+  expect(await screen.findByText(/这份决策按问题文件/)).toBeInTheDocument();
+  expect(screen.queryByText(/问题库里已经没有这份文件/)).not.toBeInTheDocument(); // still loading
+  await waitFor(() => fail(new TypeError("Failed to fetch")));
+  expect(await screen.findByText(/这次没能读到问题文件/)).toBeInTheDocument();
+  expect(screen.queryByText(/问题库里已经没有这份文件/)).not.toBeInTheDocument();
+  view.unmount();
+
+  vi.spyOn(api, "problem").mockRejectedValue(new ApiFailure(404, { code: "not_found", message: "没有" }));
+  render(<App />);
+  expect(await screen.findByText(/问题库里已经没有这份文件/)).toBeInTheDocument();
 });

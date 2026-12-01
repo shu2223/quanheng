@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, failureText, type S } from "../api/client";
 import { OPTION_LIMITS, optionNames } from "../model/problem";
@@ -15,6 +15,13 @@ export function NewFromProblem(props: { hash: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const back = () => go({ page: "problem", hash: props.hash, view: "page" });
+  const here = useRef(true); // false once the person has left this page
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -34,7 +41,8 @@ export function NewFromProblem(props: { hash: string }) {
     setError(null);
     try {
       const decision = await api.newFromProblem(props.hash, names);
-      go({ page: "decision", id: decision.id, step: "model" });
+      // Someone who has gone elsewhere meanwhile finds the decision in the list; they are not pulled back.
+      if (here.current) go({ page: "decision", id: decision.id, step: "model" });
     } catch (e) {
       setError(failureText(e));
       setBusy(false);

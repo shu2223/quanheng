@@ -13,7 +13,7 @@ export const zh = {
   downloadKit: "下载编写套件",
   noProblemsTitle: "还没有问题文件",
   noProblemsBody: "导入一份问题文件，就能按它新建决策。想让 LLM 替你写一份，先下载编写套件交给它。",
-  problemMeta: (author: string, version: number) => `${author} · 第 ${version} 版`,
+  problemMeta: (author: string, version: number) => `署名 ${author} · 第 ${version} 版`,
   decisionsCount: (n: number) => `${n} 份决策`,
   badgeOldSources: "资料较早",
   badgeSameVersion: "版本号相同、内容不同",
@@ -41,6 +41,8 @@ export const zh = {
   checking: "正在校验…",
   importing: "正在导入…",
   checkedWhat: (name: string) => `校验的是：${name}`,
+  fileTitleIs: (title: string) => `文件里写的标题：“${title}”`,
+  fileUnreadable: "读不了这个文件。检查它是不是还在原处、有没有读取权限。",
   importBlocked: "没有导入",
   importReady: "可以导入",
   importAnyway: "仍然导入",
@@ -58,8 +60,9 @@ export const zh = {
   // 问题页
   home: "权衡",
   problemByline: (author: string, created: string, version: number) =>
-    `${author} 写于 ${created} · 第 ${version} 版`,
-  authorNotice: "以下内容出自问题文件的作者。权衡只校验过它的格式，没有核实其中的事实、数字和引文。",
+    `署名 ${author}，写于 ${created} · 第 ${version} 版`,
+  authorNotice:
+    "这一页的标题、署名和下面的内容都出自问题文件的作者。权衡只校验过它的格式，没有核实其中的事实、数字和引文。",
   sameVersionNotice:
     "问题库里还有一份标识和版本号都相同、内容却不同的文件，多半是改了文件却忘了加版本号。用哪一份，要看内容决定。",
   oldSourcesNotice: (date: string) => `这份问题文件的资料是较早以前查的，最早的一条查阅于 ${date}。`,
@@ -120,6 +123,9 @@ export const zh = {
   viewProblem: "查看问题文件",
   problemMissing:
     "问题库里已经没有这份文件，所以看不到各条准则的定义和取数方法。数值、确认和计算都不受影响。",
+  problemLoadFailed:
+    "这次没能读到问题文件，所以暂时看不到各条准则的定义和取数方法。数值、确认和计算都不受影响，重新打开这份决策可以再试一次。",
+  suggestedForOriginal: "这个数是按问题文件原来的名称和单位建议的。",
   ownAfterRename: "改了名称或单位之后，这条准则就算你自己的，这段说明不再显示。",
   suggestionStates: { waiting: "等待确认", confirmed: "已确认", changed: "你改过" },
   suggestedIs: (value: string) => `问题文件建议的是 ${value}`,
@@ -298,6 +304,26 @@ export const zh = {
   levelsBroken: "这条准则的档位表不完整，或者分数不是从 0 到 10、从差到好不下降，无法计算",
   tooNew: (found: number, known: number) =>
     `这份决策文件是第 ${found} 版，这个版本的权衡只认识到第 ${known} 版。请更新权衡之后再打开。`,
+  // 读不懂的决策文件：不打开，也不改动
+  damagedTitle: "这份决策文件没有打开",
+  damagedLead:
+    "文件里有权衡读不懂的地方。硬读下去，等于替你决定哪些值算你确认过的，所以它没有被打开，也不会被改动。用文本编辑器改好再导入，或者回到首页把它删掉。",
+  damagedImport: (n: number) => `没有导入：这份决策文件里有 ${n} 处权衡读不懂。`,
+  damagedWhere: "位置",
+  damage: {
+    notObject: "文件的最外层不是一个对象",
+    version: "版本号不是 1 也不是 2",
+    laterField: "这是第 2 版才有的内容，文件却没有写明自己是第 2 版",
+    problemRef: "对问题文件的引用不完整",
+    fromProblem: "说这条准则出自问题文件，但文件里没有可用的问题文件引用",
+    levels: "档位表读不懂：要有 2 到 7 档，标识不重复，分数从 0 到 10、从差到好不下降",
+    anchorsOnLevels: "分档准则不该带参照值的来历",
+    orderOnNumbers: "数值准则不该带档位顺序",
+    source: "数值的来源写法不认识，没法显示，也就没法请你确认",
+    cellLevel: "格子选的档位，在它的准则里找不到",
+    constraintOnLevels: "硬约束不能建在分档准则上",
+    dependency: "关联说明要正好提到两条不同的、文件里有的准则",
+  },
 
   networkError: "连不上本地服务。它可能已经停止了，请回到终端重新运行 quanheng serve。",
 } as const;

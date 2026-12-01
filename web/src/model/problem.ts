@@ -22,9 +22,36 @@ export function reportSummary(text: string): string {
   return text.trim().split("\n\n").at(-1) ?? "";
 }
 
-/** Only web addresses are ever made into links; anything else stays text. */
+function onThisMachine(host: string): boolean {
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "[::1]" ||
+    host === "0.0.0.0" ||
+    /^127\.\d+\.\d+\.\d+$/.test(host) ||
+    host === globalThis.location?.hostname
+  );
+}
+
+/**
+ * The address a source's link goes to, exactly as the browser will read it, or null when it
+ * is not made into a link. Only web addresses of other machines are: never another scheme,
+ * never this application or anything else on this computer. A name and password in front of
+ * the host are dropped; their only use here would be to make an address look like another.
+ * The result is shown as the link's text, so what is read is where the link leads.
+ */
 export function webAddress(url: string | null | undefined): string | null {
-  return typeof url === "string" && /^https?:\/\//.test(url) ? url : null;
+  if (typeof url !== "string" || !/^https?:\/\//.test(url)) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname === "" || onThisMachine(parsed.hostname)) return null;
+  parsed.username = "";
+  parsed.password = "";
+  return parsed.href;
 }
 
 /** The criterion of the problem file that a criterion of a decision still stands for. */

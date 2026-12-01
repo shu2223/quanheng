@@ -146,6 +146,16 @@ textarea {
   max-width: 34rem;
 }
 
+/* Titles, bylines and list lines can be a file's words. One long unbroken word must wrap
+   inside its box rather than widen the page or run out of sight under a clipped edge. */
+.large-title,
+.lead,
+.row-secondary,
+.plain-list li,
+.banner {
+  overflow-wrap: anywhere;
+}
+
 .section {
   margin: 0 0 1.75rem;
 }
@@ -248,6 +258,15 @@ textarea {
 
 .row-link:active {
   background: var(--fill);
+}
+
+/* A group clips what reaches past its rounded edge, the usual focus ring included. A row
+   that fills the group draws its ring just inside itself instead, where all of it shows. */
+.group .row-link:focus-visible {
+  outline-offset: -3px;
+  /* Drawn on the row itself, with no gap to set it off, so in the full accent colour:
+     5.6:1 on the surface in light, 6.0:1 in dark. The translucent ring would be 2.0:1 here. */
+  outline-color: var(--accent);
 }
 
 .chevron {
@@ -362,6 +381,16 @@ a {
   overflow-wrap: anywhere;
 }
 
+/* Where a source's link leads, written out: on a line of its own under the title. */
+.source-address {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 .id-code,
 .finding-loc {
   font: 0.8125rem/1.4 var(--font-mono);
@@ -388,7 +417,7 @@ a {
   gap: 0.375rem 0.625rem;
 }
 
-textarea.paste-area {
+textarea.field.paste-area {
   display: block;
   min-height: 9rem;
   margin-top: 0.25rem;

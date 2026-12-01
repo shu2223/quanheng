@@ -15,7 +15,7 @@ import { go } from "../router";
 import { NumberField, Section, Segmented, Switch } from "../ui";
 import { zh } from "../zh";
 import { CriterionCard, IssueText, shown } from "./CriterionCard";
-import type { Update } from "./Editor";
+import type { ProblemState, Update } from "./Editor";
 import { Captioned, Prose, sourcesOf } from "./problemParts";
 
 /** The note under the page: what still waits, in the words that fit what it is. */
@@ -194,9 +194,12 @@ export function ModelStep(props: {
   /** The problem file the decision was built from: null when it has none, or when the file
    * is not in the library (any more). The decision works without it. */
   problem?: ProblemFile | null;
+  /** Why `problem` is null, when it is. Left out, a null problem means it is not in the library. */
+  problemState?: ProblemState;
 }) {
   const { draft, update } = props;
   const problem = props.problem ?? null;
+  const problemState = props.problemState ?? (problem === null ? "missing" : "loaded");
   const [reveal, setReveal] = useState(false);
   const issueAt = issueFinder(draft);
   const problems = issueAt.all;
@@ -235,7 +238,12 @@ export function ModelStep(props: {
         <div className="banner banner-neutral">
           <div>
             <div>{zh.fromProblemNote(draft.problem.title, draft.problem.version)}</div>
-            {problem === null && <div className="row-secondary row-gap">{zh.problemMissing}</div>}
+            {problem === null && problemState === "missing" && (
+              <div className="row-secondary row-gap">{zh.problemMissing}</div>
+            )}
+            {problem === null && problemState === "failed" && (
+              <div className="row-secondary row-gap">{zh.problemLoadFailed}</div>
+            )}
           </div>
           {problem !== null && (
             <button
