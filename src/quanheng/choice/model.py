@@ -263,6 +263,15 @@ def upgrade(data: Any) -> Any:
     return upgraded
 
 
+def _is_settled(origin: ByUser | SuggestedAnchor | SuggestedOrder | None) -> bool:
+    """Whether a mark says the value is the user's own, or confirmed or changed by the user."""
+    if isinstance(origin, ByUser):
+        return True
+    if isinstance(origin, SuggestedAnchor | SuggestedOrder):
+        return origin.state in ("confirmed", "changed")
+    return False
+
+
 class Cell(Protocol):
     """What the structure check reads of a score cell: of a decision, or of a draft."""
 
@@ -427,15 +436,18 @@ class ChoiceModel(Model):
 
         First what a problem file suggested, criterion by criterion: the reference values and
         the order of levels. Then the cells whose value passed through an LLM.
+
+        This does not rely on the model having been validated. A mark that is not there, as
+        code can leave it with `model_copy`, or a state it does not know, counts as waiting.
         """
         waiting: list[str] = []
         for c in self.criteria:
-            if c.anchors is not None:
-                for side, origin in (("bad", c.anchors.bad), ("good", c.anchors.good)):
-                    if isinstance(origin, SuggestedAnchor) and origin.state == "unconfirmed":
+            if c.levels is None:
+                marks = c.anchors
+                for side in ("bad", "good"):
+                    if not _is_settled(getattr(marks, side) if marks is not None else None):
                         waiting.append(f"criteria.{c.id}.{side}")
-            order = c.level_order
-            if isinstance(order, SuggestedOrder) and order.state == "unconfirmed":
+            elif not _is_settled(c.level_order):
                 waiting.append(f"criteria.{c.id}.level_order")
         waiting += [
             f"scores.{o.id}.{c.id}"

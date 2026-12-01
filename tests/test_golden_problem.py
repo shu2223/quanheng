@@ -46,6 +46,7 @@ def test_result_matches_golden(rooms_model: ChoiceModel, request: pytest.Fixture
     by_target = {t["target"]: t for t in golden["tipping_points"]}
     assert by_target["scores.o1.noise"]["level"] == "heard"
     assert by_target["scores.o1.light"]["level"] == "fair"
+    assert by_target["scores.o1.noise"]["and_beyond"] is True
     assert "level" not in by_target["scores.o3.light"]  # 直接打分的格子按数值处理
     assert golden["assumptions"][-2:] == [
         "level_scores_are_preferences",

@@ -140,6 +140,7 @@ FILE_NOT_OBJECT = "文件 {path} 的最外层必须是一个 JSON 对象"
 FILE_WRONG_KIND = '文件 {path} 的 kind 必须是 "choice"，现在是 {kind}'
 FILE_INVALID = "文件 {path} 内容有误："
 FILE_CANNOT_WRITE = "无法写入文件 {path}：{reason}"
+FILE_NOT_ENCODABLE = "内容里有无法保存成 UTF-8 的字符，没有写入文件 {path}"
 FILE_UNFINISHED = "文件 {path} 是一份还没有填完的决策草稿，以下位置还空着："
 SAMPLES_NOT_INT = "抽样次数必须是整数：{value}"
 SAMPLES_OUT_OF_RANGE = "抽样次数必须在 {low} 到 {high} 之间：{value}"
@@ -200,6 +201,7 @@ DRAFT_OPTION_COUNT = (
 )
 DRAFT_OPTION_BLANK = "第 {n} 个候选的名称是空的"
 DRAFT_OPTION_DUPLICATE = "候选的名称不能重复：{name}"
+DRAFT_OPTION_UNREADABLE = "第 {n} 个候选的名称里有无法保存的字符（编码不对），请重新输入"
 DRAFT_EXISTS = "文件 {path} 已经存在。为了不盖掉填到一半的决策，换一个文件名，或者先把它移走"
 DRAFT_WRITTEN = (
     "决策草稿已写入 {path}。接下来：填上每个候选的数值；逐条核对问题文件建议的参照值和"

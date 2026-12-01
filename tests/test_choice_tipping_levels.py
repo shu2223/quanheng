@@ -4,6 +4,7 @@ import copy
 from typing import Any
 
 from quanheng.choice.evaluate import draw
+from quanheng.choice.explain import _tipping_line, explain_choice
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult, TippingPoint
 from quanheng.choice.solve import solve_choice
@@ -190,3 +191,127 @@ def test_cells_without_a_level_are_computed_as_before(levels_dict: dict[str, Any
     assert extra in a.assumptions and extra not in b.assumptions
     assert [code for code in a.assumptions if code != extra] == b.assumptions
     assert a.model_copy(update={"assumptions": b.assumptions}) == b
+
+
+def test_two_levels_criteria_one_step_apart_on_each() -> None:
+    # 两条分档准则都按等距给分、一个候选在两条上都高一档：最平常的情况，曾经让求解崩溃
+    def criterion(cid: str) -> dict[str, Any]:
+        return {
+            "id": cid,
+            "name": cid,
+            "bad": 0,
+            "good": 10,
+            "levels": levels(0, 5, 10),
+            "level_order": BY_USER,
+        }
+
+    x, y = criterion("x"), criterion("y")
+    model = ChoiceModel.model_validate(
+        {
+            "schema_version": 2,
+            "title": "t",
+            "options": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}],
+            "criteria": [x, y],
+            "scores": {
+                "a": {"x": cell(x, 2), "y": cell(y, 2)},
+                "b": {"x": cell(x, 1), "y": cell(y, 1)},
+            },
+            "weights": {"values": {"x": 50, "y": 50}},
+        }
+    )
+    for seed in range(5):
+        result = solve_choice(model, samples=1000, seed=seed)
+        assert result.verdict.winner == "a" and result.margin is not None
+        assert sum(result.margin.counts) == 1000
+    assert explain_choice(model, solve_choice(model)).startswith("t\n明确 A")
+
+
+# 三个候选、胜出率接近。O0 的 C1 现在是最好的一档（第 3 档）：
+# 降到第 1 档结论会翻转，再降到第 0 档却不会
+# （独立审阅时用随机模型找到的，抽样 200 次、种子 250）。
+NOT_MONOTONE: dict[str, Any] = {
+    "schema_version": 2,
+    "title": "t",
+    "options": [{"id": f"o{i}", "name": f"O{i}"} for i in range(3)],
+    "criteria": [
+        {
+            "id": "c0",
+            "name": "C0",
+            "bad": 100,
+            "good": 0,
+            "anchors": {"bad": BY_USER, "good": BY_USER},
+        },
+        {
+            "id": "c1",
+            "name": "C1",
+            "bad": 0,
+            "good": 10,
+            "levels": levels(0, 2.5, 7.5, 10),
+            "level_order": BY_USER,
+        },
+        {
+            "id": "c2",
+            "name": "C2",
+            "bad": 100,
+            "good": 0,
+            "anchors": {"bad": BY_USER, "good": BY_USER},
+        },
+        {
+            "id": "c3",
+            "name": "C3",
+            "bad": 0,
+            "good": 10,
+            "levels": levels(0, 2.4747338182046166, 2.5, 10),
+            "level_order": BY_USER,
+        },
+    ],
+    "scores": {
+        "o0": {
+            "c0": 57.110242164955565,
+            "c1": {"value": {"kind": "exact", "value": 10}, "level": "l3"},
+            "c2": [20, 80],
+            "c3": [1, 4, 9],
+        },
+        "o1": {
+            "c0": [20, 80],
+            "c1": {"value": {"kind": "exact", "value": 10}, "level": "l3"},
+            "c2": 63.66720069835107,
+            "c3": {"value": {"kind": "exact", "value": 10}, "level": "l3"},
+        },
+        "o2": {
+            "c0": [20, 80],
+            "c1": {"value": {"kind": "exact", "value": 10}, "level": "l3"},
+            "c2": [20, 80],
+            "c3": [2, 8],
+        },
+    },
+    "weights": {"values": {"c0": 5, "c1": 1, "c2": 5, "c3": 1}, "certainty": "low"},
+}
+
+
+def test_and_beyond_says_whether_every_further_level_flips_too(
+    levels_model: ChoiceModel,
+) -> None:
+    tp = by_target(solve_choice(levels_model))
+    assert tp["scores.o1.light"].and_beyond is True  # 降到"阴天要开灯"翻转，再差一档也翻转
+    assert tp["scores.o2.light"].and_beyond is False  # "全天明亮"已经是最好的一档
+    assert tp["scores.o1.rent"].and_beyond is None and tp["weights.rent"].and_beyond is None
+    assert "and_beyond" not in tp["scores.o1.rent"].model_dump()
+
+    model = ChoiceModel.model_validate(NOT_MONOTONE)
+    result = solve_choice(model, samples=200, seed=250)
+    assert result.verdict.winner == "o1"
+    point = by_target(result)["scores.o0.c1"]
+    assert (point.level, point.new_leader, point.and_beyond) == ("l1", "o2", False)
+    winners = {
+        level: solve_choice(
+            with_level(model, "scores.o0.c1", level), samples=200, seed=250, analyses=False
+        ).verdict.winner
+        for level in ("l0", "l1", "l2")
+    }
+    assert winners == {"l0": "o1", "l1": "o2", "l2": "o1"}
+    # 所以这句话不说"或更差"
+    assert (
+        _tipping_line(model, point)
+        == '如果 O0 的"C1"是"第 1 档"，结论就会翻转（你选的是"第 3 档"）'
+    )

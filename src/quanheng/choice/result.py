@@ -63,6 +63,9 @@ class TippingPoint(Model):
     # The level `flips_at` is the score of, for a cell that holds a level. Left out of the
     # output when empty, so results of decisions without levels are what they always were.
     level: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    # With `level`: whether there are levels further from the one held, in the same
+    # direction, and each of them changes the leader as well.
+    and_beyond: bool | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class InfoValue(Model):

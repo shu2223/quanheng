@@ -50,6 +50,10 @@ def _options(names: list[str]) -> list[Option]:
             raise InstantiateError(zh.DRAFT_OPTION_BLANK.format(n=i + 1))
         if name in cleaned[:i]:
             raise InstantiateError(zh.DRAFT_OPTION_DUPLICATE.format(name=name))
+        try:
+            name.encode("utf-8")
+        except UnicodeEncodeError:  # a lone surrogate, as a mis-encoded argument leaves it
+            raise InstantiateError(zh.DRAFT_OPTION_UNREADABLE.format(n=i + 1)) from None
     return [Option(id=f"o{i}", name=name) for i, name in enumerate(cleaned, start=1)]
 
 

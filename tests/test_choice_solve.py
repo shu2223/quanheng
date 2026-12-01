@@ -124,3 +124,15 @@ def test_central_values_can_disagree_with_sampling():
 def test_poor_consistency_warning(hand_model):
     r = solve_choice(patched(hand_model, lambda d: d["weights"].update(consistency_ratio=0.2)))
     assert "poor_consistency" in [w.code for w in r.warnings]
+
+
+def test_a_lead_that_is_the_same_in_every_sample(hand_dict):
+    # 领先的幅度每次抽样都一样（只差浮点误差）时，直方图也要画得出来
+    hand_dict["scores"] = {"a": {"rent": 70000, "commute": 40}, "b": {"rent": 80000, "commute": 50}}
+    hand_dict["weights"]["certainty"] = "medium"
+    result = solve_choice(ChoiceModel.model_validate(hand_dict))
+    assert result.verdict.winner == "a" and result.win_rates == {"a": 1.0, "b": 0.0}
+    margin = result.margin
+    assert margin is not None and margin.p5 == pytest.approx(0.25) == margin.p95
+    assert sum(margin.counts) == 10_000 and max(margin.counts) == 10_000
+    assert len(margin.bin_edges) == 21 and margin.bin_edges[0] < 0.25 < margin.bin_edges[-1]

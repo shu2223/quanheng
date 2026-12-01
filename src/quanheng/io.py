@@ -76,8 +76,12 @@ def dump_text(model: ChoiceModel | DecisionDraft) -> str:
 def save_model(model: ChoiceModel | DecisionDraft, path: Path, *, overwrite: bool = True) -> None:
     """Write the file. With ``overwrite=False`` an existing file is left alone and reported."""
     try:
-        with path.open("w" if overwrite else "x", encoding="utf-8", newline="\n") as stream:
-            stream.write(dump_text(model))
+        data = dump_text(model).encode("utf-8")  # before the file is touched
+    except UnicodeEncodeError as exc:
+        raise ModelFileError(zh.FILE_NOT_ENCODABLE.format(path=path)) from exc
+    try:
+        with path.open("wb" if overwrite else "xb") as stream:
+            stream.write(data)
     except FileExistsError as exc:
         raise ModelFileError(zh.DRAFT_EXISTS.format(path=path)) from exc
     except OSError as exc:

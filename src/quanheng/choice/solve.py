@@ -33,6 +33,8 @@ ASSUMPTIONS = [
 LEVEL_SCORES = "level_scores_are_preferences"
 DEPENDENCIES = "dependencies_treated_as_independent"
 
+MARGIN_BINS = 20
+
 Level = Literal["clear", "leaning", "toss_up", "mostly_infeasible"]
 
 
@@ -103,6 +105,19 @@ def _constraint_gaps(model: ChoiceModel, central_raw: NDArray[np.float64]) -> li
     return gaps
 
 
+def _margin_histogram(diff: NDArray[np.float64]) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
+    """Counts and edges of the margin's histogram.
+
+    When the leader is ahead by the same amount in every sample (two options a level apart
+    on every criterion, say), the margins differ by rounding noise only: a range too narrow
+    to cut into bins. They are then counted as the one value they are.
+    """
+    try:
+        return np.histogram(diff, bins=MARGIN_BINS)
+    except ValueError:
+        return np.histogram(np.full_like(diff, float(np.median(diff))), bins=MARGIN_BINS)
+
+
 def solve_choice(
     model: ChoiceModel,
     *,
@@ -157,7 +172,7 @@ def solve_choice(
         if both.any():
             diff = outcome.scores[both, leader_i] - outcome.scores[both, second_i]
             p5, p50, p95 = (float(q) for q in np.quantile(diff, [0.05, 0.5, 0.95]))
-            counts, edges = np.histogram(diff, bins=20)
+            counts, edges = _margin_histogram(diff)
             margin = Margin(
                 p5=p5,
                 p50=p50,

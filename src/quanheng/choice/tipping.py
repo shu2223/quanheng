@@ -129,13 +129,14 @@ def _solve_target(
 
 def _solve_level_cell(
     model: ChoiceModel, draws: Draws, winner: str, t: _Target
-) -> tuple[float | None, str | None, str | None]:
+) -> tuple[float | None, str | None, str | None, bool | None]:
     """For a cell that holds a level: the nearest level that changes the leader.
 
     There is nothing between two levels, so no line is searched: the cell is pinned at each
     level's score in turn. Of the levels that change the leader, the one fewest steps from
     the level held is reported; of two equally near, the worse. Returns that level's score,
-    the new leader and the level's id, or three times None when no level changes the leader.
+    the new leader, the level's id, and whether every level beyond it (there being any)
+    changes the leader too; or four times None when no level changes the leader.
     """
     flips: list[tuple[int, int, str | None]] = []  # (steps away, position, the new leader)
     for position, (_, score) in enumerate(t.levels):
@@ -145,10 +146,13 @@ def _solve_level_cell(
         if lead != winner:
             flips.append((abs(position - t.held), position, lead))
     if not flips:
-        return None, None, None
+        return None, None, None, None
     _, position, lead = min(flips, key=lambda flip: flip[:2])
     level_id, score = t.levels[position]
-    return score, lead, level_id
+    further = range(position) if position < t.held else range(position + 1, len(t.levels))
+    flipped = {flip[1] for flip in flips}
+    and_beyond = len(further) > 0 and all(p in flipped for p in further)
+    return score, lead, level_id, and_beyond
 
 
 def tipping_points(model: ChoiceModel, draws: Draws, winner: str) -> list[TippingPoint]:
@@ -156,8 +160,9 @@ def tipping_points(model: ChoiceModel, draws: Draws, winner: str) -> list[Tippin
     found: list[tuple[TippingPoint, float]] = []
     for t in _targets(model):
         level: str | None = None
+        and_beyond: bool | None = None
         if t.levels:
-            flips_at, new_leader, level = _solve_level_cell(model, draws, winner, t)
+            flips_at, new_leader, level, and_beyond = _solve_level_cell(model, draws, winner, t)
         else:
             flips_at, new_leader = _solve_target(model, draws, winner, t)
         within = flips_at is not None and t.stated[0] <= flips_at <= t.stated[1]
@@ -171,6 +176,7 @@ def tipping_points(model: ChoiceModel, draws: Draws, winner: str) -> list[Tippin
                     new_leader=new_leader,
                     within_stated_range=within,
                     level=level,
+                    and_beyond=and_beyond,
                 ),
                 distance,
             )

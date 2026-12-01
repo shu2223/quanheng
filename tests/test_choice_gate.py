@@ -15,7 +15,7 @@ from quanheng import zh
 from quanheng.choice.evaluate import draw
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
-from quanheng.errors import UnconfirmedInputError
+from quanheng.errors import PatchError, UnconfirmedInputError
 from quanheng.whatif import PatchOp, apply_patch, compare
 
 ROOT = Path(__file__).parent.parent
@@ -175,3 +175,53 @@ def test_command_line_text_for_unconfirmed_cells_is_what_it_was(
         "以下数值尚未确认，引擎拒绝计算（请先确认，把 confirmed 改为 true）：",
         "scores.o2.rent",
     ]
+
+
+# ---- 不靠"模型已经校验过" ----
+
+
+def test_a_mark_removed_in_code_counts_as_waiting(levels_model: ChoiceModel) -> None:
+    # model_copy 和直接赋值都不经过校验。标记没了，不能当作已确认。
+    rent, light = levels_model.criteria
+    stripped = levels_model.model_copy(
+        update={
+            "criteria": [
+                rent.model_copy(update={"anchors": None}),
+                light.model_copy(update={"level_order": None}),
+            ]
+        }
+    )
+    waiting = ["criteria.rent.bad", "criteria.rent.good", "criteria.light.level_order"]
+    assert stripped.unconfirmed_inputs() == waiting
+    with pytest.raises(UnconfirmedInputError) as exc:
+        solve_choice(stripped, samples=200)
+    assert exc.value.targets == waiting
+
+    assigned = levels_model.model_copy(deep=True)
+    assigned.criteria[0].anchors = None
+    assert assigned.unconfirmed_inputs() == ["criteria.rent.bad", "criteria.rent.good"]
+    with pytest.raises(UnconfirmedInputError):
+        solve_choice(assigned, samples=200)
+    # 假设追问先重新校验改动后的模型，在那一步就被拒绝了
+    with pytest.raises(PatchError, match="anchors"):
+        compare(assigned, [PatchOp(target="weights.rent", op="set", value=0.8)], samples=200)
+
+
+def test_a_state_nobody_defined_counts_as_waiting(levels_model: ChoiceModel) -> None:
+    rent, light = levels_model.criteria
+    assert rent.anchors is not None and light.level_order is not None
+    odd_anchor = rent.anchors.good.model_copy(update={"state": "approved"})
+    odd_order = light.level_order.model_copy(update={"state": None})
+    odd = levels_model.model_copy(
+        update={
+            "criteria": [
+                rent.model_copy(
+                    update={"anchors": rent.anchors.model_copy(update={"good": odd_anchor})}
+                ),
+                light.model_copy(update={"level_order": odd_order}),
+            ]
+        }
+    )
+    assert odd.unconfirmed_inputs() == ["criteria.rent.good", "criteria.light.level_order"]
+    with pytest.raises(UnconfirmedInputError):
+        draw(odd, 200, 0)

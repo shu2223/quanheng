@@ -204,7 +204,8 @@
       "flips_at": 4.0,
       "new_leader": "o3",
       "within_stated_range": false,
-      "level": "heard"
+      "level": "heard",
+      "and_beyond": true
     },
     {
       "target": "scores.o1.light",
@@ -212,7 +213,8 @@
       "flips_at": 5.0,
       "new_leader": "o3",
       "within_stated_range": false,
-      "level": "fair"
+      "level": "fair",
+      "and_beyond": true
     },
     {
       "target": "scores.o2.commute",

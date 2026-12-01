@@ -20,7 +20,7 @@ from quanheng.errors import (
     ModelFileError,
     UnconfirmedInputError,
 )
-from quanheng.io import dump_text, load_model
+from quanheng.io import dump_text, load_model, save_model
 from quanheng.problem import limits
 from quanheng.problem.check import check_bytes, load_bytes
 from quanheng.problem.identity import content_hash
@@ -640,3 +640,21 @@ def test_from_problem_file_to_result_on_the_command_line(tmp_path: Path) -> None
     p = run("solve", str(out), "--samples", "500")
     assert p.returncode == 0 and p.stderr == ""
     assert p.stdout.splitlines()[0] == "在东京租一居室，这几套房子选哪套？"
+
+
+def test_a_name_that_cannot_be_saved_is_refused(
+    problem_dict: dict[str, Any], tmp_path: Path
+) -> None:
+    # 命令行参数编码不对时，Python 给出的字符串里带着孤立的代理字符
+    problem = load(json.dumps(problem_dict).encode("utf-8"))
+    with pytest.raises(InstantiateError, match="第 2 个候选"):
+        instantiate(problem, content_hash(problem), ["甲", "乙\udcff"])
+    # 保存时也不留下空文件
+    draft = instantiate(problem, content_hash(problem), ["甲", "乙"])
+    broken = draft.model_copy(update={"title": "标题\udcff"})
+    out = tmp_path / "draft.json"
+    with pytest.raises(ModelFileError, match="UTF-8"):
+        save_model(broken, out, overwrite=False)
+    assert not out.exists()
+    save_model(draft, out, overwrite=False)
+    assert out.read_bytes() == dump_text(draft).encode("utf-8")

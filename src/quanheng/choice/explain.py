@@ -232,11 +232,13 @@ def _tipping_line(model: ChoiceModel, t: TippingPoint) -> str:
     held = model.scores[parts[1]][parts[2]].level
     if t.level is not None and held is not None and crit.levels is not None:
         # A cell that holds a level is told in the names of its levels, never in scores.
+        # "Or worse" is said only when the engine found it so: there are levels beyond the
+        # reported one, and every one of them flips the verdict too.
         order = [level.id for level in crit.levels]
-        at, now = order.index(t.level), order.index(held)
-        beyond = zh.OR_WORSE if at < now else zh.OR_BETTER
-        if at in (0, len(order) - 1):  # nothing lies beyond the worst or the best level
-            beyond = ""
+        beyond = ""
+        if t.and_beyond:
+            worse = order.index(t.level) < order.index(held)
+            beyond = zh.OR_WORSE if worse else zh.OR_BETTER
         return zh.TIPPING_LEVEL.format(
             option=option,
             criterion=crit.name,
