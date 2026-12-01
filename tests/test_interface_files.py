@@ -30,6 +30,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy
 import pytest
 from fastapi.testclient import TestClient
 from test_golden import rounded_view
@@ -263,6 +264,10 @@ def test_the_result_page_data_is_what_the_service_answers(
     answer["level_line"] = line.model_dump()
 
     text = json.dumps(answer, ensure_ascii=False, indent=2) + "\n"
+    # The engine's last line names the NumPy it ran on, and that differs between the Python
+    # versions this is tested on. The file holds a version that no NumPy has.
+    assert f"NumPy {numpy.__version__}" in text
+    text = text.replace(f"NumPy {numpy.__version__}", "NumPy 0.0.0")
     path = FILES / "rent-three-rooms.solve.json"
     if request.config.getoption("--update-golden"):
         path.write_bytes(text.encode("utf-8"))

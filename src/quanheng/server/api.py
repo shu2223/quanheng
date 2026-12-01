@@ -77,8 +77,19 @@ def invalid(message: str, issues: list[Issue] | None = None) -> Refused:
     return Refused(400, ApiError(code="invalid", message=message, issues=issues or []))
 
 
+# Each with its description written out. Left to the framework, the description is the
+# standard library's phrase for the status, and that phrase depends on the Python version
+# (413 and 422 were renamed in 3.13), so the interface description would differ with it.
 ERRORS: dict[int | str, dict[str, Any]] = {
-    status: {"model": ApiError} for status in (400, 403, 404, 409, 413, 422)
+    status: {"model": ApiError, "description": description}
+    for status, description in {
+        400: "Bad Request",
+        403: "Forbidden",
+        404: "Not Found",
+        409: "Conflict",
+        413: "Content Too Large",
+        422: "Unprocessable Content",
+    }.items()
 }
 
 router = APIRouter(prefix="/api", responses=ERRORS)
