@@ -60,6 +60,9 @@ class TippingPoint(Model):
     flips_at: float | None
     new_leader: str | None
     within_stated_range: bool
+    # The level `flips_at` is the score of, for a cell that holds a level. Left out of the
+    # output when empty, so results of decisions without levels are what they always were.
+    level: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class InfoValue(Model):

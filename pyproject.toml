@@ -1,6 +1,6 @@
 [project]
 name = "quanheng"
-version = "0.1.0"
+version = "0.2.0"
 description = "A formula-first decision engine: the LLM translates, deterministic math decides."
 readme = "README.md"
 license = "MIT"
@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.0",
     "scipy>=1.13",
-    "pydantic>=2.7",
+    "pydantic>=2.12",
     "fastapi>=0.115",
     "uvicorn>=0.30",
 ]

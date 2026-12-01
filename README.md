@@ -75,7 +75,7 @@ uv run quanheng solve examples/rent-a-or-b.json
   · 给了最可能值的输入，越靠近最可能值越可能
   · 权重按你选的把握程度上下浮动
 
-抽样 10,000 次，种子 0，引擎 0.1.0，NumPy 2.4.6
+抽样 10,000 次，种子 0，引擎 0.2.0，NumPy 2.4.6
 ```
 
 Ask what happens if A's rent goes up by 20% (`--set`, `--scale` and `--shift` can be combined and are applied in the order given):

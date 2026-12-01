@@ -127,6 +127,96 @@ RENT_PROBLEM: dict[str, Any] = {
     "excluded": [{"name": "房东是否好沟通", "reason": "签约前很难判断，写不出可靠的取数方法。"}],
 }
 
+_RENT_QUOTE = {
+    "text": "一居室的月租金多在 7 万至 12 万日元之间。",
+    "source": {
+        "title": "（虚构）东京 23 区一居室租金统计",
+        "url": "https://example.org/rent-2026",
+        "publisher": "",
+        "accessed": "2026-11-29",
+    },
+}
+
+# 由 RENT_PROBLEM 建出、填好并确认过的第 2 版决策：一条数值准则，一条分档准则。
+LEVELS: dict[str, Any] = {
+    "kind": "choice",
+    "schema_version": 2,
+    "title": "在东京租一居室，这几套房子选哪套？",
+    "problem": {
+        "id": "rent-one-room-tokyo",
+        "version": 1,
+        "hash": "0" * 64,
+        "title": "在东京租一居室，这几套房子选哪套？",
+    },
+    "options": [{"id": "o1", "name": "甲"}, {"id": "o2", "name": "乙"}],
+    "criteria": [
+        {
+            "id": "rent",
+            "name": "房租",
+            "unit": "日元/月",
+            "bad": 110000,
+            "good": 70000,
+            "from_problem": "rent",
+            "anchors": {
+                "bad": {
+                    "origin": "problem",
+                    "suggested": 110000,
+                    "basis": {"reason": "接近常见范围的上端。", "quotes": [_RENT_QUOTE]},
+                    "state": "confirmed",
+                },
+                "good": {
+                    "origin": "problem",
+                    "suggested": 70000,
+                    "basis": {"reason": "常见范围的下端。"},
+                    "state": "confirmed",
+                },
+            },
+        },
+        {
+            "id": "light",
+            "name": "采光",
+            "bad": 0,
+            "good": 10,
+            "from_problem": "light",
+            "levels": [
+                {"id": "dark", "label": "白天也要开灯", "score": 0},
+                {"id": "fair", "label": "阴天要开灯", "score": 5},
+                {"id": "bright", "label": "全天明亮", "score": 10},
+            ],
+            "level_order": {
+                "origin": "problem",
+                "suggested": ["dark", "fair", "bright"],
+                "state": "confirmed",
+            },
+        },
+    ],
+    "dependencies": [
+        {"criteria": ["rent", "light"], "note": "采光好的房子往往更贵，两项并不完全独立。"}
+    ],
+    "scores": {
+        "o1": {
+            "rent": 90000,
+            "light": {"value": {"kind": "exact", "value": 10}, "level": "bright"},
+        },
+        "o2": {
+            "rent": [75000, 80000],
+            "light": {"value": {"kind": "exact", "value": 5}, "level": "fair"},
+        },
+    },
+    "weights": {"values": {"rent": 50, "light": 50}, "certainty": "fixed", "set_by_user": True},
+}
+
+
+@pytest.fixture
+def levels_dict() -> dict[str, Any]:
+    """A fresh copy of a version-2 decision built from the example problem file."""
+    return copy.deepcopy(LEVELS)
+
+
+@pytest.fixture
+def levels_model() -> ChoiceModel:
+    return ChoiceModel.model_validate(copy.deepcopy(LEVELS))
+
 
 @pytest.fixture
 def hand_dict() -> dict[str, Any]:

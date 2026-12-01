@@ -35,6 +35,7 @@ class WeightSpec(Model):
     certainty: Certainty = "medium"
     consistency_ratio: float | None = None
     pairwise: list[PairwiseJudgment] | None = None  # record only, never used in computation
+    set_by_user: bool = False  # record only: the user has set these, they are not the defaults
 
     @field_validator("values")
     @classmethod

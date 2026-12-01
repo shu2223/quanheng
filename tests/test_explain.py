@@ -54,7 +54,7 @@ def test_hand_model_text(hand_model):
     assert "  · 其余 1 个输入在参照范围内怎么变都不会翻转结论" in lines
     assert "  没有哪一个输入单独弄准后会明显改变把握。" in lines
     assert "  · 各个不确定的输入相互独立" in lines
-    assert lines[-1].startswith("抽样 10,000 次，种子 0，引擎 0.1.0，NumPy ")
+    assert lines[-1].startswith("抽样 10,000 次，种子 0，引擎 0.2.0，NumPy ")
 
 
 def test_example_text(rent_model):

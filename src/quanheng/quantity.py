@@ -66,6 +66,7 @@ class Quantity(Model):
         UserInput()
     )
     confirmed: bool = False
+    level: str | None = None  # the level chosen, in a cell of a criterion that has levels
 
     @model_validator(mode="before")
     @classmethod

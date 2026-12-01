@@ -108,6 +108,45 @@ WHATIF_NO_OPS = "whatif 至少需要一个 --set、--scale 或 --shift"
 UNCONFIRMED_HEADER = "以下数值尚未确认，引擎拒绝计算（请先确认，把 confirmed 改为 true）："
 ERROR_PREFIX = "错误："
 
+# ---- 决策文件第 2 版 ----
+SCHEMA_TOO_NEW = (
+    "这份决策文件是第 {found} 版，这个版本的权衡只认识到第 {known} 版。请更新权衡之后再打开。"
+)
+V1_HAS_V2_FIELD = (
+    "{place} 是第 2 版决策文件才有的字段，而这份文件是第 1 版（schema_version 是 1，或者没有写）"
+)
+ANCHORS_MISSING = (
+    "缺少 anchors：第 2 版的决策文件里，数值准则的两个参照值都要写明来历，缺了不会被当作已确认"
+)
+ANCHORS_ON_LEVELS = "分档准则不能有 anchors，它的来历写在 level_order 里"
+LEVEL_ORDER_MISSING = "缺少 level_order：分档准则的档位顺序要写明来历，缺了不会被当作已确认"
+LEVEL_ORDER_ON_NUMBER = "level_order 只能写在分档准则上（有 levels 的准则）"
+ANCHOR_NOT_SUGGESTED = (
+    "{side} 现在是 {value}，当初建议的是 {suggested}，状态却是 {state}。"
+    "改过的值，状态要写成 changed"
+)
+ORDER_NOT_SUGGESTED = (
+    "档位现在的顺序是 {value}，当初建议的是 {suggested}，状态却是 {state}。"
+    "调整过的顺序，状态要写成 changed"
+)
+LEVELS_SCALE = "分档准则的 bad 必须是 {bad}，good 必须是 {good}"
+LEVELS_COUNT = "档位要有 {low} 到 {high} 个，现在是 {count} 个"
+LEVEL_ID_DUPLICATE = "档位标识 {level} 重复"
+LEVEL_FIRST_SCORE = "最差一档（第一个）的分数必须是 {bad}，现在是 {value}"
+LEVEL_LAST_SCORE = "最好一档（最后一个）的分数必须是 {good}，现在是 {value}"
+LEVEL_SCORES_DESCEND = "档位的分数从差到好不能下降：{level} 的分数 {value} 比前一档的 {previous} 低"
+CELL_LEVEL_NOT_LEVELS = "{place} 带有档位 {level}，但准则 {criterion} 不是分档准则"
+CELL_LEVEL_UNKNOWN = "{place} 的档位 {level} 不在准则 {criterion} 的档位表里"
+CELL_LEVEL_NOT_EXACT = "{place} 选了档位 {level}，取值就必须是确定值，不能是范围"
+CELL_LEVEL_SCORE = "{place} 选的是档位 {level}，取值必须是这一档的分数 {score}，现在是 {value}"
+CELL_LEVEL_SOURCE = "{place} 选了档位 {level}，来源就必须是手填（user_input）"
+CONSTRAINT_ON_LEVELS = "constraints.{index} 不能加在分档准则 {criterion} 上"
+FROM_PROBLEM_WITHOUT_PROBLEM = (
+    "criteria.{index} 标明来自问题文件（from_problem），但这份决策文件没有 problem"
+)
+DEPENDENCY_UNKNOWN = "dependencies.{index} 引用了不存在的准则 {criterion}"
+DEPENDENCY_SAME = "dependencies.{index} 的两条准则不能是同一条"
+
 # ---- 问题文件 ----
 KIT_WRITTEN = "编写套件已写入 {directory}，共 {count} 个文件。从 AUTHORING.md 读起。"
 
