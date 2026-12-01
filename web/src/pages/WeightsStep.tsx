@@ -12,7 +12,7 @@ import {
   type DraftCriterion,
 } from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
-import { Section, Segmented, useToast } from "../ui";
+import { PageTitle, Section, Segmented, useToast } from "../ui";
 import { zh } from "../zh";
 import type { Update } from "./Editor";
 import { waitingText } from "./ModelStep";
@@ -46,6 +46,16 @@ export function reconcile(criteria: DraftCriterion[], existing: S["PairwiseJudgm
     const flipped = existing?.find((j) => j.a === b.id && j.b === a.id);
     return { a: a.id, b: b.id, ratio: flipped ? 1 / flipped.ratio : 1 };
   });
+}
+
+/**
+ * Pairwise judgments that say what the current weights say, each ratio the nearest one a
+ * comparison can give. Null when a weight is missing or not positive.
+ */
+export function judgmentsFrom(d: Draft): S["PairwiseJudgment"][] | null {
+  const weight = (c: DraftCriterion) => d.weights.values[c.id] ?? null;
+  if (d.criteria.some((c) => !((weight(c) ?? 0) > 0))) return null;
+  return pairs(d.criteria).map(([a, b]) => ({ a: a.id, b: b.id, ratio: RATIOS[positionOf(weight(a)! / weight(b)!)]! }));
 }
 
 /** What a criterion's weight is about: the whole way from its worst to its best. */
@@ -164,7 +174,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
 
   return (
     <div className="fade-in">
-      <h1 className="large-title">{zh.weightsTitle}</h1>
+      <PageTitle tab={null}>{zh.weightsTitle}</PageTitle>
       <p className="lead">{zh.weightsLead}</p>
 
       {n === 0 && <div className="banner banner-neutral">{zh.noCriteriaYet}</div>}
@@ -181,7 +191,10 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
                   ...d,
                   weights: {
                     ...d.weights,
-                    pairwise: m === "pairwise" ? reconcile(d.criteria, d.weights.pairwise) : null,
+                    // Comparing in pairs starts from the weights as they stand, not from "all
+                    // equal": weights the person set are not thrown away by switching.
+                    pairwise:
+                      m === "pairwise" ? reconcile(d.criteria, d.weights.pairwise ?? judgmentsFrom(d)) : null,
                     consistency_ratio: m === "pairwise" ? d.weights.consistency_ratio : null,
                   },
                 }))

@@ -313,5 +313,5 @@ def test_and_beyond_says_whether_every_further_level_flips_too(
     # 所以这句话不说"或更差"
     assert (
         _tipping_line(model, point)
-        == '如果 O0 的"C1"是"第 1 档"，结论就会翻转（你选的是"第 3 档"）'
+        == "如果 O0 的“C1”是“第 1 档”，结论就会翻转（你选的是“第 3 档”）"
     )

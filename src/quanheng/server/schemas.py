@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
-from quanheng._base import Model
+from quanheng._base import Model, Number
 from quanheng.choice.evaluate import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
@@ -26,7 +26,8 @@ class Issue(Model):
 
 class ApiError(Model):
     # "forbidden" | "not_found" | "too_large" | "invalid" | "unconfirmed" | "patch"
-    # | "problem_invalid" | "storage" | "carry_over_changed"
+    # | "problem_invalid" | "storage" | "carry_over_changed" | "unreadable"
+    # | "method_not_allowed"
     code: str
     message: str
     issues: list[Issue] = Field(default_factory=list)
@@ -64,12 +65,12 @@ class PairwiseRequest(Model):
 
 
 class Anchors(Model):
-    bad: float
-    good: float
+    bad: Number
+    good: Number
 
 
 class RescaleRequest(Model):
-    values: dict[str, float]
+    values: dict[str, Number]
     criterion: str
     old: Anchors
     new: Anchors
@@ -92,9 +93,15 @@ class DraftBody(Model):
 
 class DecisionSummary(Model):
     id: str
+    # What the file says, mis-encoded characters shown as U+FFFD; such a file is not valid.
     title: str
     updated_at: str  # ISO 8601, UTC
     valid: bool
+    # The problem file it was made from, as the decision's own reference names it. None when
+    # it names none, and each of the two when that part of the reference is not what it
+    # should be (a file edited by hand may hold anything).
+    problem_title: str | None
+    problem_version: int | None
 
 
 class Decision(Model):
@@ -117,6 +124,9 @@ class ProblemCheck(Model):
     findings: list[Finding]  # no more than the interface can show; `total` counts them all
     total: int
     text: str  # the report as `quanheng problem check` prints it, for pasting to an author
+    # The checker's closing sentence, the last of `text`: what it makes of the file as a whole,
+    # counting every finding, however many are shown.
+    summary: str
 
 
 class ProblemSummary(Model):
@@ -151,6 +161,9 @@ class CarrySource(Model):
     # Whether the file it was made from can be compared with this one: it is this file, or
     # it is still in the library. Otherwise nothing of a criterion can be carried over.
     file_at_hand: bool
+    # What carrying over from it would do, item by item: the list a new decision made with
+    # `carry_over` gives as `DecisionFromProblem.carried`, made by the same function.
+    carried: list[Carried]
 
 
 class ProblemDetail(Model):

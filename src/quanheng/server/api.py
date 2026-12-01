@@ -3,6 +3,8 @@
 import contextlib
 import io
 import json
+import math
+import stat
 import zipfile
 from dataclasses import dataclass
 from importlib import resources
@@ -19,11 +21,11 @@ from quanheng.choice.solve import solve_choice
 from quanheng.errors import InstantiateError
 from quanheng.io import validation_issues
 from quanheng.problem import limits
-from quanheng.problem.check import load_bytes, render_text, shorten
+from quanheng.problem.check import load_bytes, render_text, shorten, summary
 from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, instantiate
 from quanheng.problem.kit import kit_files
 from quanheng.problem.model import ProblemFile
-from quanheng.problem.reuse import Carried, carry_over, complete, pick_previous
+from quanheng.problem.reuse import Carried, carry_over, complete, pick_previous, preview
 from quanheng.problem.rules import Report
 from quanheng.server.problems import (
     NotCompliant,
@@ -148,13 +150,26 @@ def check_model(model: dict[str, Any]) -> list[Issue]:
     return []
 
 
+def _problem_named(model: dict[str, Any]) -> tuple[str | None, int | None]:
+    """The title and version of the problem file a saved decision names, as far as it does."""
+    reference = model.get("problem")
+    if not isinstance(reference, dict):
+        return None, None
+    title, version = reference.get("title"), reference.get("version")
+    good_version = isinstance(version, int) and not isinstance(version, bool) and version >= 1
+    return (title if isinstance(title, str) else None), (version if good_version else None)
+
+
 def _summary_of_decision(stored: Stored) -> DecisionSummary:
     title = stored.model.get("title")
+    problem_title, problem_version = _problem_named(stored.model)
     return DecisionSummary(
         id=stored.id,
         title=title if isinstance(title, str) else "",
         updated_at=stored.updated_at,
-        valid=not check_model(stored.model),
+        valid=not stored.garbled and not check_model(stored.model),
+        problem_title=problem_title,
+        problem_version=problem_version,
     )
 
 
@@ -213,6 +228,9 @@ def rescale(body: RescaleRequest) -> RescaleResponse:
         )
     except ValueError as exc:
         raise invalid(zh.API_RESCALE_FLIPPED) from exc
+    # Two spans that differ by more than a float can say: the factor between them is no number.
+    if not all(math.isfinite(value) for value in values.values()):
+        raise invalid(zh.API_RESCALE_TOO_FAR)
     return RescaleResponse(values=values)
 
 
@@ -281,8 +299,12 @@ class _Offer:
 
 
 def _offer(request: Request, decisions: list[Stored], problem: StoredProblem) -> _Offer | None:
-    """What a new decision of this problem would carry over from, if there is anything."""
-    picked = pick_previous(decisions, problem.problem.id)
+    """What a new decision of this problem would carry over from, if there is anything.
+
+    Never a decision whose file is mis-encoded: what is listed of it is not what it says.
+    """
+    readable = [stored for stored in decisions if not stored.garbled]
+    picked = pick_previous(readable, problem.problem.id)
     decision = complete(picked.model) if picked is not None else None
     if picked is None or decision is None or decision.problem is None:
         return None
@@ -301,6 +323,7 @@ def _offer(request: Request, decisions: list[Stored], problem: StoredProblem) ->
         problem_version=decision.problem.version,
         same_file=same,
         file_at_hand=same or len(files) == 2,
+        carried=preview(problem.problem, problem.hash, decision, files),
     )
     return _Offer(source=source, decision=decision, files=files)
 
@@ -343,6 +366,7 @@ def check_problem(data: FileBytes) -> ProblemCheck:
         findings=_shown(report).findings,
         total=len(report.findings),
         text=render_text(report, limit=MAX_FINDINGS),
+        summary=summary(report),
     )
 
 
@@ -461,7 +485,10 @@ def kit() -> Response:
             # A fixed date, so the same kit is the same archive every time.
             entry = zipfile.ZipInfo(f"{KIT_FOLDER}/{name}", date_time=(1980, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
-            entry.external_attr = 0o644 << 16
+            # A regular file, readable by all; and the same on every system, Windows included,
+            # where the default would be an MS-DOS entry without these bits.
+            entry.create_system = 3  # Unix
+            entry.external_attr = (stat.S_IFREG | 0o644) << 16
             archive.writestr(entry, data)
     return Response(
         buffer.getvalue(),

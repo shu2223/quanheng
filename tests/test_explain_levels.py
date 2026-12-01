@@ -31,11 +31,11 @@ EXPECTED = """\
   房租 -0.16
 
 什么会让结论翻转
-  · "房租"的权重高于 0.62（现在是 0.50）
-  · "采光"的权重低于 0.38（现在是 0.50）
-  · 甲 的"房租"高于 97,500 日元/月（你填的是 90,000）
-  · 如果 甲 的"采光"是"阴天要开灯"或更差，结论就会翻转（你选的是"全天明亮"）
-  · 如果 乙 的"采光"是"全天明亮"，结论就会翻转（你选的是"阴天要开灯"）
+  · “房租”的权重高于 0.62（现在是 0.50）
+  · “采光”的权重低于 0.38（现在是 0.50）
+  · 甲 的“房租”高于 97,500 日元/月（你填的是 90,000）
+  · 如果 甲 的“采光”是“阴天要开灯”或更差，结论就会翻转（你选的是“全天明亮”）
+  · 如果 乙 的“采光”是“全天明亮”，结论就会翻转（你选的是“阴天要开灯”）
   · 其余 1 个输入在参照范围内怎么变都不会翻转结论
 
 最值得补的信息
@@ -43,20 +43,20 @@ EXPECTED = """\
 
 这次计算的假设
   · 各个不确定的输入相互独立
-  · 数值按"差"和"好"两个参照值线性换算成分数
+  · 数值按“差”和“好”两个参照值线性换算成分数
   · 只给了范围的输入，范围内每个值同样可能
   · 给了最可能值的输入，越靠近最可能值越可能
   · 权重按你选的把握程度上下浮动
   · 分档准则各档的分数是你设定的偏好，没改过的按等距计算
-  · "房租"和"采光"有关联，计算时仍按相互独立处理。问题文件作者的说明：采光好的房子往往更贵，两项并不完全独立。
+  · “房租”和“采光”有关联，计算时仍按相互独立处理。问题文件作者的说明：采光好的房子往往更贵，两项并不完全独立。
 
 参照值的来历
-  · "房租"的"差"是 110,000 日元/月：问题文件的建议，你已确认
+  · “房租”的“差”是 110,000 日元/月：问题文件的建议，你已确认
     理由：接近常见范围的上端。
-    引文（未经核实）："一居室的月租金多在 7 万至 12 万日元之间。"——（虚构）东京 23 区一居室租金统计（https://example.org/rent-2026，2026-11-29 查阅）
-  · "房租"的"好"是 70,000 日元/月：问题文件的建议，你已确认
+    引文（未经核实）：“一居室的月租金多在 7 万至 12 万日元之间。”——（虚构）东京 23 区一居室租金统计（https://example.org/rent-2026，2026-11-29 查阅）
+  · “房租”的“好”是 70,000 日元/月：问题文件的建议，你已确认
     理由：常见范围的下端。
-  · "采光"的档位从差到好是 白天也要开灯 → 阴天要开灯 → 全天明亮：问题文件的建议，你已确认
+  · “采光”的档位从差到好是 白天也要开灯 → 阴天要开灯 → 全天明亮：问题文件的建议，你已确认
 """
 
 
@@ -147,14 +147,14 @@ def tipping_sentences(model: ChoiceModel) -> dict[str, str]:
 def test_tipping_sentence_towards_worse_and_towards_better() -> None:
     # A 是"豪装"，B 是"普通"。A 降到"普通"就翻转；B 升到"精装"还不够，要到"豪装"。
     lines = tipping_sentences(five_levels(4, 2))
-    assert lines["scores.a.lv"] == '如果 A 的"装修"是"普通"或更差，结论就会翻转（你选的是"豪装"）'
+    assert lines["scores.a.lv"] == "如果 A 的“装修”是“普通”或更差，结论就会翻转（你选的是“豪装”）"
     # 翻转的那一档已经是最好的一档时，没有"更好"可说
-    assert lines["scores.b.lv"] == '如果 B 的"装修"是"豪装"，结论就会翻转（你选的是"普通"）'
+    assert lines["scores.b.lv"] == "如果 B 的“装修”是“豪装”，结论就会翻转（你选的是“普通”）"
     # A 是"精装"，B 是"毛坯"：B 升到"精装"就翻转，而且上面还有一档
     lines = tipping_sentences(five_levels(3, 0))
-    assert lines["scores.b.lv"] == '如果 B 的"装修"是"精装"或更好，结论就会翻转（你选的是"毛坯"）'
+    assert lines["scores.b.lv"] == "如果 B 的“装修”是“精装”或更好，结论就会翻转（你选的是“毛坯”）"
     # 最差的一档也一样，没有"更差"可说
-    assert lines["scores.a.lv"] == '如果 A 的"装修"是"毛坯"，结论就会翻转（你选的是"精装"）'
+    assert lines["scores.a.lv"] == "如果 A 的“装修”是“毛坯”，结论就会翻转（你选的是“精装”）"
 
 
 def test_level_sentences_are_what_the_section_shows(levels_model: ChoiceModel) -> None:
@@ -162,17 +162,17 @@ def test_level_sentences_are_what_the_section_shows(levels_model: ChoiceModel) -
     assert e.tipping is not None
     shown = {line.target: line.text for line in e.tipping.items}
     assert shown["scores.o1.light"] == (
-        '如果 甲 的"采光"是"阴天要开灯"或更差，结论就会翻转（你选的是"全天明亮"）'
+        "如果 甲 的“采光”是“阴天要开灯”或更差，结论就会翻转（你选的是“全天明亮”）"
     )
     assert shown["scores.o2.light"] == (
-        '如果 乙 的"采光"是"全天明亮"，结论就会翻转（你选的是"阴天要开灯"）'
+        "如果 乙 的“采光”是“全天明亮”，结论就会翻转（你选的是“阴天要开灯”）"
     )
 
 
 def test_number_cells_of_the_same_model_keep_their_sentence(levels_model: ChoiceModel) -> None:
     lines = tipping_sentences(levels_model)
-    assert lines["scores.o1.rent"] == '甲 的"房租"高于 97,500 日元/月（你填的是 90,000）'
-    assert lines["weights.light"] == '"采光"的权重低于 0.38（现在是 0.50）'
+    assert lines["scores.o1.rent"] == "甲 的“房租”高于 97,500 日元/月（你填的是 90,000）"
+    assert lines["weights.light"] == "“采光”的权重低于 0.38（现在是 0.50）"
 
 
 # ---- 假设追问的改动行 ----
@@ -186,12 +186,12 @@ def test_whatif_change_line_names_the_levels(levels_model: ChoiceModel) -> None:
     result = compare(levels_model, ops)
     e = explain_whatif_sections(levels_model, result)
     assert e.changes == [
-        '甲 的"采光"：全天明亮 → 阴天要开灯',
-        '乙 的"房租"：75,000–80,000 → 76,000–81,000',
+        "甲 的“采光”：全天明亮 → 阴天要开灯",
+        "乙 的“房租”：75,000–80,000 → 76,000–81,000",
     ]
     assert explain_whatif(levels_model, result).split("\n") == [
-        '甲 的"采光"：全天明亮 → 阴天要开灯',
-        '乙 的"房租"：75,000–80,000 → 76,000–81,000',
+        "甲 的“采光”：全天明亮 → 阴天要开灯",
+        "乙 的“房租”：75,000–80,000 → 76,000–81,000",
         "之前：明确 甲　甲 在 100% 的情况下胜出（±0.0%）",
         "之后：明确 乙　乙 在 100% 的情况下胜出（±0.0%）",
         "结论翻转了。",
@@ -212,9 +212,9 @@ def test_assumptions_name_level_scores_and_each_dependency(levels_dict: dict[str
     assert notes[:5] == list(zh.ASSUMPTION_LINES)
     assert notes[5:] == [
         "分档准则各档的分数是你设定的偏好，没改过的按等距计算",
-        '"月租"和"采光"有关联，计算时仍按相互独立处理。'
+        "“月租”和“采光”有关联，计算时仍按相互独立处理。"
         "问题文件作者的说明：采光好的房子往往更贵，两项并不完全独立。",
-        '"采光"和"月租"有关联，计算时仍按相互独立处理。问题文件作者的说明：第一行 第二行',
+        "“采光”和“月租”有关联，计算时仍按相互独立处理。问题文件作者的说明：第一行 第二行",
     ]
     assert result.assumptions == [
         *ASSUMPTIONS,
@@ -251,16 +251,16 @@ def test_origins_of_changed_values_keep_the_suggestion_and_its_basis(
     assert [item.model_dump() for item in e.origins.items] == [
         {
             "target": "criteria.rent.bad",
-            "text": '"房租"的"差"是 120,000 日元/月：你改过，问题文件建议的是 110,000 日元/月',
+            "text": "“房租”的“差”是 120,000 日元/月：你改过，问题文件建议的是 110,000 日元/月",
             "reason": "接近常见范围的上端。",
             "quotes": [
-                '引文（未经核实）："一居室的月租金多在 7 万至 12 万日元之间。"'
+                "引文（未经核实）：“一居室的月租金多在 7 万至 12 万日元之间。”"
                 "——（虚构）东京 23 区一居室租金统计（某统计局，2026-11-29 查阅）"
             ],
         },
         {
             "target": "criteria.light.level_order",
-            "text": '"采光"的档位从差到好是 白天也要开灯 → 全天明亮 → 阴天要开灯：'
+            "text": "“采光”的档位从差到好是 白天也要开灯 → 全天明亮 → 阴天要开灯："
             "你调整过，问题文件建议的是 白天也要开灯 → 阴天要开灯 → 全天明亮",
             "reason": None,
             "quotes": [],
@@ -279,7 +279,7 @@ def test_a_suggested_level_that_was_removed_is_named_by_its_id(levels_dict: dict
     e = explain_sections(model, solve_choice(model, samples=200))
     assert e.origins is not None
     assert e.origins.items[-1].text == (
-        '"采光"的档位从差到好是 白天也要开灯 → 全天明亮：'
+        "“采光”的档位从差到好是 白天也要开灯 → 全天明亮："
         "你调整过，问题文件建议的是 白天也要开灯 → fair → 全天明亮"
     )
 

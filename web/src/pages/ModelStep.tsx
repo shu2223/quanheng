@@ -10,9 +10,9 @@ import {
   unconfirmed,
   type Draft,
 } from "../model/draft";
-import { sourceOf, suggestedConstraints, switchSuggested } from "../model/problem";
+import { originalOf, sourceOf, suggestedConstraints, switchSuggested } from "../model/problem";
 import { go } from "../router";
-import { NumberField, Section, Segmented, Switch } from "../ui";
+import { NumberField, PageTitle, Section, Segmented, Switch } from "../ui";
 import { zh } from "../zh";
 import { CriterionCard, IssueText, shown } from "./CriterionCard";
 import type { ProblemState, Update } from "./Editor";
@@ -149,6 +149,7 @@ function Constraints(props: {
                 <button
                   type="button"
                   className="remove-btn"
+                  aria-label={zh.removeConstraint(i + 1)}
                   onClick={() => update((d) => ({ ...d, constraints: d.constraints.filter((_, j) => j !== i) }))}
                 >
                   {zh.remove}
@@ -232,7 +233,7 @@ export function ModelStep(props: {
 
   return (
     <div className="fade-in">
-      <h1 className="large-title">{draft.title.trim() || zh.untitled}</h1>
+      <PageTitle tab={null}>{draft.title.trim() || zh.untitled}</PageTitle>
 
       {draft.problem && (
         <div className="banner banner-neutral">
@@ -343,7 +344,12 @@ export function ModelStep(props: {
                 }
               />
               {draft.options.length > 2 && (
-                <button type="button" className="remove-btn" onClick={() => update((d) => removeOption(d, o.id))}>
+                <button
+                  type="button"
+                  className="remove-btn"
+                  aria-label={zh.removeOption(o.name.trim() || zh.optionPlaceholder(i + 1))}
+                  onClick={() => update((d) => removeOption(d, o.id))}
+                >
                   {zh.remove}
                 </button>
               )}
@@ -369,6 +375,7 @@ export function ModelStep(props: {
             issueAt={issueAt}
             reveal={reveal}
             source={sourceOf(problem, c)}
+            original={originalOf(problem, c)}
             sources={sources}
           />
         ))}

@@ -4,7 +4,7 @@ import { api, ApiFailure, failureText, type ProblemFile, type S } from "../api/c
 import { fmtExact, fmtWhen } from "../model/format";
 import { sourcesAreOld } from "../model/problem";
 import { go } from "../router";
-import { ConfirmButton, Loading, NavBar, Section, useToast } from "../ui";
+import { ConfirmButton, Loading, NavBar, PageTitle, Section, useToast } from "../ui";
 import { zh } from "../zh";
 import {
   BasisView,
@@ -129,7 +129,7 @@ function Detail(props: { detail: S["ProblemDetail"]; onDeleted: () => void }) {
 
   return (
     <div className="fade-in">
-      <h1 className="large-title">{problem.title}</h1>
+      <PageTitle>{problem.title}</PageTitle>
       <p className="lead">
         {zh.problemByline(problem.authoring.author, problem.authoring.created, problem.version)}
         <code className="id-code">{problem.id}</code>
@@ -312,7 +312,7 @@ export function ProblemPage(props: { hash: string }) {
       <NavBar back={{ label: zh.home, onClick: home }} />
       <main className="page">
         {error && <div className="center-state">{error}</div>}
-        {!detail && !error && <Loading label="" />}
+        {!detail && !error && <Loading />}
         {detail && <Detail detail={detail} onDeleted={home} />}
       </main>
     </>

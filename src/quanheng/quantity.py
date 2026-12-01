@@ -2,18 +2,18 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
-from quanheng._base import Model
+from quanheng._base import Model, Number
 
 
 class Exact(Model):
     kind: Literal["exact"] = "exact"
-    value: float
+    value: Number
 
 
 class Range(Model):
     kind: Literal["range"] = "range"
-    low: float
-    high: float
+    low: Number
+    high: Number
 
     @model_validator(mode="after")
     def _check_order(self) -> "Range":
@@ -24,9 +24,9 @@ class Range(Model):
 
 class ThreePoint(Model):
     kind: Literal["three_point"] = "three_point"
-    low: float
-    mode: float
-    high: float
+    low: Number
+    mode: Number
+    high: Number
 
     @model_validator(mode="after")
     def _check_order(self) -> "ThreePoint":

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
 import { issues, toModel, unconfirmed, type Draft } from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
 import type { Step } from "../router";
-import { Loading, NumberField, Section, Segmented } from "../ui";
+import { Loading, NumberField, Section, Segmented, useFocusOnArrival } from "../ui";
 import { zh } from "../zh";
 import { waitingText } from "./ModelStep";
 
@@ -64,10 +64,14 @@ function VerdictCard(props: { model: ChoiceModel; result: S["ChoiceResult"]; e: 
   const order = [...model.options].sort((a, b) => (result.win_rates[b.id] ?? 0) - (result.win_rates[a.id] ?? 0));
   const colour = (id: string) => OPTION_COLORS[Math.min(order.findIndex((o) => o.id === id), OPTION_COLORS.length - 1)];
   const none = result.none_feasible_share;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFocusOnArrival(heading); // the result is where reading starts after "next step"
   return (
     <div className="verdict-card fade-in">
       <p className="verdict-question">{e.title}</p>
-      <h1 className={`verdict-headline level-${result.verdict.level}`}>{headline}</h1>
+      <h1 className={`verdict-headline level-${result.verdict.level}`} tabIndex={-1} ref={heading}>
+        {headline}
+      </h1>
       {detail && <p className="verdict-detail">{detail}</p>}
       <div
         className="stack"
@@ -299,11 +303,17 @@ function WhatIf(props: {
   const { model, ops, setOps } = props;
   // What came back, and the changes it came back for. Once the form says something else, the
   // answer on screen would be the answer to another question, so it is no longer shown.
-  const [answer, setAnswer] = useState<{ ops: OpDraft[]; outcome?: S["WhatIfResponse"]; error?: string } | null>(null);
+  const [answer, setAnswer] = useState<{
+    ops: OpDraft[];
+    outcome?: S["WhatIfResponse"];
+    error?: string;
+    issues?: S["Issue"][];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const current = answer !== null && answer.ops === ops ? answer : null;
   const outcome = current?.outcome ?? null;
   const error = current?.error ?? null;
+  const errorIssues = current?.issues ?? [];
   const groups = targets(model);
   const first = groups[0]?.items[0]?.value ?? "";
   const ready = ops.length > 0 && ops.every((o) => opReady(model, o));
@@ -322,7 +332,11 @@ function WhatIf(props: {
       );
       setAnswer({ ops, outcome: r });
     } catch (e) {
-      setAnswer({ ops, error: e instanceof ApiFailure ? e.message : zh.networkError });
+      setAnswer(
+        e instanceof ApiFailure
+          ? { ops, error: e.message, issues: e.error.issues ?? [] }
+          : { ops, error: zh.networkError },
+      );
     } finally {
       setBusy(false);
     }
@@ -390,7 +404,12 @@ function WhatIf(props: {
                 <NumberField label={zh.whatifValue} value={o.value} onChange={(n) => change(i, { value: n })} />
               )}
               {ops.length > 1 ? (
-                <button type="button" className="remove-btn" onClick={() => setOps(ops.filter((_, j) => j !== i))}>
+                <button
+                  type="button"
+                  className="remove-btn"
+                  aria-label={zh.removeChange(i + 1)}
+                  onClick={() => setOps(ops.filter((_, j) => j !== i))}
+                >
                   {zh.remove}
                 </button>
               ) : (
@@ -417,7 +436,10 @@ function WhatIf(props: {
       </div>
       {error && (
         <div className="banner banner-red" style={{ marginTop: "0.75rem" }}>
-          {error}
+          <div>
+            <div>{error}</div>
+            <IssueList issues={errorIssues} />
+          </div>
         </div>
       )}
       {outcome && (
@@ -456,9 +478,30 @@ function WhatIf(props: {
   );
 }
 
+/** The places a refusal names, in the service's words. */
+function IssueList(props: { issues: S["Issue"][] }) {
+  if (props.issues.length === 0) return null;
+  return (
+    <ul className="plain-list issue-list">
+      {props.issues.map((issue, i) => (
+        <li key={i}>
+          {issue.loc && <code className="finding-loc">{issue.loc}</code>} {issue.message}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // ---------- the step ----------
 
-type Solved = { key: string; response?: S["SolveResponse"]; error?: string; unconfirmed?: string[] };
+type Solved = {
+  key: string;
+  response?: S["SolveResponse"];
+  error?: string;
+  /** The places the refusal names, each with what is wrong there. */
+  issues?: S["Issue"][];
+  unconfirmed?: string[];
+};
 
 // Results are a pure function of (model, samples, seed), so switching tabs need not recompute.
 const cache = new Map<string, Solved>();
@@ -495,7 +538,8 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
         if (!live) return;
         if (e instanceof ApiFailure && e.error.code === "unconfirmed") {
           setSolved({ key, unconfirmed: e.error.targets ?? [], error: e.message });
-        } else setSolved({ key, error: e instanceof ApiFailure ? e.message : zh.networkError });
+        } else if (e instanceof ApiFailure) setSolved({ key, error: e.message, issues: e.error.issues ?? [] });
+        else setSolved({ key, error: zh.networkError });
       },
     );
     return () => {
@@ -522,6 +566,7 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
     return (
       <div className="center-state">
         <div>{current.error}</div>
+        <IssueList issues={current.issues ?? []} />
         <button type="button" className="btn" onClick={() => props.edit("model")}>
           {zh.editModel}
         </button>

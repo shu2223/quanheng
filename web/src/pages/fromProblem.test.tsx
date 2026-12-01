@@ -1,5 +1,5 @@
 // A decision made from a problem file: naming the candidates, and filling it in.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
@@ -130,10 +130,11 @@ function named(source: S["CarrySource"]) {
   return { id: source.id, updated_at: source.updated_at };
 }
 
+/** The service's sentence on each line of a list, without what the page adds under it. */
 function listed(region: HTMLElement): (string | null)[] {
   return within(region)
     .getAllByRole("listitem")
-    .map((li) => li.textContent);
+    .map((li) => li.querySelector(".carried-line")?.textContent ?? li.textContent);
 }
 
 test("carrying over is offered switched off, and names the decision and the day it comes from", async () => {
@@ -188,8 +189,11 @@ test("switched on, what was carried is listed item by item before the decision i
   const section = screen.getByRole("region", { name: "沿用了 9 项" });
   // Every sentence is the service's, to the letter and in its order.
   expect(listed(section)).toEqual(carried.carried.map((x) => x.text));
+  // A carried reference value comes with the reason the person agreed to last time.
+  const rentBad = section.querySelector<HTMLElement>('[data-target="criteria.rent.bad"]')!;
+  expect(within(rentBad).getByText("问题文件给的理由：接近常见范围的上端。")).toBeInTheDocument();
   expect(
-    within(section).getByText('"面积"的"好"：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）'),
+    within(section).getByText('“面积”的“好”：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）'),
   ).toBeInTheDocument();
   expect(within(section).getByText("权重：沿用上次你设定的权重和把握程度")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: /^没有沿用/ })).not.toBeInTheDocument();
@@ -218,7 +222,7 @@ test("what was not carried is listed with its reason, apart from what was", asyn
   expect(listed(kept)).toEqual(carriedPartly.carried.filter((x) => x.carried).map((x) => x.text));
   expect(listed(waiting)).toEqual(carriedPartly.carried.filter((x) => !x.carried).map((x) => x.text));
   expect(listed(waiting)[0]).toBe(
-    '"房租"的"差"没有沿用，要重新确认：问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月',
+    '“房租”的“差”没有沿用，要重新确认：问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月',
   );
   expect(within(waiting).getByText(/^权重没有沿用，从默认值开始/)).toBeInTheDocument();
   expect(within(waiting).getByText(/仍然等你确认/)).toBeInTheDocument();
@@ -695,4 +699,91 @@ test("a problem file that is loading or could not be fetched is not said to be g
   vi.spyOn(api, "problem").mockRejectedValue(new ApiFailure(404, { code: "not_found", message: "没有" }));
   render(<App />);
   expect(await screen.findByText(/问题库里已经没有这份文件/)).toBeInTheDocument();
+});
+
+test("a criterion renamed by a slip can be put back, and its author's notes come back with it", async () => {
+  const state = open();
+  const rent = card("rent");
+  const name = within(rent).getByLabelText("准则") as HTMLInputElement;
+  const was = name.value;
+  await userEvent.type(name, "x");
+  expect(within(rent).queryByText("问题文件作者的说明")).not.toBeInTheDocument();
+  expect(within(rent).getByText(/问题文件作者对“房租”的说明已经收起/)).toBeInTheDocument();
+  await userEvent.click(within(rent).getByRole("button", { name: "改回原来的名称和单位" }));
+  expect(name.value).toBe(was);
+  expect(within(rent).getByText("问题文件作者的说明")).toBeInTheDocument();
+  expect(state.draft.criteria.find((c) => c.id === "rent")!.from_problem).toBe("rent");
+});
+
+test("a level cell that no longer holds its level's score can be put right by choosing it again", async () => {
+  const file = copyOf(rentDraft);
+  const scores = file.scores as Record<string, Record<string, unknown>>;
+  scores.o1!.light = { value: { kind: "exact", value: 7 }, unit: "", source: { type: "user_input" }, confirmed: false, level: "bright" };
+  const state = open(file);
+  const cell = document.querySelector<HTMLElement>('[data-path="scores.o1.light"]')!;
+  const select = within(cell).getByRole("combobox") as HTMLSelectElement;
+  expect(select.value).toBe(""); // not shown as chosen: its score says otherwise
+  await userEvent.selectOptions(select, "全天明亮");
+  expect(state.draft.scores.o1!.light).toMatchObject({ level: "bright", value: { kind: "exact", value: 10 } });
+});
+
+test("a save that failed is tried again until it succeeds", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    vi.spyOn(api, "get").mockResolvedValue(decision(rentDraft));
+    vi.spyOn(api, "problem").mockResolvedValue(detail);
+    const save = vi
+      .spyOn(api, "save")
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(decision(rentDraft));
+    window.location.hash = "#/d/abcdef123456/model";
+    render(<App />);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await waitFor(() => expect(card("rent")).not.toBeNull());
+    const rent = card("rent");
+    await user.click(within(rent).getByRole("button", { name: "确认这两个参照值" }));
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(await screen.findByText("保存失败，稍后自动重试")).toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(3100);
+    });
+    expect(await screen.findByText("已保存")).toBeInTheDocument();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1]![1]).toEqual(save.mock.calls[0]![1]); // the same draft, sent again
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("before anything is made, the form lists item by item what switching carrying over on would do", async () => {
+  const source = carriedPartly.carried_from!;
+  offering(source);
+  window.location.hash = `#/p/${HASH}/new`;
+  render(<App />);
+  const toggle = await screen.findByRole("switch", { name: SWITCH });
+  const yes = source.carried.filter((x) => x.carried);
+  const no = source.carried.filter((x) => !x.carried);
+  expect(screen.getByText(`打开后会沿用 ${yes.length} 项；另有 ${no.length} 项不沿用，仍要你自己确认。`)).toBeInTheDocument();
+  expect(screen.queryByText(`会沿用 ${yes.length} 项`)).not.toBeInTheDocument(); // the list waits for the switch
+
+  await userEvent.click(toggle);
+  const preview = document.querySelector<HTMLElement>(".carry-preview")!;
+  // The service's sentences, to the letter: the same list the decision's page shows afterwards.
+  expect(listed(preview)).toEqual([...yes, ...no].map((x) => x.text));
+  expect(within(preview).getByText(`会沿用 ${yes.length} 项`)).toBeInTheDocument();
+  expect(within(preview).getByText(`不沿用 ${no.length} 项，仍要你确认`)).toBeInTheDocument();
+});
+
+test("a decision names the browser tab on each of its steps", async () => {
+  vi.spyOn(api, "get").mockResolvedValue(decision(rentDraft));
+  vi.spyOn(api, "problem").mockResolvedValue(detail);
+  const title = `${(rentDraft as { title: string }).title} · 权衡`;
+  for (const step of ["model", "weights", "result"]) {
+    window.location.hash = `#/d/abcdef123456/${step}`;
+    const view = render(<App />);
+    await waitFor(() => expect(document.title).toBe(title));
+    view.unmount();
+  }
 });

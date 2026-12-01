@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal, Protocol
 from pydantic import Field, StringConstraints, model_validator
 
 from quanheng import zh
-from quanheng._base import Model
+from quanheng._base import Model, Number
 from quanheng.quantity import Exact, Quantity
 from quanheng.weights import WeightSpec
 
@@ -58,7 +58,7 @@ class SuggestedAnchor(Model):
     """A reference value a problem file suggested; `suggested` stays after the user changes it."""
 
     origin: Literal["problem"]
-    suggested: float
+    suggested: Number
     basis: BasisSnapshot
     state: State
 
@@ -118,8 +118,8 @@ class Criterion(Model):
     id: Id
     name: str
     unit: str = ""
-    bad: float
-    good: float
+    bad: Number
+    good: Number
     cap_at_good: bool = False
     from_problem: str | None = None  # this criterion's id in the problem file
     anchors: AnchorOrigins | None = None  # a number criterion has these and no levels
@@ -202,7 +202,7 @@ class Criterion(Model):
 class Constraint(Model):
     criterion: str
     op: Literal["<=", ">="]
-    threshold: float
+    threshold: Number
 
 
 _BY_USER: dict[str, Any] = {"origin": "user"}

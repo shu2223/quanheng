@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
-import { reportSummary } from "../model/problem";
 import { go } from "../router";
-import { copyText, NavBar, Section, useToast } from "../ui";
+import { copyText, NavBar, PageTitle, Section, useToast } from "../ui";
 import { zh } from "../zh";
 import { Findings } from "./problemParts";
 
@@ -90,7 +89,7 @@ export function ImportProblem() {
     <>
       <NavBar back={{ label: zh.home, onClick: () => go({ page: "home" }) }} />
       <main className="page fade-in">
-        <h1 className="large-title">{zh.importTitle}</h1>
+        <PageTitle>{zh.importTitle}</PageTitle>
         <p className="lead">{zh.importLead}</p>
 
         <Section>
@@ -163,7 +162,20 @@ export function ImportProblem() {
           </div>
         </Section>
 
-        <div aria-live="polite">
+        {/* What a screen reader is told: one sentence on what happened. The findings below are
+            there to be read at one's own pace, not read out all at once. */}
+        <div className="visually-hidden" role="status" aria-live="polite">
+          {stage.at === "checking"
+            ? zh.checking
+            : stage.at === "failed"
+              ? `${zh.importBlocked}。${stage.message}`
+              : report !== null && importing
+                ? zh.importing
+                : report !== null && !clean
+                  ? `${report.ok ? zh.importReady : zh.importBlocked}。${report.summary}`
+                  : ""}
+        </div>
+        <div>
           {stage.at === "checking" && (
             <div className="banner banner-neutral">
               <span className="banner-busy">
@@ -175,7 +187,7 @@ export function ImportProblem() {
 
           {stage.at === "failed" && (
             <>
-              <div className="banner banner-red" role="alert">
+              <div className="banner banner-red">
                 <div>
                   <strong>{zh.importBlocked}</strong>
                   <div>{stage.message}</div>
@@ -196,10 +208,10 @@ export function ImportProblem() {
 
           {report !== null && !clean && stage.at === "checked" && (
             <Section>
-              <div className={`banner ${report.ok ? "" : "banner-red"}`} role={report.ok ? "status" : "alert"}>
+              <div className={`banner ${report.ok ? "" : "banner-red"}`}>
                 <div>
                   <strong>{report.ok ? zh.importReady : zh.importBlocked}</strong>
-                  <div>{reportSummary(report.text)}</div>
+                  <div>{report.summary}</div>
                   <div className="row-secondary row-gap">{zh.checkedWhat(stage.name)}</div>
                   {/* The title is the file's own wording, so it is quoted and said to be the
                       file's: it must not read as part of what the checker says. */}

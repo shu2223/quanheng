@@ -38,12 +38,25 @@ async function send(method: string, path: string, body?: BodyInit, type?: string
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null);
     const error =
-      data && typeof data === "object" && "message" in data
+      data && typeof data === "object" && "message" in data && typeof data.message === "string"
         ? (data as S["ApiError"])
-        : { code: "network", message: `HTTP ${response.status}` };
+        : unreadable(response.status);
     throw new ApiFailure(response.status, error);
   }
   return response;
+}
+
+/** What to say when an answer is not what the service sends: not that it cannot be reached. */
+function unreadable(status: number): S["ApiError"] {
+  return { code: "bad_answer", message: zh.badAnswer(status) };
+}
+
+async function json<T>(response: Response): Promise<T> {
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new ApiFailure(response.status, unreadable(response.status));
+  }
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -52,13 +65,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       ? await send(method, path)
       : await send(method, path, JSON.stringify(body), "application/json");
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return json<T>(response);
 }
 
 /** Send a file as it is: its own bytes, not JSON and not decoded text. */
 async function upload<T>(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<T> {
-  const response = await send("POST", path, bytes, "application/octet-stream");
-  return (await response.json()) as T;
+  return json<T>(await send("POST", path, bytes, "application/octet-stream"));
 }
 
 const problemPath = (hash: string) => `/api/problems/${encodeURIComponent(hash)}`;

@@ -240,6 +240,13 @@
         "additionalProperties": false,
         "description": "The saved decision a new one can carry over from: the last complete one of the problem.",
         "properties": {
+          "carried": {
+            "items": {
+              "$ref": "#/components/schemas/Carried"
+            },
+            "title": "Carried",
+            "type": "array"
+          },
           "file_at_hand": {
             "title": "File At Hand",
             "type": "boolean"
@@ -279,7 +286,8 @@
           "options",
           "problem_version",
           "same_file",
-          "file_at_hand"
+          "file_at_hand",
+          "carried"
         ],
         "title": "CarrySource",
         "type": "object"
@@ -939,6 +947,28 @@
             "title": "Id",
             "type": "string"
           },
+          "problem_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Title"
+          },
+          "problem_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Version"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -956,7 +986,9 @@
           "id",
           "title",
           "updated_at",
-          "valid"
+          "valid",
+          "problem_title",
+          "problem_version"
         ],
         "title": "DecisionSummary",
         "type": "object"
@@ -1628,6 +1660,10 @@
             "title": "Ok",
             "type": "boolean"
           },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1653,7 +1689,8 @@
           "title",
           "findings",
           "total",
-          "text"
+          "text",
+          "summary"
         ],
         "title": "ProblemCheck",
         "type": "object"

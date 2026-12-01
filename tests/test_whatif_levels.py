@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from quanheng import zh
 from quanheng.choice.evaluate import draw
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import PatchError
@@ -70,10 +71,12 @@ def test_setting_a_level_replaces_value_and_level_together(levels_model: ChoiceM
     assert levels_model.scores["o1"]["light"].level == "bright"
 
 
-def test_setting_the_level_it_already_holds_changes_nothing(levels_model: ChoiceModel) -> None:
-    patched, changes = apply_patch(levels_model, [to_level("scores.o1.light", "bright")])
-    assert patched == levels_model
-    assert (changes[0].before_level, changes[0].after_level) == ("bright", "bright")
+def test_setting_the_level_it_already_holds_is_refused(levels_model: ChoiceModel) -> None:
+    # As a number set to the value it has: the change would change nothing.
+    with pytest.raises(PatchError) as exc:
+        apply_patch(levels_model, [to_level("scores.o1.light", "bright")])
+    said = zh.PATCH_NO_CHANGE.format(target="scores.o1.light", now="bright（全天明亮）")
+    assert str(exc.value) == said
 
 
 @pytest.mark.parametrize(

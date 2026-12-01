@@ -2,6 +2,7 @@ import asyncio
 import io
 import json
 import os
+import stat
 import sys
 import time
 import zipfile
@@ -21,6 +22,7 @@ from quanheng.problem import limits
 from quanheng.problem import zh as problem_zh
 from quanheng.problem.check import check_bytes, load_bytes
 from quanheng.problem.check import render_text as render_report
+from quanheng.problem.check import summary as summary_of
 from quanheng.problem.identity import content_hash
 from quanheng.problem.instantiate import instantiate
 from quanheng.problem.kit import kit_files
@@ -28,6 +30,7 @@ from quanheng.problem.reuse import carry_over
 from quanheng.server import openapi
 from quanheng.server.api import MAX_FINDINGS
 from quanheng.server.app import Settings, create_app
+from quanheng.server.body import MAX_BODY
 from quanheng.server.store import MAX_BYTES
 
 ROOT = Path(__file__).parent.parent
@@ -185,7 +188,7 @@ def test_whatif_compares_before_and_after(client: TestClient) -> None:
     assert r.status_code == 200
     body = r.json()
     assert body["result"]["winner_changed"] is True
-    assert body["explanation"]["changes"] == ['A 的"房租"：78,000 → 93,600']
+    assert body["explanation"]["changes"] == ["A 的“房租”：78,000 → 93,600"]
     assert body["explanation"]["flipped"] == "结论翻转了。"
 
 
@@ -196,6 +199,66 @@ def test_whatif_rejects_bad_targets_and_empty_patches(client: TestClient) -> Non
     assert r.json()["code"] == "patch"
     r = client.post("/api/whatif", json={"model": example(), "ops": []})
     assert r.status_code == 422
+
+
+def test_absurdly_large_numbers_are_refused_where_they_are_never_with_a_500(
+    client: TestClient,
+) -> None:
+    data = example()
+    data["scores"]["a"]["size"] = 1e308
+    ops = [{"target": "scores.a.rent", "op": "scale", "value": 1.1}]
+    for path, body in (
+        ("/api/solve", {"model": data}),
+        ("/api/whatif", {"model": data, "ops": ops}),
+    ):
+        r = client.post(path, json=body)
+        assert r.status_code == 422 and r.json()["code"] == "invalid", path
+        assert {(i["loc"], i["message"]) for i in r.json()["issues"]} == {
+            ("model.scores.a.size.value.exact.value", zh.NUMBER_TOO_LARGE)
+        }
+    # A what-if whose change makes one.
+    for change in (
+        {"target": "scores.a.size", "op": "scale", "value": 1e308},
+        {"target": "constraints.0.threshold", "op": "shift", "value": 1e300},
+    ):
+        r = client.post("/api/whatif", json={"model": example(), "ops": [change]})
+        assert r.status_code == 400 and r.json()["code"] == "patch"
+        assert r.json()["message"] == zh.PATCH_INVALID
+        assert [i["message"] for i in r.json()["issues"]] == [zh.NUMBER_TOO_LARGE]
+        assert "pydantic" not in r.text and "validation error" not in r.text
+
+
+def test_a_value_too_far_from_its_reference_values_is_refused_with_the_cells(
+    client: TestClient,
+) -> None:
+    data = example()
+    data["criteria"][2]["good"] = 5e-324  # "light": within the limit, and next to nothing
+    for path, body in (
+        ("/api/solve", {"model": data}),
+        (
+            "/api/whatif",
+            {"model": data, "ops": [{"target": "scores.a.rent", "op": "set", "value": 1}]},
+        ),
+    ):
+        r = client.post(path, json=body)
+        assert r.status_code == 400, path
+        assert r.json()["code"] == "invalid" and r.json()["message"] == zh.API_SCALE
+        assert [i["loc"] for i in r.json()["issues"]] == ["scores.a.light", "scores.b.light"]
+        assert all("离两个参照值太远" in i["message"] for i in r.json()["issues"])
+
+
+def test_a_what_if_that_changes_nothing_is_refused(client: TestClient) -> None:
+    for model, change, now in (
+        (example(), {"target": "scores.a.rent", "op": "set", "value": 78000}, "78,000"),
+        (
+            rooms(),
+            {"target": "scores.o1.noise", "op": "set", "level": "calm"},
+            "calm（关窗后安静）",
+        ),
+    ):
+        r = client.post("/api/whatif", json={"model": model, "ops": [change]})
+        assert r.status_code == 400 and r.json()["code"] == "patch"
+        assert r.json()["message"] == zh.PATCH_NO_CHANGE.format(target=change["target"], now=now)
 
 
 def test_pairwise_weights_and_consistency(client: TestClient) -> None:
@@ -236,6 +299,22 @@ def test_rescale_keeps_the_exchange_rate(client: TestClient) -> None:
     assert client.post("/api/weights/rescale", json=equal).status_code == 400
     unknown = {**body, "criterion": "size"}
     assert client.post("/api/weights/rescale", json=unknown).status_code == 400
+
+
+def test_rescaling_by_an_absurd_factor_is_refused_never_with_a_500(client: TestClient) -> None:
+    body = {
+        "values": {"rent": 0.5, "commute": 0.5},
+        "criterion": "rent",
+        "old": {"bad": 0, "good": 5e-324},  # within the limit, and next to nothing
+        "new": {"bad": 0, "good": 1e15},
+    }
+    r = client.post("/api/weights/rescale", json=body)
+    assert r.status_code == 400
+    assert r.json()["code"] == "invalid" and r.json()["message"] == zh.API_RESCALE_TOO_FAR
+    body["new"] = {"bad": 0, "good": 1e300}
+    r = client.post("/api/weights/rescale", json=body)
+    assert r.status_code == 422 and r.json()["code"] == "invalid"
+    assert [i["message"] for i in r.json()["issues"]] == [zh.NUMBER_TOO_LARGE]
 
 
 def test_validate_accepts_drafts_and_lists_problems(client: TestClient) -> None:
@@ -347,6 +426,125 @@ def test_unreadable_files_are_skipped(client: TestClient, tmp_path: Path) -> Non
     broken.write_text("{not json", encoding="utf-8")
     (tmp_path / "data" / "decisions" / "notes.json").write_text("{}", encoding="utf-8")
     assert [d["id"] for d in client.get("/api/decisions").json()] == [did]
+
+
+REPLACEMENT = "\U0000fffd"
+# "café" in Latin-1: what an editor that does not write UTF-8 leaves in a file.
+NOT_UTF8 = b"caf\xe9"
+
+
+def place_garbled(folder: Path) -> tuple[str, str]:
+    """Two decisions placed by hand, filled in whole, each with a mis-encoded title.
+
+    The first holds a lone surrogate, written as an escape; the second bytes that are not
+    UTF-8. The service never writes either.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    surrogate = rooms()
+    surrogate["title"] = "第一次\udfff找房"
+    (folder / "aaaaaaaaaaaa.json").write_text(json.dumps(surrogate), encoding="ascii")
+    raw = rooms()
+    raw["title"] = "@@"
+    text = json.dumps(raw, ensure_ascii=False).encode("utf-8")
+    (folder / "bbbbbbbbbbbb.json").write_bytes(text.replace(b"@@", b"\xe5\x9d\x8f" + NOT_UTF8))
+    return "aaaaaaaaaaaa", "bbbbbbbbbbbb"
+
+
+def test_a_mis_encoded_decision_is_listed_as_unfinished_and_answered_with_an_error(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = tmp_path / "data" / "decisions"
+    good = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    surrogate, not_utf8 = place_garbled(folder)
+
+    r = client.get("/api/decisions")
+    assert r.status_code == 200
+    listed = {d["id"]: d for d in r.json()}
+    assert set(listed) == {good, surrogate, not_utf8}
+    assert listed[good]["valid"] is True
+    assert listed[surrogate]["title"] == f"第一次{REPLACEMENT}找房"
+    assert listed[not_utf8]["title"] == f"坏caf{REPLACEMENT}"
+    assert not listed[surrogate]["valid"] and not listed[not_utf8]["valid"]
+
+    for did in (surrogate, not_utf8):
+        r = client.get(f"/api/decisions/{did}")
+        assert r.status_code == 409
+        assert r.json() == {
+            "code": "unreadable",
+            "message": zh.API_DECISION_UNREADABLE,
+            "issues": [],
+            "targets": [],
+            "findings": [],
+        }
+    # It can be saved over, which mends it, or moved to the trash.
+    assert client.put(f"/api/decisions/{surrogate}", json={"model": example()}).status_code == 200
+    assert client.get(f"/api/decisions/{surrogate}").json()["model"] == example()
+    assert client.delete(f"/api/decisions/{not_utf8}").status_code == 204
+    assert {d["id"] for d in client.get("/api/decisions").json()} == {good, surrogate}
+
+
+def test_a_mis_encoded_decision_is_never_offered_to_carry_over_from(
+    client: TestClient, tmp_path: Path
+) -> None:
+    import_problem(client)
+    good = client.post("/api/decisions", json={"model": rooms()}).json()
+    saved_long_ago(tmp_path, good["id"])
+    good = client.get(f"/api/decisions/{good['id']}").json()
+    surrogate, not_utf8 = place_garbled(tmp_path / "data" / "decisions")
+
+    r = client.get(f"/api/problems/{RENT_HASH}")
+    assert r.status_code == 200
+    assert r.json()["carry_over"]["id"] == good["id"]
+    assert {d["id"] for d in r.json()["decisions"]} == {good["id"], surrogate, not_utf8}
+    for did in (surrogate, not_utf8):
+        body = {
+            "options": ["甲", "乙"],
+            "carry_over": {"id": did, "updated_at": good["updated_at"]},
+        }
+        r = client.post(f"/api/problems/{RENT_HASH}/decisions", json=body)
+        assert r.status_code == 409 and r.json()["code"] == "carry_over_changed"
+
+
+def test_the_list_of_decisions_says_which_problem_each_was_made_from(
+    client: TestClient, tmp_path: Path
+) -> None:
+    import_problem(client)
+    url = f"/api/problems/{RENT_HASH}/decisions"
+    made = client.post(url, json={"options": ["甲", "乙"]}).json()["id"]
+    plain = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    folder = tmp_path / "data" / "decisions"
+    title = "在东京租一居室，这几套房子选哪套？"
+    odd: dict[str, Any] = {
+        "cccccccccccc": {"problem": "rent-one-room-tokyo"},
+        "dddddddddddd": {"problem": {"title": 5, "version": "1"}},
+        "eeeeeeeeeeee": {"problem": {"title": title, "version": True}},
+        "ffffffffffff": {"problem": {"title": [title], "version": 0}},
+        "gggggggggggg": {"problem": {"title": title}},
+        "hhhhhhhhhhhh": {"problem": {"version": 3, "title": None}},
+        "iiiiiiiiiiii": {"problem": None, "title": "没有问题文件"},
+        "jjjjjjjjjjjj": {"problem": {"title": "第一\udfff版", "version": 2}},
+    }
+    for did, model in odd.items():
+        (folder / f"{did}.json").write_text(json.dumps(model), encoding="ascii")
+
+    r = client.get("/api/decisions")
+    assert r.status_code == 200
+    said = {d["id"]: (d["problem_title"], d["problem_version"]) for d in r.json()}
+    assert said == {
+        made: (title, 1),
+        plain: (None, None),
+        "cccccccccccc": (None, None),
+        "dddddddddddd": (None, None),
+        "eeeeeeeeeeee": (title, None),
+        "ffffffffffff": (None, None),
+        "gggggggggggg": (title, None),
+        "hhhhhhhhhhhh": (None, 3),
+        "iiiiiiiiiiii": (None, None),
+        "jjjjjjjjjjjj": (f"第一{REPLACEMENT}版", 2),
+    }
+    # The problem's page lists its decisions the same way.
+    (listed,) = client.get(f"/api/problems/{RENT_HASH}").json()["decisions"]
+    assert (listed["id"], listed["problem_title"], listed["problem_version"]) == (made, title, 1)
 
 
 STORAGE_ERROR = {
@@ -476,6 +674,7 @@ def test_check_reports_without_saving(client: TestClient, tmp_path: Path) -> Non
         "findings": [],
         "total": 0,
         "text": problem_zh.SUMMARY_CLEAN,
+        "summary": problem_zh.SUMMARY_CLEAN,
     }
     assert client.get("/api/problems").json() == []
     assert not (tmp_path / "data" / "problems").exists()
@@ -491,6 +690,13 @@ def test_check_lists_each_finding_and_the_text_the_command_prints(client: TestCl
     assert found["loc"].endswith("quotes.0.source")
     assert found["message"] and found["fix"]
     assert body["text"] == render_report(check_bytes(BROKEN))  # what `problem check` prints
+    # Its last sentence, given on its own: what the checker says of the file as a whole.
+    assert body["summary"] == summary_of(check_bytes(BROKEN))
+    assert (
+        body["summary"]
+        == problem_zh.SUMMARY_ERRORS_ONLY.format(errors=1) + (problem_zh.SUMMARY_FAILED["content"])
+    )
+    assert body["text"].endswith("\n\n" + body["summary"])
 
 
 def test_check_shows_reminders_of_a_file_that_complies(client: TestClient) -> None:
@@ -509,6 +715,7 @@ def test_check_never_fails_on_what_is_not_a_problem_file(
     r = client.post("/api/problems/check", content=data)
     assert r.status_code == 200
     assert [f["rule"] for f in r.json()["findings"]] == [rule]
+    assert r.json()["summary"] == summary_of(check_bytes(data))
     r = client.post("/api/problems", content=data)
     assert r.status_code == 400
     assert [f["rule"] for f in r.json()["findings"]] == [rule]
@@ -535,6 +742,14 @@ def test_text_over_the_size_limit_is_refused(client: TestClient, path: str) -> N
 
 def post_in_pieces(client: TestClient, path: str, pieces: list[bytes]) -> tuple[int, Any]:
     """Hand the application a body piece by piece, as a server does with a chunked upload."""
+    status, body, _ = send_in_pieces(client, "POST", path, pieces)
+    return status, body
+
+
+def send_in_pieces(
+    client: TestClient, method: str, path: str, pieces: list[bytes]
+) -> tuple[int, Any, int]:
+    """The status and body of the answer, and how many pieces the application never read."""
     waiting: list[Message] = [
         {"type": "http.request", "body": piece, "more_body": i + 1 < len(pieces)}
         for i, piece in enumerate(pieces)
@@ -551,7 +766,7 @@ def post_in_pieces(client: TestClient, path: str, pieces: list[bytes]) -> tuple[
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
-        "method": "POST",
+        "method": method,
         "scheme": "http",
         "path": path,
         "raw_path": path.encode(),
@@ -572,7 +787,7 @@ def post_in_pieces(client: TestClient, path: str, pieces: list[bytes]) -> tuple[
     asyncio.run(call())
     (start,) = [message for message in sent if message["type"] == "http.response.start"]
     body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
-    return start["status"], json.loads(body)
+    return start["status"], json.loads(body), len(waiting)
 
 
 @pytest.mark.parametrize("path", ["/api/problems/check", "/api/problems"])
@@ -595,6 +810,70 @@ def test_a_text_that_arrives_in_pieces_is_measured_as_a_whole(
     assert client.get("/api/problems").json() == []
 
 
+JSON_ROUTES = [
+    ("POST", "/api/solve"),
+    ("POST", "/api/whatif"),
+    ("POST", "/api/weights/pairwise"),
+    ("POST", "/api/weights/rescale"),
+    ("POST", "/api/validate"),
+    ("POST", "/api/decisions"),
+    ("PUT", "/api/decisions/{decision_id}"),
+    ("POST", "/api/problems/{problem_hash}/decisions"),
+]
+
+
+def too_large_error() -> dict[str, Any]:
+    return {
+        "code": "too_large",
+        "message": zh.API_BODY_TOO_LARGE.format(limit=f"{MAX_BODY:,}"),
+        "issues": [],
+        "targets": [],
+        "findings": [],
+    }
+
+
+@pytest.mark.parametrize(("method", "template"), JSON_ROUTES)
+def test_a_json_body_over_the_limit_is_refused_before_it_is_read_whole(
+    client: TestClient, tmp_path: Path, method: str, template: str
+) -> None:
+    import_problem(client)
+    did = client.post("/api/decisions", json={"model": {"title": "原来的"}}).json()["id"]
+    path = template.format(decision_id=did, problem_hash=RENT_HASH)
+    before = files_under(tmp_path / "data")
+    # A JSON text that is fine as far as the limit, and is cut off there: read whole, it
+    # would be refused for not being JSON. It is refused for its length, and what follows
+    # the limit is never read.
+    piece = b" " * 65_536
+    over = [b"{", *[piece] * (MAX_BODY // len(piece) + 4)]
+    assert sum(map(len, over)) > MAX_BODY + 3 * len(piece)
+    status, body, unread = send_in_pieces(client, method, path, over)
+    assert (status, body) == (413, too_large_error())
+    assert unread >= 3
+    # Said in advance, the length is refused without reading anything.
+    r = client.request(method, path, content=b"{" + b" " * MAX_BODY)
+    assert (r.status_code, r.json()) == (413, too_large_error())
+    assert files_under(tmp_path / "data") == before  # no draft, nothing saved
+
+    # Exactly at the limit it is read, and judged like any other body.
+    at_the_limit = [b"{", *[piece] * (MAX_BODY // len(piece)), b" " * (MAX_BODY % len(piece) - 1)]
+    assert sum(map(len, at_the_limit)) == MAX_BODY
+    status, body, unread = send_in_pieces(client, method, path, at_the_limit)
+    assert status == 422 and body["code"] == "invalid" and unread == 0
+
+
+def test_the_limit_on_json_bodies_leaves_room_for_the_largest_decision(
+    client: TestClient,
+) -> None:
+    # A decision as large as a file may hold, every character escaped as a client may send
+    # it: the body still fits.
+    model = {"title": "大" * ((MAX_BYTES - 200) // 3)}
+    assert MAX_BYTES - 1000 < len(json.dumps(model, ensure_ascii=False).encode()) <= MAX_BYTES
+    body = json.dumps({"model": model}).encode()  # \u5927 for each character
+    assert len(body) <= MAX_BODY
+    r = client.post("/api/decisions", content=body, headers={"Content-Type": "application/json"})
+    assert r.status_code == 201
+
+
 def test_a_long_report_is_cut_and_says_so(client: TestClient) -> None:
     problem = json.loads(RENT)
     problem["sources"] = [None] * 300
@@ -604,6 +883,12 @@ def test_a_long_report_is_cut_and_says_so(client: TestClient) -> None:
     assert len(body["findings"]) == MAX_FINDINGS == 200
     assert problem_zh.MORE_FINDINGS.format(count=100) in body["text"]
     assert body["text"].endswith(problem_zh.SUMMARY_FAILED["structure"])
+    # The sentence counts the whole report, not the part of it that is shown.
+    assert (
+        body["summary"]
+        == problem_zh.SUMMARY_ERRORS_ONLY.format(errors=300)
+        + (problem_zh.SUMMARY_FAILED["structure"])
+    )
     # A refused import cuts its report at the same place, and says so too.
     r = client.post("/api/problems", content=data)
     assert r.status_code == 400 and len(r.json()["findings"]) == MAX_FINDINGS
@@ -681,8 +966,7 @@ def test_list_marks_same_version_with_other_content_and_counts_decisions(
     twin = import_problem(client, json.dumps(changed, ensure_ascii=False).encode())["problem"]
     assert twin["same_version_other"] is True  # said at once, when the second one arrives
     import_problem(client, PHONE)
-    other = {**json.loads(NO_SOURCES), "id": "another-problem"}  # the kit's file reuses the id
-    no_sources = import_problem(client, json.dumps(other).encode())["problem"]
+    no_sources = import_problem(client, NO_SOURCES)["problem"]
     assert no_sources["earliest_accessed"] is None
 
     made = client.post(f"/api/problems/{twin['hash']}/decisions", json={"options": ["甲", "乙"]})
@@ -695,6 +979,15 @@ def test_list_marks_same_version_with_other_content_and_counts_decisions(
     }
     assert by_hash[twin["hash"]]["decisions"] == 1
     assert by_hash[original["hash"]]["decisions"] == 0
+
+
+def test_the_kits_examples_imported_side_by_side_are_each_a_problem_of_its_own(
+    client: TestClient,
+) -> None:
+    for path in sorted([*(KIT / "valid").glob("*.json"), *(KIT / "warnings").glob("P*.json")]):
+        import_problem(client, path.read_bytes())
+    listed = client.get("/api/problems").json()
+    assert len(listed) == 8 and not any(p["same_version_other"] for p in listed)
 
 
 def test_problem_page_has_the_whole_file_and_the_decisions_made_from_it(
@@ -737,6 +1030,24 @@ def test_deleting_a_problem_leaves_its_decisions_working(
     explanation = r.json()["explanation"]
     assert explanation["origins"]["items"][0]["reason"] == "接近常见范围的上端。"
     assert explanation["meta"].endswith("问题文件 rent-one-room-tokyo 第 1 版")
+
+
+def test_what_the_library_does_not_show_cannot_be_deleted(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # Under a hash name, but no problem of the library: not shown, so not there to delete.
+    folder = tmp_path / "data" / "problems"
+    folder.mkdir(parents=True)
+    broken, renamed = "b" * 64, "c" * 64
+    (folder / f"{broken}.problem.json").write_text("{not json", encoding="utf-8")
+    (folder / f"{renamed}.problem.json").write_bytes(PHONE)  # not the content its name says
+    before = files_under(tmp_path / "data")
+    for name in (broken, renamed):
+        assert client.get(f"/api/problems/{name}").status_code == 404
+        r = client.delete(f"/api/problems/{name}")
+        assert r.status_code == 404 and r.json()["message"] == zh.API_PROBLEM_NOT_FOUND
+    assert files_under(tmp_path / "data") == before
+    assert not (tmp_path / "data" / "trash").exists()
 
 
 def files_under(root: Path) -> dict[str, bytes]:
@@ -928,6 +1239,17 @@ def test_a_decision_made_from_a_problem_is_refused_until_everything_is_confirmed
 
 # ---- 沿用上次的 ----
 
+CARRIED_FROM_ROOMS = [
+    "criteria.rent.bad",
+    "criteria.rent.good",
+    "criteria.commute.bad",
+    "criteria.commute.good",
+    "criteria.area.bad",
+    "criteria.area.good",
+    "criteria.light.level_order",
+    "criteria.noise.level_order",
+    "weights",
+]
 ROOMS_SOURCE = {
     "title": "在东京租一居室，这几套房子选哪套？",
     "options": ["樱台", "站前", "河畔"],
@@ -940,6 +1262,21 @@ ROOMS_SOURCE = {
 def named(decision: dict[str, Any]) -> dict[str, str]:
     """A saved decision as the request to carry over from it names it."""
     return {"id": decision["id"], "updated_at": decision["updated_at"]}
+
+
+def make_from(client: TestClient, problem_hash: str, body: dict[str, Any]) -> Any:
+    """Make a decision from a problem; when it carries over, its list is the one shown first.
+
+    The problem's page lists, before the user agrees, what carrying over will do; the new
+    decision lists what it did. The two are one list.
+    """
+    shown = client.get(f"/api/problems/{problem_hash}").json()["carry_over"]
+    r = client.post(f"/api/problems/{problem_hash}/decisions", json=body)
+    if r.status_code == 201 and body.get("carry_over") is not None:
+        made = r.json()
+        assert shown is not None and made["carried"] == shown["carried"]
+        assert made["carried_from"] == shown
+    return r
 
 
 def rent_with(edit: Callable[[dict[str, Any]], None]) -> bytes:
@@ -969,11 +1306,17 @@ def test_the_problem_page_names_the_decision_to_carry_over_from(
     assert client.get(url).json()["carry_over"] is None
 
     first = client.post("/api/decisions", json={"model": rooms()}).json()
-    assert client.get(url).json()["carry_over"] == {
+    offered = client.get(url).json()["carry_over"]
+    assert offered == {
         "id": first["id"],
         "updated_at": first["updated_at"],
         **ROOMS_SOURCE,
+        "carried": offered["carried"],
     }
+    # What carrying over would do, item by item, before anything is made: here, all of it.
+    assert [(item["target"], item["carried"]) for item in offered["carried"]] == [
+        (target, True) for target in CARRIED_FROM_ROOMS
+    ]
 
     # The most recently saved one is offered; an unfinished one after it changes nothing.
     saved_long_ago(tmp_path, first["id"])
@@ -1021,7 +1364,7 @@ def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
         assert plain["model"] == fresh.model_dump(mode="json")
         assert plain["carried_from"] is None and plain["carried"] == []
 
-    r = client.post(url, json={"options": names, "carry_over": named(previous)})
+    r = make_from(client, RENT_HASH, {"options": names, "carry_over": named(previous)})
     assert r.status_code == 201
     made = r.json()
     draft, carried = carry_over(fresh, ChoiceModel.model_validate(rooms()))
@@ -1031,6 +1374,7 @@ def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
         "id": previous["id"],
         "updated_at": previous["updated_at"],
         **ROOMS_SOURCE,
+        "carried": made["carried"],
     }
     assert [(item["target"], item["carried"], item["reason"]) for item in made["carried"]] == [
         ("criteria.rent.bad", True, "confirmed"),
@@ -1044,7 +1388,7 @@ def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
         ("weights", True, "weights"),
     ]
     assert made["carried"][5]["text"] == (
-        '"面积"的"好"：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）'
+        "“面积”的“好”：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
     )
     path = tmp_path / "data" / "decisions" / f"{made['id']}.json"
     assert json.loads(path.read_text(encoding="utf-8")) == made["model"]
@@ -1074,10 +1418,7 @@ def test_what_the_file_changed_is_not_carried_and_still_stops_the_engine(
         by_id["noise"]["input"]["levels"][0]["label"] = "很吵"
 
     newer = import_problem(client, rent_with(revise))["problem"]
-    r = client.post(
-        f"/api/problems/{newer['hash']}/decisions",
-        json={"options": ["甲", "乙"], "carry_over": named(previous)},
-    )
+    r = make_from(client, newer["hash"], {"options": ["甲", "乙"], "carry_over": named(previous)})
     assert r.status_code == 201
     made = r.json()
     assert made["carried_from"]["same_file"] is False
@@ -1121,7 +1462,11 @@ def test_carrying_over_from_another_decision_than_the_one_offered_makes_nothing(
     older = client.get(f"/api/decisions/{older['id']}").json()
     newer = client.post("/api/decisions", json={"model": rooms()}).json()
     refused(older["id"], older["updated_at"])  # a newer one was finished meanwhile
-    for odd in ("", "../" + newer["id"], newer["id"].upper(), newer["id"] + " "):
+    # An id of digits only (about one in 280) has no other case; then a letter stands in.
+    other_case = (
+        newer["id"].upper() if newer["id"].upper() != newer["id"] else "A" + newer["id"][1:]
+    )
+    for odd in ("", "../" + newer["id"], other_case, newer["id"] + " "):
         refused(odd, newer["updated_at"])
     refused(newer["id"], older["updated_at"])  # the right decision, as it stood at another time
     refused(newer["id"], "")
@@ -1140,7 +1485,7 @@ def test_carrying_over_from_another_decision_than_the_one_offered_makes_nothing(
     refused(offered["id"], offered["updated_at"])
     now_offered = client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"]
     assert (now_offered["id"], now_offered["title"]) == (newer["id"], "改了标题")
-    r = client.post(url, json={"options": names, "carry_over": named(now_offered)})
+    r = make_from(client, RENT_HASH, {"options": names, "carry_over": named(now_offered)})
     assert r.status_code == 201 and r.json()["model"]["weights"]["values"]["rent"] == 99.0
     client.delete(f"/api/decisions/{r.json()['id']}")
 
@@ -1183,7 +1528,8 @@ def test_a_criterion_the_file_defines_differently_is_not_carried_over(client: Te
 
     newer = import_problem(client, rent_with(redefine))["problem"]
     url = f"/api/problems/{newer['hash']}/decisions"
-    made = client.post(url, json={"options": ["甲", "乙"], "carry_over": named(previous)}).json()
+    body = {"options": ["甲", "乙"], "carry_over": named(previous)}
+    made = make_from(client, newer["hash"], body).json()
     not_carried = [
         (item["target"], item["reason"]) for item in made["carried"] if not item["carried"]
     ]
@@ -1205,7 +1551,8 @@ def test_a_criterion_the_file_defines_differently_is_not_carried_over(client: Te
     client.delete(f"/api/problems/{RENT_HASH}")
     offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
     assert offered["file_at_hand"] is False
-    made = client.post(url, json={"options": ["甲", "乙"], "carry_over": named(offered)}).json()
+    body = {"options": ["甲", "乙"], "carry_over": named(offered)}
+    made = make_from(client, newer["hash"], body).json()
     assert {item["reason"] for item in made["carried"]} == {"file_gone", "scales_differ"}
     assert not any(item["carried"] for item in made["carried"])
     assert made["model"] == client.post(url, json={"options": ["甲", "乙"]}).json()["model"]
@@ -1234,7 +1581,7 @@ def test_a_saved_decision_with_text_no_answer_can_carry_is_not_offered(
     r = client.post(f"/api/problems/{RENT_HASH}/decisions", json=body)
     assert r.status_code == 409
     body["carry_over"] = named(good)
-    assert client.post(f"/api/problems/{RENT_HASH}/decisions", json=body).status_code == 201
+    assert make_from(client, RENT_HASH, body).status_code == 201
 
 
 def test_carrying_over_is_behind_the_three_checks(client: TestClient, tmp_path: Path) -> None:
@@ -1269,7 +1616,7 @@ def test_whatif_sets_a_cell_to_another_level(client: TestClient) -> None:
     r = client.post("/api/whatif", json={"model": rooms(), "ops": ops})
     assert r.status_code == 200
     body = r.json()
-    assert body["explanation"]["changes"] == ['樱台 的"安静程度"：关窗后安静 → 关窗后还听得到']
+    assert body["explanation"]["changes"] == ["樱台 的“安静程度”：关窗后安静 → 关窗后还听得到"]
     assert body["explanation"]["flipped"] == "结论翻转了。"
     (change,) = body["result"]["changes"]
     assert (change["before_level"], change["after_level"]) == ("calm", "heard")
@@ -1312,6 +1659,11 @@ def test_kit_is_the_authoring_kit_as_a_zip(client: TestClient) -> None:
     with zipfile.ZipFile(io.BytesIO(r.content)) as archive:
         assert archive.testzip() is None
         unpacked = {name: archive.read(name) for name in archive.namelist()}
+        # Each entry a regular file readable by all, written as Unix writes it, on any system.
+        for entry in archive.infolist():
+            mode = entry.external_attr >> 16
+            assert entry.create_system == 3, entry.filename
+            assert stat.S_ISREG(mode) and stat.S_IMODE(mode) == 0o644, entry.filename
     assert unpacked == {f"quanheng-problem-kit/{name}": data for name, data in kit_files().items()}
     assert client.get("/api/kit").content == r.content  # the same bytes every time
 
@@ -1377,6 +1729,57 @@ def test_every_route_is_behind_the_three_checks(
     assert (tmp_path / "data" / "decisions" / f"{did}.json").is_file()
     assert len(list((tmp_path / "data" / "decisions").glob("*.json"))) == 1
     assert len(list((tmp_path / "data" / "problems").glob("*.json"))) == 1
+
+
+# ---- 没有的接口、不接受的请求方式 ----
+
+
+def no_such(code: str, message: str) -> dict[str, Any]:
+    return {"code": code, "message": message, "issues": [], "targets": [], "findings": []}
+
+
+@pytest.mark.parametrize("built", [True, False], ids=["interface built", "not built"])
+def test_what_no_route_answers_under_api_is_said_like_every_other_error(
+    tmp_path: Path, static: Path, built: bool
+) -> None:
+    settings = Settings(
+        data_dir=tmp_path / "data",
+        token=TOKEN,
+        allowed_origins=ORIGINS,
+        static_dir=static if built else tmp_path / "none",
+    )
+    client = TestClient(create_app(settings), base_url=BASE, headers={"X-Quanheng-Token": TOKEN})
+    for method, path in [
+        ("GET", "/api/nothing"),
+        ("POST", "/api/nothing"),
+        ("GET", "/api"),
+        ("GET", "/api/decisions/abcdefabcdef/more"),
+        ("DELETE", "/api/problems/check/x"),
+    ]:
+        r = client.request(method, path)
+        assert r.status_code == 404, (method, path)
+        assert r.json() == no_such("not_found", zh.API_NO_SUCH_ROUTE), (method, path)
+    for method, path, allowed in [
+        ("GET", "/api/solve", "POST"),
+        ("POST", "/api/health", "GET"),
+        ("DELETE", "/api/decisions", "GET, POST"),
+        ("PATCH", f"/api/problems/{RENT_HASH}", "DELETE, GET"),
+        ("PUT", "/api/kit", "GET"),
+    ]:
+        r = client.request(method, path)
+        assert r.status_code == 405, (method, path)
+        message = zh.API_METHOD_NOT_ALLOWED.format(method=method)
+        assert r.json() == no_such("method_not_allowed", message), (method, path)
+        assert r.headers["allow"] == allowed
+    # The access checks come first: without the token, no route says whether it is there.
+    for method, path in [("GET", "/api/nothing"), ("GET", "/api/solve"), ("POST", "/api/health")]:
+        r = client.request(method, path, headers={"X-Quanheng-Token": "wrong"})
+        assert r.status_code == 403 and r.json()["code"] == "forbidden"
+    # Outside /api, the pages are as they were.
+    if built:
+        del client.headers["X-Quanheng-Token"]
+        assert client.get("/assets/app.js").text == "console.log(1)"
+        assert client.get("/assets/missing.js").status_code == 404
 
 
 # ---- 接口描述 ----

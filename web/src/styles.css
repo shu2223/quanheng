@@ -113,8 +113,11 @@ textarea {
   color: inherit;
 }
 
+/* The keyboard's place, in the full accent colour: 5.1:1 on the page and 5.6:1 on a card in
+   light, 7.4:1 and 6.0:1 in dark. A translucent ring would read as a soft glow, and at
+   45% it was 2.0:1, under the 3:1 a focus indicator needs. */
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -263,10 +266,7 @@ textarea {
 /* A group clips what reaches past its rounded edge, the usual focus ring included. A row
    that fills the group draws its ring just inside itself instead, where all of it shows. */
 .group .row-link:focus-visible {
-  outline-offset: -3px;
-  /* Drawn on the row itself, with no gap to set it off, so in the full accent colour:
-     5.6:1 on the surface in light, 6.0:1 in dark. The translucent ring would be 2.0:1 here. */
-  outline-color: var(--accent);
+  outline-offset: -2px;
 }
 
 .chevron {
@@ -403,6 +403,12 @@ a {
   margin-top: 0.125rem;
 }
 
+/* An identifier in a line of text: two rows that read the same are told apart by it. */
+.id-inline {
+  font: 0.8125rem/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- what the checker found ---------- */
 
 .finding {
@@ -461,7 +467,8 @@ textarea.field.paste-area {
 
 .field-boxed:focus {
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--separator), 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
+  /* Solid, like every other focus ring: the 30% halo it had was 1.6:1 on a card. */
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .field-number {
@@ -869,12 +876,6 @@ textarea.field {
   transform: translateX(1.25rem);
 }
 
-/* The ring sits on a card, where the translucent one is 2.0:1 (light) and 2.2:1 (dark).
-   In the full accent colour it is 5.6:1 and 6.0:1. */
-.switch:focus-visible {
-  outline-color: var(--accent);
-}
-
 .switch:disabled {
   opacity: 0.5;
   cursor: default;
@@ -1233,7 +1234,8 @@ textarea.field {
 }
 
 /* A heading that is given the focus so that reading starts there is not a control. */
-.large-title:focus {
+.large-title:focus,
+.verdict-headline:focus {
   outline: none;
 }
 
@@ -1844,4 +1846,19 @@ details.disclosure[open] > summary::after {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* What carrying over would do, under the switch that does it. */
+.carry-preview {
+  margin-top: 0.75rem;
+}
+
+.carry-preview .group + .caption {
+  margin-top: 0.75rem;
+}
+
+/* The places a refusal names, under the sentence that says what was refused. */
+.issue-list {
+  margin-top: 0.5rem;
+  text-align: start;
 }

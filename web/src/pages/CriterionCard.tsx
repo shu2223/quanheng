@@ -35,7 +35,7 @@ import {
   type Side,
 } from "../model/draft";
 import { fmtExact } from "../model/format";
-import { valueFarOutside } from "../model/problem";
+import { originalText, valueFarOutside } from "../model/problem";
 import { NumberField, Switch, useToast } from "../ui";
 import { zh } from "../zh";
 import type { Update } from "./Editor";
@@ -382,6 +382,11 @@ function LevelCell(props: {
   const [direct, setDirect] = useState(scored);
   const path = `scores.${option.id}.${c.id}`;
   const pending = (q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed;
+  // A cell that names a level but no longer holds its score (an edited file, say) shows no
+  // level chosen: picking that same level again is then a change, and puts the cell right.
+  const chosen = props.levels.find((l) => l.id === q.level);
+  const holds =
+    chosen !== undefined && q.value.kind === "exact" && q.value.value === chosen.score && q.source.type === "user_input";
   return (
     <div className={`row-block${pending && q.source.type === "llm_inferred" ? " cell-inferred" : ""}`} data-path={path}>
       <div className="cell-row">
@@ -400,7 +405,7 @@ function LevelCell(props: {
               className="select select-level"
               aria-label={zh.levelOf(props.optionName, props.name)}
               aria-invalid={shown(props.issue, props.reveal)}
-              value={q.level ?? ""}
+              value={holds ? q.level! : ""}
               onChange={(e) => {
                 if (e.target.value === DIRECT) {
                   setDirect(true);
@@ -457,9 +462,13 @@ export function CriterionCard(props: {
   reveal: boolean;
   /** The criterion of the problem file this one stands for, when the file is at hand. */
   source: S["ProblemCriterion"] | null;
+  /** The criterion of the file it was made from, also after a rename; null without the file. */
+  original?: S["ProblemCriterion"] | null;
   sources: Sources;
 }) {
   const { draft, c, update, issueAt, reveal, source } = props;
+  const original = props.original ? originalText(props.original, c) : null;
+  const rename = (patch: { name?: string; unit?: string }) => update((d) => setCriterionText(d, c.id, patch, original));
   const toast = useToast();
   const setCap = (cap_at_good: boolean) =>
     update((d) => ({ ...d, criteria: d.criteria.map((x) => (x.id === c.id ? { ...x, cap_at_good } : x)) }));
@@ -503,15 +512,34 @@ export function CriterionCard(props: {
             placeholder={zh.criterionPlaceholder(props.index + 1)}
             value={c.name}
             aria-invalid={shown(issueAt(`criteria.${c.id}.name`), reveal)}
-            onChange={(e) => update((d) => setCriterionText(d, c.id, { name: e.target.value }))}
+            onChange={(e) => rename({ name: e.target.value })}
           />
-          <button type="button" className="remove-btn" onClick={() => update((d) => removeCriterion(d, c.id))}>
+          <button
+            type="button"
+            className="remove-btn"
+            aria-label={zh.removeCriterion(c.name.trim() || zh.criterionPlaceholder(props.index + 1))}
+            onClick={() => update((d) => removeCriterion(d, c.id))}
+          >
             {zh.remove}
           </button>
         </div>
         <IssueText issue={issueAt(`criteria.${c.id}.name`)} reveal={reveal} />
       </div>
       {source && <AuthorNotes source={source} />}
+      {!source && original && (
+        <div className="row-block">
+          <div className="row-secondary">{zh.renamedAway(original.name)}</div>
+          <div className="btn-row row-gap">
+            <button
+              type="button"
+              className="btn btn-plain btn-small"
+              onClick={() => rename({ name: original.name, unit: original.unit })}
+            >
+              {zh.restoreOriginal}
+            </button>
+          </div>
+        </div>
+      )}
 
       {c.levels === null ? (
         <>
@@ -522,7 +550,7 @@ export function CriterionCard(props: {
               aria-label={`${name} ${zh.unitLabel}`}
               placeholder={zh.unitPlaceholder}
               value={c.unit}
-              onChange={(e) => update((d) => setCriterionText(d, c.id, { unit: e.target.value }))}
+              onChange={(e) => rename({ unit: e.target.value })}
             />
           </div>
           <div className="row-block">

@@ -2,7 +2,7 @@
   "kind": "problem",
   "spec_version": "1.0",
   "model": "choice",
-  "id": "rent-one-room-tokyo",
+  "id": "example-p905-no-sources",
   "version": 1,
   "language": "zh-CN",
   "title": "在东京租一居室，这几套房子选哪套？",

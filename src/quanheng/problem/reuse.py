@@ -35,6 +35,7 @@ from quanheng.choice.model import (
 )
 from quanheng.problem import model as pf
 from quanheng.problem.identity import content_hash
+from quanheng.problem.instantiate import instantiate
 
 Reason = Literal[
     # carried
@@ -430,7 +431,7 @@ def carry_over(
     elif {c.id for c in previous.criteria} != set(fits):
         carried.append(without_weights("criteria_differ"))
     elif moved:
-        names = zh.CARRY_NAMES_COMMA.join(f'"{name}"' for name in moved)
+        names = zh.CARRY_NAMES_COMMA.join(zh.CARRY_NAME.format(name=name) for name in moved)
         carried.append(without_weights("scales_differ", criteria=names))
     else:
         weights = previous.weights
@@ -445,3 +446,24 @@ def carry_over(
         }
     )
     return result, carried
+
+
+# Candidates for a draft that is never kept: what is carried does not depend on them.
+_PREVIEW_OPTIONS = ["1", "2"]
+
+
+def preview(
+    problem: pf.ProblemFile,
+    problem_hash: str,
+    previous: ChoiceModel,
+    files: Iterable[pf.ProblemFile] = (),
+) -> list[Carried]:
+    """The list `carry_over` gives for a new decision of `problem` carried over from `previous`.
+
+    For showing it before the user agrees, before any candidate is named. It is the list of
+    `carry_over` itself, for a draft of `problem` with placeholder candidates: what is carried
+    is about the criteria and the weights, and the candidates have no part in it. `problem`
+    must have passed the checker and `problem_hash` is its content hash, as for `instantiate`.
+    """
+    draft = instantiate(problem, problem_hash, _PREVIEW_OPTIONS)
+    return carry_over(draft, previous, files)[1]

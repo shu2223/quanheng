@@ -371,6 +371,8 @@ export interface components {
          * @description The saved decision a new one can carry over from: the last complete one of the problem.
          */
         CarrySource: {
+            /** Carried */
+            carried: components["schemas"]["Carried"][];
             /** File At Hand */
             file_at_hand: boolean;
             /** Id */
@@ -608,6 +610,10 @@ export interface components {
         DecisionSummary: {
             /** Id */
             id: string;
+            /** Problem Title */
+            problem_title: string | null;
+            /** Problem Version */
+            problem_version: number | null;
             /** Title */
             title: string;
             /** Updated At */
@@ -870,6 +876,8 @@ export interface components {
             findings: components["schemas"]["Finding"][];
             /** Ok */
             ok: boolean;
+            /** Summary */
+            summary: string;
             /** Text */
             text: string;
             /** Title */

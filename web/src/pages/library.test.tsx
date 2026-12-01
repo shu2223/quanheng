@@ -22,6 +22,7 @@ function report(findings: S["Finding"][], extra: Partial<S["ProblemCheck"]> = {}
     findings,
     total: findings.length,
     text: `${findings.map((f) => f.rule).join("\n\n")}\n\n校验器的总结。`,
+    summary: "校验器的总结。",
     ...extra,
   };
 }
@@ -45,7 +46,7 @@ test("the first page has a group of problems and a group of decisions", async ()
     { ...summary, hash: "b".repeat(64), title: "买哪台二手手机？", author: "某个模型", version: 3, decisions: 0 },
   ]);
   vi.spyOn(api, "list").mockResolvedValue([
-    { id: "abcdef123456", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true },
+    { id: "abcdef123456", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
   ]);
   show("#/");
   const problems = (await screen.findByRole("heading", { name: "问题" })).closest("section")!;
@@ -388,7 +389,7 @@ test("deleting a decision brings the counts on the problem rows up to date", asy
     .mockResolvedValueOnce([{ ...summary, decisions: 1 }])
     .mockResolvedValue([{ ...summary, decisions: 0 }]);
   vi.spyOn(api, "list").mockResolvedValue([
-    { id: "abcdef123456", title: "租哪套", updated_at: "2026-11-01T00:00:00.000+00:00", valid: false },
+    { id: "abcdef123456", title: "租哪套", updated_at: "2026-11-01T00:00:00.000+00:00", valid: false, problem_title: null, problem_version: null },
   ]);
   vi.spyOn(api, "remove").mockResolvedValue();
   show("#/");
@@ -409,4 +410,48 @@ test("a decision file that cannot be read faithfully is not imported, and the pl
   expect(await screen.findByText("没有导入：这份决策文件里有 1 处权衡读不懂。")).toBeInTheDocument();
   expect(screen.getByText("problem")).toBeInTheDocument();
   expect(create).not.toHaveBeenCalled();
+});
+
+test("after a change of address the new page's title takes the focus and names the tab", async () => {
+  vi.spyOn(api, "problems").mockResolvedValue([summary]);
+  vi.spyOn(api, "problem").mockResolvedValue(detail);
+  show("#/");
+  await userEvent.click(await screen.findByText(summary.title));
+  const title = await screen.findByRole("heading", { level: 1, name: summary.title });
+  await waitFor(() => expect(title).toHaveFocus());
+  expect(document.title).toBe(`${summary.title} · 权衡`);
+});
+
+test("two problem files of one title are told apart by their identifiers", async () => {
+  vi.spyOn(api, "problems").mockResolvedValue([
+    summary,
+    { ...summary, hash: "b".repeat(64), id: "rent-one-room-tokyo-2" },
+    { ...summary, hash: "c".repeat(64), id: "other", title: "买哪台二手手机？" },
+  ]);
+  show("#/");
+  expect(await screen.findByText("rent-one-room-tokyo-2")).toBeInTheDocument();
+  expect(screen.getByText(summary.id)).toBeInTheDocument();
+  expect(screen.queryByText("other")).not.toBeInTheDocument(); // its title is its own
+});
+
+test("a screen reader is told what the check found in one sentence; the findings are not read out", async () => {
+  vi.spyOn(api, "checkProblem").mockResolvedValue(report([finding("P601", "error", "a.b")]));
+  show("#/import");
+  await userEvent.type(screen.getByLabelText("问题文件的全文"), "x");
+  await userEvent.click(screen.getByRole("button", { name: "校验" }));
+  await screen.findByText("P601 的说明");
+  const live = screen.getAllByRole("status").find((x) => x.classList.contains("visually-hidden"))!;
+  expect(live).toHaveTextContent("没有导入。校验器的总结。");
+  expect(screen.getByText("P601 的说明").closest('[aria-live], [role="alert"], [role="status"]')).toBeNull();
+});
+
+test("the message about a name typed twice is tied to the fields it is about", async () => {
+  vi.spyOn(api, "problem").mockResolvedValue(detail);
+  show(`#/p/${summary.hash}/new`);
+  await userEvent.type(await screen.findByLabelText("候选 1"), "甲");
+  await userEvent.type(screen.getByLabelText("候选 2"), "甲");
+  const message = screen.getByText(/甲/, { selector: ".field-error" });
+  for (const field of [screen.getByLabelText("候选 1"), screen.getByLabelText("候选 2")]) {
+    expect(field).toHaveAttribute("aria-describedby", message.id);
+  }
 });

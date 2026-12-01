@@ -17,11 +17,6 @@ export function sourcesAreOld(earliest: string | null, today: Date): boolean {
   return stale < now;
 }
 
-/** The closing sentence of a report as the checker prints it: its last paragraph. */
-export function reportSummary(text: string): string {
-  return text.trim().split("\n\n").at(-1) ?? "";
-}
-
 function onThisMachine(host: string): boolean {
   return (
     host === "localhost" ||
@@ -61,6 +56,25 @@ export function sourceOf(problem: ProblemFile | null, c: DraftCriterion): S["Pro
   // A file that says "levels" where the decision has numbers is not talking about this criterion.
   if (!source || (source.input.type === "levels") !== (c.levels !== null)) return null;
   return source;
+}
+
+/**
+ * The criterion of the problem file a criterion of a decision was made from, even after the
+ * person renamed it: by `from_problem` while it has one, otherwise by its id, which a decision
+ * made from a problem file takes from the file. Null when the file is not at hand or has no
+ * criterion of that id and kind.
+ */
+export function originalOf(problem: ProblemFile | null, c: DraftCriterion): S["ProblemCriterion"] | null {
+  if (problem === null) return null;
+  const id = c.from_problem ?? c.id;
+  const source = problem.criteria.find((x) => x.id === id);
+  if (!source || (source.input.type === "levels") !== (c.levels !== null)) return null;
+  return source;
+}
+
+/** The name and unit a criterion had in its problem file: what "back as it was" means. */
+export function originalText(source: S["ProblemCriterion"], c: DraftCriterion): { id: string; name: string; unit: string } {
+  return { id: source.id, name: source.name, unit: source.input.type === "number" ? source.input.unit : c.unit };
 }
 
 /**

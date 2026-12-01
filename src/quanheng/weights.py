@@ -6,7 +6,7 @@ from numpy.typing import NDArray
 from pydantic import Field, field_validator
 from scipy.special import ndtri
 
-from quanheng._base import Model
+from quanheng._base import Model, Number
 from quanheng.sampling import quantiles
 
 Certainty = Literal["fixed", "high", "medium", "low"]
@@ -31,7 +31,7 @@ class PairwiseResult(Model):
 
 
 class WeightSpec(Model):
-    values: dict[str, float]
+    values: dict[str, Number]
     certainty: Certainty = "medium"
     consistency_ratio: float | None = None
     pairwise: list[PairwiseJudgment] | None = None  # record only, never used in computation

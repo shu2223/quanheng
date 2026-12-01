@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, type ProblemFile } from "../api/client";
-import { forget, recall } from "../model/carried";
+import { forget, reasonInDraft, recall } from "../model/carried";
 import { damage, normalize, SCHEMA_VERSION, tooNew, type Draft, type Issue } from "../model/draft";
 import { go, type Step } from "../router";
-import { Loading, NavBar, saveBlob, Segmented } from "../ui";
+import { Loading, NavBar, PageTitle, saveBlob, Segmented, useTabTitle } from "../ui";
 import { zh } from "../zh";
 import { CarriedReport } from "./CarriedReport";
 import { ModelStep } from "./ModelStep";
@@ -14,6 +14,7 @@ import { WeightsStep } from "./WeightsStep";
 type SaveState = "saved" | "saving" | "error";
 
 const SAVE_DELAY_MS = 500;
+const RETRY_MS = 3000; // a save that failed is tried again after this, until one succeeds
 
 export type Update = (change: (d: Draft) => Draft) => void;
 /** Where the problem file of a decision stands: being fetched, at hand, no longer in the
@@ -44,6 +45,18 @@ export function Editor(props: { id: string; step: Step }) {
   const latest = useRef<Draft | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const chain = useRef<Promise<void>>(Promise.resolve());
+  // Whether the draft holds something the service has not saved yet. A failed save leaves it
+  // set, and the next try (on a timer, on leaving the page) saves the draft as it is then.
+  const dirty = useRef(false);
+  const mounted = useRef(true);
+  // The save to try again with: set from `flush` below, read only when a retry is due.
+  const flushRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -93,13 +106,24 @@ export function Editor(props: { id: string; step: Step }) {
     chain.current = chain.current.then(() =>
       api.save(props.id, snapshot).then(
         () => {
-          if (latest.current === snapshot) setSaveState("saved");
+          if (latest.current !== snapshot) return; // a newer draft is on its way
+          dirty.current = false;
+          setSaveState("saved");
         },
-        () => setSaveState("error"),
+        () => {
+          setSaveState("error");
+          // Tried again later, as long as the page is open; leaving it tries once more.
+          if (mounted.current && timer.current === undefined) {
+            timer.current = window.setTimeout(() => void flushRef.current(), RETRY_MS);
+          }
+        },
       ),
     );
     return chain.current;
   }, [props.id]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   const update: Update = useCallback(
     (change) => {
@@ -108,6 +132,7 @@ export function Editor(props: { id: string; step: Step }) {
       const next = change(current);
       if (next === current) return;
       latest.current = next;
+      dirty.current = true;
       setDraft(next);
       setSaveState("saving");
       window.clearTimeout(timer.current);
@@ -124,14 +149,16 @@ export function Editor(props: { id: string; step: Step }) {
 
   useEffect(() => {
     const beforeUnload = () => {
-      if (timer.current !== undefined) void flush();
+      if (dirty.current) void flush();
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
-      if (timer.current !== undefined) void flush();
+      if (dirty.current) void flush();
     };
   }, [flush]);
+
+  useTabTitle(draft ? draft.title.trim() || zh.untitled : null);
 
   const back = {
     label: zh.home,
@@ -156,7 +183,7 @@ export function Editor(props: { id: string; step: Step }) {
       <>
         <NavBar back={back} />
         <main className="page fade-in">
-          <h1 className="large-title">{zh.damagedTitle}</h1>
+          <PageTitle>{zh.damagedTitle}</PageTitle>
           <p className="lead">{zh.damagedLead}</p>
           <ul className="group lines" aria-label={zh.damagedWhere}>
             {damaged.map((place, i) => (
@@ -174,7 +201,7 @@ export function Editor(props: { id: string; step: Step }) {
     return (
       <>
         <NavBar back={back} />
-        <Loading label="" />
+        <Loading />
       </>
     );
   }
@@ -185,6 +212,7 @@ export function Editor(props: { id: string; step: Step }) {
         <NavBar back={back} />
         <CarriedReport
           report={carried}
+          reasonOf={reasonInDraft(draft)}
           onContinue={() => {
             forget(props.id);
             setCarried(null);

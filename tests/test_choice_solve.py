@@ -1,12 +1,17 @@
+import itertools
+
 import numpy
 import pytest
 import scipy
 from pydantic import ValidationError
 
 import quanheng
+from quanheng import zh
+from quanheng.choice.explain import explain_choice
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import Thresholds
 from quanheng.choice.solve import solve_choice
+from quanheng.errors import ScaleError
 
 
 def patched(model, fn):
@@ -136,3 +141,54 @@ def test_a_lead_that_is_the_same_in_every_sample(hand_dict):
     assert margin is not None and margin.p5 == pytest.approx(0.25) == margin.p95
     assert sum(margin.counts) == 10_000 and max(margin.counts) == 10_000
     assert len(margin.bin_edges) == 21 and margin.bin_edges[0] < 0.25 < margin.bin_edges[-1]
+
+
+# ---- 极端的数 ----
+
+
+def decided_by_light(model: ChoiceModel, good: float, a: float, b: float) -> ChoiceModel:
+    """The example with "light" made to carry the decision, its reference range 0 to `good`."""
+
+    def edit(d):
+        d["weights"].update(values={"rent": 1, "commute": 1, "light": 10, "size": 1})
+        d["weights"]["certainty"] = "fixed"
+        d["criteria"][2]["good"] = good
+        d["scores"]["a"]["light"] = a
+        d["scores"]["b"]["light"] = b
+
+    return patched(model, edit)
+
+
+def test_a_margin_too_wide_to_cut_into_bins_is_counted_as_the_one_value_it_is(rent_model):
+    # Every number within the limit; the leader is ahead by nearly 10^15 in every sample, and
+    # at that size twenty bins of the usual width are not numbers a float can tell apart.
+    model = decided_by_light(rent_model, good=1, a=1e15, b=0)
+    result = solve_choice(model, samples=1000)
+    assert result.verdict.winner == "a"
+    margin = result.margin
+    assert margin is not None and margin.counts[10] == sum(margin.counts) == 1000
+    edges = margin.bin_edges
+    assert len(edges) == 21 and all(x < y for x, y in itertools.pairwise(edges))
+    assert edges[0] < margin.p50 < edges[-1]
+    assert explain_choice(model, result)
+
+
+@pytest.mark.parametrize(
+    ("good", "a"),
+    [(5e-324, 6), (1e-300, 6), (0.5, 1e15), (1e-3, -1e13)],
+    ids=["the smallest float", "1e-300", "half a unit", "below bad"],
+)
+def test_a_value_too_far_from_its_reference_values_is_refused_with_the_reason(rent_model, good, a):
+    model = decided_by_light(rent_model, good=good, a=a, b=0)
+    with pytest.raises(ScaleError) as exc:
+        solve_choice(model)
+    assert exc.value.targets == ["scores.a.light"]
+    value = f"{a:,.0f}"
+    assert str(exc.value) == zh.SCORE_TOO_FAR.format(
+        option="A", criterion="采光", value=value, unit=" 分"
+    )
+
+
+def test_a_value_as_far_as_the_limit_is_computed(rent_model):
+    model = decided_by_light(rent_model, good=1, a=1e15, b=-1e15)
+    assert solve_choice(model, samples=1000).verdict.winner == "a"

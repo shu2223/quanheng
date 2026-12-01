@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ import pytest
 from quanheng.problem import limits
 from quanheng.problem.check import load_bytes
 from quanheng.problem.identity import content_hash
+from quanheng.server import problems
 from quanheng.server.problems import (
     NotCompliant,
     ProblemNotFound,
@@ -306,7 +308,134 @@ def test_nothing_is_left_behind_when_a_write_fails(
     def fail(*_: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(os, "replace", fail)
+    for name in ("replace", "link", "rename"):  # whichever puts the file in its place
+        monkeypatch.setattr(os, name, fail)
     with pytest.raises(OSError, match="disk full"):
         store.add(PHONE)
     assert list((tmp_path / "problems").iterdir()) == []
+
+
+# ---- 每次列出、打开、导入，不必把每份文件重新校验一遍 ----
+
+
+def counting_checks(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
+    """The bytes the store has the checker check, from now on."""
+    checked: list[bytes] = []
+    real = problems.load_bytes
+
+    def load(data: bytes) -> Any:
+        checked.append(data)
+        return real(data)
+
+    monkeypatch.setattr(problems, "load_bytes", load)
+    return checked
+
+
+def test_a_stored_file_is_checked_again_only_when_its_bytes_change(
+    store: ProblemStore,
+    tmp_path: Path,
+    problem_dict: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    checked = counting_checks(monkeypatch)
+    rent, _ = store.add(encode(problem_dict))
+    phone, _ = store.add(PHONE)
+    assert len(checked) == 2  # each import is checked once, the file it writes not again
+    checked.clear()
+    for _ in range(3):
+        assert {s.hash for s in store.list_all()} == {rent.hash, phone.hash}
+        assert store.get(rent.hash) == rent
+        assert store.add(PHONE) == (phone, False)
+    assert checked == [PHONE] * 3  # only what was sent to be imported
+
+    # Edited in place to the same length, its time put back: no longer what its name says.
+    path = tmp_path / "problems" / f"{rent.hash}.problem.json"
+    data, before = path.read_bytes(), path.stat()
+    edited = data.replace("比较几套".encode(), "对比几套".encode(), 1)
+    assert len(edited) == len(data) and edited != data
+    path.write_bytes(edited)
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert path.stat().st_size == before.st_size
+    assert path.stat().st_mtime_ns == before.st_mtime_ns
+    with pytest.raises(ProblemNotFound):
+        store.get(rent.hash)
+    assert [s.hash for s in store.list_all()] == [phone.hash]
+
+    # Put back as it was, it is there again; replaced by other bytes, or removed, it is not.
+    path.write_bytes(data)
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert store.get(rent.hash) == rent
+    (tmp_path / "other").write_bytes(PHONE)
+    os.replace(tmp_path / "other", path)
+    with pytest.raises(ProblemNotFound):
+        store.get(rent.hash)
+    path.unlink()
+    with pytest.raises(ProblemNotFound):
+        store.get(rent.hash)
+    assert [s.hash for s in store.list_all()] == [phone.hash]
+
+
+# ---- 同一份内容同时导入两次：先写成的算数 ----
+
+
+def test_of_two_imports_of_one_content_at_once_the_first_to_finish_is_kept(
+    tmp_path: Path, problem_dict: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two services on one data directory, or two requests at once: while the first is writing,
+    # the second writes the same content, laid out differently, and finishes first.
+    first, second = ProblemStore(tmp_path), ProblemStore(tmp_path)
+    mine, theirs = encode(problem_dict, indent=2), encode(problem_dict, indent=4)
+    real_fsync = os.fsync
+    meanwhile: list[tuple[Any, bool]] = []
+
+    def fsync(fd: int) -> None:
+        real_fsync(fd)
+        if not meanwhile and os.fstat(fd).st_size == len(mine):  # the first one's file
+            meanwhile.append(second.add(theirs))
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    stored, created = first.add(mine)
+    ((other, other_created),) = meanwhile
+    assert (other_created, created) == (True, False)  # exactly one of them made it
+    assert stored == other
+    path = tmp_path / "problems" / f"{stored.hash}.problem.json"
+    assert path.read_bytes() == theirs  # the bytes of the one that finished first
+    assert [p.name for p in path.parent.iterdir()] == [path.name]  # nothing else left
+
+
+# ---- 打开、列出、删除，认的是同一样东西 ----
+
+
+def test_what_cannot_be_opened_cannot_be_deleted_either(
+    store: ProblemStore, tmp_path: Path, problem_dict: dict[str, Any]
+) -> None:
+    # Under a hash name, but not a problem of the library: it is not there for any of them.
+    good, _ = store.add(encode(problem_dict))
+    folder = tmp_path / "problems"
+    (folder / f"{'b' * 64}.problem.json").write_text("{not json", encoding="utf-8")
+    (folder / f"{'c' * 64}.problem.json").write_bytes(PHONE)  # not the content its name says
+    (folder / f"{'f' * 64}.problem.json").mkdir()
+    names = ["b" * 64, "c" * 64, "f" * 64]
+    if sys.platform != "win32":  # making a symbolic link there needs rights users lack
+        # Compliant, and the content its name says, but kept somewhere else.
+        (tmp_path / "elsewhere.json").write_bytes(PHONE)
+        (folder / f"{hash_of(PHONE)}.problem.json").symlink_to(tmp_path / "elsewhere.json")
+        names.append(hash_of(PHONE))
+    before = files_under(tmp_path)
+    links = sorted(p.name for p in folder.iterdir() if p.is_symlink())
+
+    for name in names:
+        for call in (store.get, store.raw, store.delete):
+            with pytest.raises(ProblemNotFound):
+                call(name)
+    assert [s.hash for s in store.list_all()] == [good.hash]
+    assert files_under(tmp_path) == before  # nothing was moved
+    assert sorted(p.name for p in folder.iterdir() if p.is_symlink()) == links
+    assert not (tmp_path / "trash").exists()
+
+    # An import of the right content puts the file where the link was, and leaves the other
+    # file alone.
+    if sys.platform != "win32":
+        phone, created = store.add(PHONE)
+        assert created and not (folder / f"{phone.hash}.problem.json").is_symlink()
+        assert (tmp_path / "elsewhere.json").read_bytes() == PHONE

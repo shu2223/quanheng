@@ -547,56 +547,112 @@
     ],
     "problem_version": 1,
     "same_file": true,
-    "file_at_hand": true
+    "file_at_hand": true,
+    "carried": [
+      {
+        "target": "criteria.rent.bad",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“房租”的“差”：沿用上次确认的 110,000 日元/月"
+      },
+      {
+        "target": "criteria.rent.good",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“房租”的“好”：沿用上次确认的 70,000 日元/月"
+      },
+      {
+        "target": "criteria.commute.bad",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“通勤时间”的“差”：沿用上次确认的 60 分钟"
+      },
+      {
+        "target": "criteria.commute.good",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“通勤时间”的“好”：沿用上次确认的 20 分钟"
+      },
+      {
+        "target": "criteria.area.bad",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“面积”的“差”：沿用上次确认的 18 平方米"
+      },
+      {
+        "target": "criteria.area.good",
+        "carried": true,
+        "reason": "changed",
+        "text": "“面积”的“好”：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
+      },
+      {
+        "target": "criteria.light.level_order",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“采光”的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）和各档的分数（0、3、10）"
+      },
+      {
+        "target": "criteria.noise.level_order",
+        "carried": true,
+        "reason": "changed",
+        "text": "“安静程度”的档位：沿用上次你调整过的顺序（关窗也吵 → 关窗后安静 → 关窗后还听得到 → 开窗也安静）和各档的分数（0、3.333、6.667、10）"
+      },
+      {
+        "target": "weights",
+        "carried": true,
+        "reason": "weights",
+        "text": "权重：沿用上次你设定的权重和把握程度"
+      }
+    ]
   },
   "carried": [
     {
       "target": "criteria.rent.bad",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"房租\"的\"差\"：沿用上次确认的 110,000 日元/月"
+      "text": "“房租”的“差”：沿用上次确认的 110,000 日元/月"
     },
     {
       "target": "criteria.rent.good",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"房租\"的\"好\"：沿用上次确认的 70,000 日元/月"
+      "text": "“房租”的“好”：沿用上次确认的 70,000 日元/月"
     },
     {
       "target": "criteria.commute.bad",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"通勤时间\"的\"差\"：沿用上次确认的 60 分钟"
+      "text": "“通勤时间”的“差”：沿用上次确认的 60 分钟"
     },
     {
       "target": "criteria.commute.good",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"通勤时间\"的\"好\"：沿用上次确认的 20 分钟"
+      "text": "“通勤时间”的“好”：沿用上次确认的 20 分钟"
     },
     {
       "target": "criteria.area.bad",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"面积\"的\"差\"：沿用上次确认的 18 平方米"
+      "text": "“面积”的“差”：沿用上次确认的 18 平方米"
     },
     {
       "target": "criteria.area.good",
       "carried": true,
       "reason": "changed",
-      "text": "\"面积\"的\"好\"：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
+      "text": "“面积”的“好”：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
     },
     {
       "target": "criteria.light.level_order",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"采光\"的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）和各档的分数（0、3、10）"
+      "text": "“采光”的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）和各档的分数（0、3、10）"
     },
     {
       "target": "criteria.noise.level_order",
       "carried": true,
       "reason": "changed",
-      "text": "\"安静程度\"的档位：沿用上次你调整过的顺序（关窗也吵 → 关窗后安静 → 关窗后还听得到 → 开窗也安静）和各档的分数（0、3.333、6.667、10）"
+      "text": "“安静程度”的档位：沿用上次你调整过的顺序（关窗也吵 → 关窗后安静 → 关窗后还听得到 → 开窗也安静）和各档的分数（0、3.333、6.667、10）"
     },
     {
       "target": "weights",

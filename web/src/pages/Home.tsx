@@ -5,7 +5,7 @@ import { blankDraft, damage, SCHEMA_VERSION, tooNew, type Issue } from "../model
 import { fmtWhen } from "../model/format";
 import { sourcesAreOld } from "../model/problem";
 import { go } from "../router";
-import { ConfirmButton, Loading, NavBar, Section, useToast } from "../ui";
+import { ConfirmButton, Loading, NavBar, PageTitle, Section, useToast } from "../ui";
 import { zh } from "../zh";
 import { downloadKit } from "./problemParts";
 
@@ -14,7 +14,7 @@ interface Loaded {
   decisions: S["DecisionSummary"][];
 }
 
-function ProblemRow(props: { problem: S["ProblemSummary"]; today: Date }) {
+function ProblemRow(props: { problem: S["ProblemSummary"]; today: Date; showId: boolean }) {
   const p = props.problem;
   const old = sourcesAreOld(p.earliest_accessed, props.today);
   return (
@@ -30,6 +30,8 @@ function ProblemRow(props: { problem: S["ProblemSummary"]; today: Date }) {
             {zh.problemMeta(p.author, p.version)}
             {p.decisions > 0 && ` · ${zh.decisionsCount(p.decisions)}`}
           </span>
+          {/* Another file in the list has this title: the identifier tells them apart. */}
+          {props.showId && <span className="row-secondary id-inline">{p.id}</span>}
           {(old || p.same_version_other) && (
             <span className="badge-line">
               {p.same_version_other && <span className="badge badge-orange">{zh.badgeSameVersion}</span>}
@@ -109,10 +111,10 @@ export function Home() {
     <>
       <NavBar />
       <main className="page">
-        <h1 className="large-title">{zh.appName}</h1>
+        <PageTitle>{zh.appName}</PageTitle>
         <p className="lead">{zh.tagline}</p>
         {error && <div className="banner banner-red">{error}</div>}
-        {!loaded && !error && <Loading label="" />}
+        {!loaded && !error && <Loading />}
         {loaded && (
           <div className="fade-in">
             <Section title={zh.problemsTitle} lead={zh.problemsLead}>
@@ -134,7 +136,12 @@ export function Home() {
               ) : (
                 <ul className="group lines">
                   {loaded.problems.map((p) => (
-                    <ProblemRow key={p.hash} problem={p} today={now} />
+                    <ProblemRow
+                      key={p.hash}
+                      problem={p}
+                      today={now}
+                      showId={loaded.problems.some((q) => q.hash !== p.hash && q.title === p.title)}
+                    />
                   ))}
                 </ul>
               )}
@@ -201,6 +208,8 @@ export function Home() {
                           <span className="row-title">{d.title || zh.untitled}</span>
                           <span className="row-secondary">
                             {fmtWhen(d.updated_at, now, zh.justNow)}
+                            {d.problem_title !== null &&
+                              ` · ${d.problem_version !== null ? zh.fromProblemShort(d.problem_title, d.problem_version) : `出自“${d.problem_title}”`}`}
                             {!d.valid && ` · ${zh.unfinished}`}
                           </span>
                         </span>

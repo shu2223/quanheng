@@ -9,6 +9,7 @@ from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult, Thresholds
 from quanheng.choice.solve import solve_choice
 from quanheng.errors import PatchError
+from quanheng.io import validation_issues
 
 
 class PatchOp(Model):
@@ -61,6 +62,27 @@ def _arith(op: PatchOp, x: float) -> float:
     return _number(op)
 
 
+def _plain(x: float) -> str:
+    return f"{x:,.0f}" if x.is_integer() else f"{x:,}"
+
+
+def _as_said(numbers: list[float]) -> str:
+    """What a target holds, written as the explanation writes a value."""
+    if len(numbers) == 1:
+        return _plain(numbers[0])
+    if len(numbers) == 2:
+        return zh.RANGE_TEXT.format(low=_plain(numbers[0]), high=_plain(numbers[1]))
+    low, mode, high = (_plain(x) for x in numbers)
+    return zh.THREE_POINT_TEXT.format(low=low, mode=mode, high=high)
+
+
+def _changed(op: PatchOp, before: list[float], after: list[float]) -> Change:
+    """The change, unless it changes nothing: a comparison of a thing with itself is refused."""
+    if before == after:
+        raise PatchError(zh.PATCH_NO_CHANGE.format(target=op.target, now=_as_said(before)))
+    return Change.model_construct(target=op.target, before=before, after=after)
+
+
 def _numbers(value: dict[str, Any]) -> list[float]:
     kind = value["kind"]
     if kind == "exact":
@@ -90,9 +112,12 @@ def _patch_level(q: dict[str, Any], levels: list[dict[str, Any]], op: PatchOp) -
             zh.PATCH_LEVEL_UNKNOWN.format(target=op.target, level=op.level, levels=listed)
         )
     before, before_level = _numbers(q["value"]), q["level"]
+    if chosen["id"] == before_level:
+        held = zh.PATCH_LEVEL_ITEM.format(id=chosen["id"], label=chosen["label"])
+        raise PatchError(zh.PATCH_NO_CHANGE.format(target=op.target, now=held))
     q["value"] = {"kind": "exact", "value": chosen["score"]}
     q["level"] = chosen["id"]
-    return Change(
+    return Change.model_construct(
         target=op.target,
         before=before,
         after=_numbers(q["value"]),
@@ -111,7 +136,7 @@ def _patch_quantity(q: dict[str, Any], op: PatchOp) -> Change:
         for key in ("value", "low", "mode", "high"):
             if key in q["value"]:
                 q["value"][key] = _arith(op, q["value"][key])
-    return Change(target=op.target, before=before, after=_numbers(q["value"]))
+    return _changed(op, before, _numbers(q["value"]))
 
 
 def _patch_weight(data: dict[str, Any], criterion: str, op: PatchOp) -> Change:
@@ -125,9 +150,10 @@ def _patch_weight(data: dict[str, Any], criterion: str, op: PatchOp) -> Change:
     v = _arith(op, old)
     if not 0 <= v <= 1:
         raise PatchError(f"{op.target}: 调整后的权重 {v} 不在 0 到 1 之间")
+    change = _changed(op, [old], [v])
     k = (1 - v) / (1 - old)
     data["weights"]["values"] = {c: (v if c == criterion else x * k) for c, x in norm.items()}
-    return Change(target=op.target, before=[old], after=[v])
+    return change
 
 
 def _apply_one(data: dict[str, Any], op: PatchOp) -> Change:
@@ -158,17 +184,24 @@ def _apply_one(data: dict[str, Any], op: PatchOp) -> Change:
         c = constraints[int(index)]
         before = float(c["threshold"])
         c["threshold"] = _arith(op, before)
-        return Change(target=op.target, before=[before], after=[c["threshold"]])
+        return _changed(op, [before], [c["threshold"]])
     raise PatchError(f"不支持的目标: {op.target}")
 
 
 def apply_patch(model: ChoiceModel, ops: list[PatchOp]) -> tuple[ChoiceModel, list[Change]]:
+    """The model with the changes applied in order, and what each changed.
+
+    A change that changes nothing, at the point where it is applied, is refused. The changes
+    are checked as numbers only once the model they make is: what a change leaves may be no
+    number a decision holds (too large, or no longer a number), and the model says where.
+    """
     data = copy.deepcopy(model.model_dump())
+    pending = [_apply_one(data, op) for op in ops]
     try:
-        changes = [_apply_one(data, op) for op in ops]
-        return ChoiceModel.model_validate(data), changes
+        patched = ChoiceModel.model_validate(data)
     except ValidationError as exc:
-        raise PatchError(f"修改后的模型无效: {exc}") from exc
+        raise PatchError(zh.PATCH_INVALID, validation_issues(exc)) from exc
+    return patched, [Change.model_validate(change.model_dump()) for change in pending]
 
 
 def compare(

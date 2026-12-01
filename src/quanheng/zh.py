@@ -11,6 +11,8 @@ PATCH_LEVEL_ONLY = (
 )
 PATCH_LEVEL_UNKNOWN = "{target} 没有档位 {level}。可选的档位：{levels}"
 PATCH_NOT_LEVEL_CELL = "{target} 不是选了档位的格子，不能设为档位 {level}，请给一个数值"
+PATCH_INVALID = "改过之后的决策不成立，没有计算"
+PATCH_NO_CHANGE = "{target} 本来就是 {now}，这项修改什么也没有改变"
 
 # ---- 档位 ----
 LEVEL_NAMES = {
@@ -35,19 +37,19 @@ CENTRAL_DISAGREES = "注意：按中心值计算是 {option} 领先，与抽样�
 
 # ---- 翻盘点 ----
 TIPPING_TITLE = "什么会让结论翻转"
-TIPPING_SCORE = '{option} 的"{criterion}"{direction} {value}{unit}（你填的是 {stated}）'
-TIPPING_WEIGHT = '"{criterion}"的权重{direction} {value}（现在是 {current}）'
+TIPPING_SCORE = "{option} 的“{criterion}”{direction} {value}{unit}（你填的是 {stated}）"
+TIPPING_WEIGHT = "“{criterion}”的权重{direction} {value}（现在是 {current}）"
 TIPPING_SCORE_AT_CURRENT = (
-    '如果 {option} 的"{criterion}"确定就是 {value}{unit}（你填的中心值），结论就会翻转'
+    "如果 {option} 的“{criterion}”确定就是 {value}{unit}（你填的中心值），结论就会翻转"
 )
-TIPPING_WEIGHT_AT_CURRENT = '如果"{criterion}"的权重确定就是 {value}，结论就会翻转'
+TIPPING_WEIGHT_AT_CURRENT = "如果“{criterion}”的权重确定就是 {value}，结论就会翻转"
 TIPPING_MORE = "另有 {k} 个输入也会翻转结论，但临界值离你填的值更远"
 TIPPING_REST = "其余 {n} 个输入在参照范围内怎么变都不会翻转结论"
 TIPPING_NONE = "在参照范围内，任何单个输入怎么变都不会翻转结论"
 BELOW = "低于"
 ABOVE = "高于"
 TIPPING_LEVEL = (
-    '如果 {option} 的"{criterion}"是"{level}"{beyond}，结论就会翻转（你选的是"{current}"）'
+    "如果 {option} 的“{criterion}”是“{level}”{beyond}，结论就会翻转（你选的是“{current}”）"
 )
 OR_WORSE = "或更差"
 OR_BETTER = "或更好"
@@ -55,53 +57,53 @@ OR_BETTER = "或更好"
 # ---- 信息 ----
 INFO_TITLE = "最值得补的信息"
 INFO_SCORE = (
-    '{option} 的"{criterion}"：在你给的范围低端时 {leader} 的胜出率是 {low}，高端时是 {high}'
+    "{option} 的“{criterion}”：在你给的范围低端时 {leader} 的胜出率是 {low}，高端时是 {high}"
 )
-INFO_WEIGHT = '"{criterion}"有多重要：权重偏低时 {leader} 的胜出率是 {low}，偏高时是 {high}'
+INFO_WEIGHT = "“{criterion}”有多重要：权重偏低时 {leader} 的胜出率是 {low}，偏高时是 {high}"
 INFO_NONE = "没有哪一个输入单独弄准后会明显改变把握。"
 
 # ---- 注意 ----
-OUTSIDE_ANCHORS = '注意：{option} 的"{criterion}"超出了你设的参照范围。'
+OUTSIDE_ANCHORS = "注意：{option} 的“{criterion}”超出了你设的参照范围。"
 POOR_CONSISTENCY_NOTE = "注意：两两比较的结果前后不够一致，权重的波动已放大。"
 
 # ---- 约束差距 ----
 GAP_TITLE = "放宽哪条约束最容易得到可行方案"
-GAP_LINE = '"{criterion}" {op} {threshold}：最接近的是 {option}，还差 {gap}{unit}'
+GAP_LINE = "“{criterion}” {op} {threshold}：最接近的是 {option}，还差 {gap}{unit}"
 GAP_LINE_CENTRAL_MET = (
-    '"{criterion}" {op} {threshold}：按中心值 {option} 能满足，但抽样中多数情况下不满足'
+    "“{criterion}” {op} {threshold}：按中心值 {option} 能满足，但抽样中多数情况下不满足"
 )
 
 # ---- 假设 ----
 ASSUMPTIONS_TITLE = "这次计算的假设"
 ASSUMPTION_LINES = (
     "各个不确定的输入相互独立",
-    '数值按"差"和"好"两个参照值线性换算成分数',
+    "数值按“差”和“好”两个参照值线性换算成分数",
     "只给了范围的输入，范围内每个值同样可能",
     "给了最可能值的输入，越靠近最可能值越可能",
     "权重按你选的把握程度上下浮动",
 )
 
 ASSUMPTION_LEVEL_SCORES = "分档准则各档的分数是你设定的偏好，没改过的按等距计算"
-ASSUMPTION_DEPENDENCY = '"{a}"和"{b}"有关联，计算时仍按相互独立处理。问题文件作者的说明：{note}'
+ASSUMPTION_DEPENDENCY = "“{a}”和“{b}”有关联，计算时仍按相互独立处理。问题文件作者的说明：{note}"
 
 # ---- 参照值的来历 ----
 ORIGINS_TITLE = "参照值的来历"
 SIDE_NAMES = {"bad": "差", "good": "好"}
 ORIGIN_ANCHOR = {
-    "confirmed": '"{criterion}"的"{side}"是 {value}{unit}：问题文件的建议，你已确认',
+    "confirmed": "“{criterion}”的“{side}”是 {value}{unit}：问题文件的建议，你已确认",
     "changed": (
-        '"{criterion}"的"{side}"是 {value}{unit}：你改过，问题文件建议的是 {suggested}{unit}'
+        "“{criterion}”的“{side}”是 {value}{unit}：你改过，问题文件建议的是 {suggested}{unit}"
     ),
-    "unconfirmed": '"{criterion}"的"{side}"是 {value}{unit}：问题文件的建议，尚未确认',
+    "unconfirmed": "“{criterion}”的“{side}”是 {value}{unit}：问题文件的建议，尚未确认",
 }
 ORIGIN_ORDER = {
-    "confirmed": '"{criterion}"的档位从差到好是 {order}：问题文件的建议，你已确认',
-    "changed": '"{criterion}"的档位从差到好是 {order}：你调整过，问题文件建议的是 {suggested}',
-    "unconfirmed": '"{criterion}"的档位从差到好是 {order}：问题文件的建议，尚未确认',
+    "confirmed": "“{criterion}”的档位从差到好是 {order}：问题文件的建议，你已确认",
+    "changed": "“{criterion}”的档位从差到好是 {order}：你调整过，问题文件建议的是 {suggested}",
+    "unconfirmed": "“{criterion}”的档位从差到好是 {order}：问题文件的建议，尚未确认",
 }
 LEVEL_ARROW = " → "
 ORIGIN_REASON = "理由：{reason}"
-ORIGIN_QUOTE = '引文（未经核实）："{text}"——{source}'
+ORIGIN_QUOTE = "引文（未经核实）：“{text}”——{source}"
 ORIGIN_QUOTE_SOURCE = "{title}（{details}）"
 ORIGIN_QUOTE_ACCESSED = "{date} 查阅"
 LIST_COMMA = "，"
@@ -121,9 +123,9 @@ RANGE_TEXT = "{low}–{high}"
 THREE_POINT_TEXT = "{low}–{high}，最可能 {mode}"
 
 # ---- 假设追问 ----
-WHATIF_SCORE_TARGET = '{option} 的"{criterion}"'
-WHATIF_WEIGHT_TARGET = '"{criterion}"的权重'
-WHATIF_CONSTRAINT_TARGET = '"{criterion}"的门槛'
+WHATIF_SCORE_TARGET = "{option} 的“{criterion}”"
+WHATIF_WEIGHT_TARGET = "“{criterion}”的权重"
+WHATIF_CONSTRAINT_TARGET = "“{criterion}”的门槛"
 WHATIF_CHANGE = "{target}：{before} → {after}"
 WHATIF_BEFORE = "之前：{verdict}"
 WHATIF_AFTER = "之后：{verdict}"
@@ -155,6 +157,13 @@ UNCONFIRMED_SUGGESTIONS_HEADER = (
     "核对之后把它的 state 改为 confirmed；scores 开头的是数值，把 confirmed 改为 true）："
 )
 ERROR_PREFIX = "错误："
+
+# ---- 数的大小 ----
+NUMBER_TOO_LARGE = "这个数太大了：决策里的数，绝对值不能超过 10 的 15 次方（1,000,000,000,000,000）"
+SCORE_TOO_FAR = (
+    "{option} 的“{criterion}”是 {value}{unit}，离两个参照值太远："
+    "比“差”到“好”这段距离的 10 的 15 次方倍还远，没法换算成分数。请检查这个数和两个参照值的单位"
+)
 
 # ---- 决策文件第 2 版 ----
 SCHEMA_TOO_NEW = (
@@ -217,24 +226,25 @@ KIT_WRITTEN = "编写套件已写入 {directory}，共 {count} 个文件。从 A
 
 # ---- 沿用上次的（设计 9.7）----
 CARRY_ANCHOR = {
-    "confirmed": '"{criterion}"的"{side}"：沿用上次确认的 {value}{unit}',
+    "confirmed": "“{criterion}”的“{side}”：沿用上次确认的 {value}{unit}",
     "changed": (
-        '"{criterion}"的"{side}"：沿用上次你改成的 {value}{unit}'
+        "“{criterion}”的“{side}”：沿用上次你改成的 {value}{unit}"
         "（问题文件建议的是 {suggested}{unit}）"
     ),
 }
 CARRY_ORDER = {
-    "confirmed": '"{criterion}"的档位：沿用上次确认的顺序（{order}）和各档的分数（{scores}）',
-    "changed": '"{criterion}"的档位：沿用上次你调整过的顺序（{order}）和各档的分数（{scores}）',
+    "confirmed": "“{criterion}”的档位：沿用上次确认的顺序（{order}）和各档的分数（{scores}）",
+    "changed": "“{criterion}”的档位：沿用上次你调整过的顺序（{order}）和各档的分数（{scores}）",
 }
 CARRY_SCORES_COMMA = "、"
 CARRY_NAMES_COMMA = "、"
+CARRY_NAME = "“{name}”"
 CARRY_WEIGHTS = "权重：沿用上次你设定的权重和把握程度"
 CARRY_WEIGHTS_PAIRWISE = "权重：沿用上次你设定的权重和把握程度，连同两两比较的记录"
 CARRY_LEVELS_THEN = "（上次问题文件给的是 {order}）"
-NOT_CARRIED_CRITERION = '"{criterion}"没有沿用，要重新确认：{why}'
-NOT_CARRIED_ANCHOR = '"{criterion}"的"{side}"没有沿用，要重新确认：{why}'
-NOT_CARRIED_ORDER = '"{criterion}"的档位顺序没有沿用，要重新确认：{why}'
+NOT_CARRIED_CRITERION = "“{criterion}”没有沿用，要重新确认：{why}"
+NOT_CARRIED_ANCHOR = "“{criterion}”的“{side}”没有沿用，要重新确认：{why}"
+NOT_CARRIED_ORDER = "“{criterion}”的档位顺序没有沿用，要重新确认：{why}"
 NOT_CARRIED_WEIGHTS = "权重没有沿用，从默认值开始：{why}"
 CARRY_THEN_UNIT = "，单位是 {unit}"
 CARRY_WHY = {
@@ -243,7 +253,7 @@ CARRY_WHY = {
     ),
     "ambiguous": "上次的决策里有不止一条准则对应它，分不清该沿用哪一条",
     "kind_differs": "它的填法和上次不同（一次是填数值，一次是选档位）",
-    "text_differs": '它的名称或单位和上次不同（上次叫"{then_name}"{unit}）',
+    "text_differs": "它的名称或单位和上次不同（上次叫“{then_name}”{unit}）",
     "notes_differ": (
         "问题文件对它的说明和上次不同（定义、为什么要比、怎么取数，或者某一档的说明）"
     ),
@@ -284,13 +294,21 @@ SERVE_DEV_NEEDS_TOKEN = (
 SERVE_STORAGE_ERROR = "读写数据目录时出错：{error}"
 API_FORBIDDEN = "拒绝访问：只接受来自本机权衡页面的请求"
 API_NOT_FOUND = "找不到这个决策"
+API_DECISION_UNREADABLE = (
+    "这份决策的文件里有编码不对的字符，没法打开。它不是权衡存下的，多半是用别的工具改过。"
+    "可以删掉它，或者另存一份新的盖过它"
+)
 API_STORAGE = (
     "读写数据目录时出错，这一步没有完成。请检查存放决策和问题文件的目录能不能写、"
     "磁盘有没有满，然后再试一次"
 )
 API_UNENCODABLE = "内容里有无法保存的字符（编码不对），请重新输入"
 API_TOO_LARGE = "决策内容太大，超过了 {limit} 字节"
+API_BODY_TOO_LARGE = "请求的内容太大：不能超过 {limit} 字节"
+API_NO_SUCH_ROUTE = "没有这个接口"
+API_METHOD_NOT_ALLOWED = "这个接口不接受 {method} 请求"
 API_INVALID = "内容有误"
+API_SCALE = "有的数离它的两个参照值太远，没法换算成分数，没有计算"
 API_UNCONFIRMED = "还有未确认的数值，引擎拒绝计算"
 API_UNCONFIRMED_SUGGESTIONS = (
     "还有未确认的内容，引擎拒绝计算。问题文件建议的参照值和档位顺序要逐条确认"
@@ -312,6 +330,7 @@ UI_NOT_BUILT_BODY = (
     "接口已经可以使用。"
 )
 API_RESCALE_UNKNOWN = "权重里没有准则 {criterion}"
-API_RESCALE_EQUAL = '锚点的"差"和"好"不能相等'
+API_RESCALE_EQUAL = "锚点的“差”和“好”不能相等"
 API_RESCALE_NEGATIVE = "权重必须是非负数，且合计大于 0"
-API_RESCALE_FLIPPED = '锚点方向反了："好"必须留在"差"的同一侧，权重无法按原来的比例换算'
+API_RESCALE_TOO_FAR = "新旧两组参照值的间距差得太悬殊，权重没法按原来的比例换算"
+API_RESCALE_FLIPPED = "锚点方向反了：“好”必须留在“差”的同一侧，权重无法按原来的比例换算"

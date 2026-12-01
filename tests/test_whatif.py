@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from quanheng import zh
 from quanheng.choice.evaluate import draw
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import PatchError, UnconfirmedInputError
@@ -88,6 +89,57 @@ def test_invalid_patches(rent_model, target, kind, value):
 def test_collapsing_range_is_a_patch_error(rent_model):
     with pytest.raises(PatchError):
         apply_patch(rent_model, [op("scores.a.commute", "shift", 1e20)])
+
+
+@pytest.mark.parametrize(
+    ("change", "places"),
+    [
+        (
+            op("scores.a.commute", "shift", 1e20),
+            ["scores.a.commute.value.range.low", "scores.a.commute.value.range.high"],
+        ),
+        (op("scores.a.size", "scale", 1e308), ["scores.a.size.value.exact.value"]),
+        (op("constraints.0.threshold", "scale", 1e300), ["constraints.0.threshold"]),
+        (op("scores.a.rent", "scale", 1e308), ["scores.a.rent.value.exact.value"]),  # infinity
+    ],
+)
+def test_a_patch_that_breaks_the_model_says_where_and_why_in_chinese(rent_model, change, places):
+    with pytest.raises(PatchError) as exc:
+        apply_patch(rent_model, [change])
+    assert exc.value.message == zh.PATCH_INVALID
+    assert exc.value.issues == [(place, zh.NUMBER_TOO_LARGE) for place in places]
+    lines = [f"{place}：{zh.NUMBER_TOO_LARGE}" for place in places]
+    assert str(exc.value) == "\n".join([zh.PATCH_INVALID, *lines])
+    assert "validation error" not in str(exc.value) and "pydantic" not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("change", "now"),
+    [
+        (op("scores.a.rent", "set", 78000), "78,000"),
+        (op("scores.a.rent", "scale", 1), "78,000"),
+        (op("scores.a.commute", "shift", 0), "25–35"),
+        (op("scores.b.light", "scale", 1), "4–7，最可能 5"),
+        (op("weights.rent", "set", 0.3), "0.3"),
+        (op("constraints.0.threshold", "set", 85000), "85,000"),
+    ],
+)
+def test_a_change_that_changes_nothing_is_refused(rent_model, change, now):
+    # "78,000 → 78,000" compares nothing with nothing; it is more likely a slip than a question.
+    with pytest.raises(PatchError) as exc:
+        apply_patch(rent_model, [change])
+    assert str(exc.value) == zh.PATCH_NO_CHANGE.format(target=change.target, now=now)
+
+
+def test_changes_that_undo_each_other_are_each_a_change(rent_model):
+    patched, changes = apply_patch(
+        rent_model, [op("scores.a.rent", "scale", 2), op("scores.a.rent", "set", 78000)]
+    )
+    assert patched == rent_model
+    assert [(c.before, c.after) for c in changes] == [
+        ([78000.0], [156000.0]),
+        ([156000.0], [78000.0]),
+    ]
 
 
 def test_weight_patch_needs_other_criteria(hand_model):

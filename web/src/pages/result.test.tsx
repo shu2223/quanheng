@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import example from "../../../examples/rent-a-or-b.json";
 import rooms from "../../../examples/rent-three-rooms.json";
 import solved from "../../../tests/data/interface/rent-three-rooms.solve.json";
-import { api, type ChoiceModel, type S } from "../api/client";
+import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
 import { normalize, toModel } from "../model/draft";
 import { ToastProvider } from "../ui";
 import { forgetResults, levelsOfTarget, opReady, patchOf, ResultStep } from "./ResultStep";
@@ -129,7 +129,7 @@ test("choosing a target by hand swaps the number field for a level select, and b
 test("a number is still tried just past its tipping point", async () => {
   vi.spyOn(api, "solve").mockResolvedValue(response);
   render(<ResultStep draft={draft} edit={() => {}} />);
-  const first = (await screen.findByText(/河畔 的"通勤时间"低于 50.44 分钟/)).closest("li")!;
+  const first = (await screen.findByText(/河畔 的“通勤时间”低于 50.44 分钟/)).closest("li")!;
   await userEvent.click(within(first).getByRole("button", { name: "试一试" }));
   const section = screen.getByRole("heading", { name: "如果……会怎样？" }).closest("section")!;
   expect(within(section).getByLabelText("改哪个")).toHaveValue("scores.o3.commute");
@@ -146,14 +146,14 @@ test("the page says that the scores of levels are outside these analyses, and wh
 
   // Every sentence here is the engine's: the assumptions, with each dependency …
   expect(screen.getByText("分档准则各档的分数是你设定的偏好，没改过的按等距计算")).toBeInTheDocument();
-  expect(screen.getByText(/"房租"和"采光"有关联，计算时仍按相互独立处理。问题文件作者的说明：/)).toBeInTheDocument();
+  expect(screen.getByText(/“房租”和“采光”有关联，计算时仍按相互独立处理。问题文件作者的说明：/)).toBeInTheDocument();
   // … and where each reference value came from, with its reason and its unverified quotes.
   const origins = screen.getByText("参照值的来历").closest("details")!;
-  expect(within(origins).getByText('"房租"的"差"是 110,000 日元/月：问题文件的建议，你已确认')).toBeInTheDocument();
-  expect(within(origins).getByText('"面积"的"好"是 35 平方米：你改过，问题文件建议的是 30 平方米')).toBeInTheDocument();
+  expect(within(origins).getByText('“房租”的“差”是 110,000 日元/月：问题文件的建议，你已确认')).toBeInTheDocument();
+  expect(within(origins).getByText('“面积”的“好”是 35 平方米：你改过，问题文件建议的是 30 平方米')).toBeInTheDocument();
   expect(within(origins).getByText("理由：接近常见范围的上端。")).toBeInTheDocument();
   expect(within(origins).getAllByText(/^引文（未经核实）：/).length).toBeGreaterThan(0);
-  expect(within(origins).getByText(/"采光"的档位从差到好是 白天也要开灯 → 阴天要开灯 → 全天明亮/)).toBeInTheDocument();
+  expect(within(origins).getByText(/“采光”的档位从差到好是 白天也要开灯 → 阴天要开灯 → 全天明亮/)).toBeInTheDocument();
   expect(screen.getByText(/问题文件 rent-one-room-tokyo 第 1 版$/)).toBeInTheDocument();
 });
 
@@ -188,4 +188,18 @@ test("one test's result does not stand in for another's", async () => {
   render(<ResultStep draft={draft} edit={() => {}} />);
   await waitFor(() => expect(solve).toHaveBeenCalled());
   expect(screen.queryByRole("heading", { name: "如果……会怎样？" })).not.toBeInTheDocument();
+});
+
+test("a refusal names the places it is about", async () => {
+  vi.spyOn(api, "solve").mockRejectedValue(
+    new ApiFailure(400, {
+      code: "invalid",
+      message: "有数值离它的参照值太远，算不出有意义的结果",
+      issues: [{ loc: "scores.o1.rent", message: "离参照范围超过 10^15 倍" }],
+    }),
+  );
+  render(<ResultStep draft={draft} edit={() => {}} />);
+  expect(await screen.findByText("有数值离它的参照值太远，算不出有意义的结果")).toBeInTheDocument();
+  expect(screen.getByText("scores.o1.rent")).toBeInTheDocument();
+  expect(screen.getByText(/离参照范围超过 10\^15 倍/)).toBeInTheDocument();
 });

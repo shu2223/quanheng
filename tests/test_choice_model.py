@@ -5,7 +5,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from quanheng import zh
 from quanheng.choice.model import ChoiceModel
+from quanheng.io import validation_issues
 
 
 def test_example_and_hand_model_load(rent_model: ChoiceModel, hand_model: ChoiceModel) -> None:
@@ -63,3 +65,70 @@ def test_cross_field_errors_name_the_place(
 ) -> None:
     with pytest.raises(ValidationError, match=message.replace(".", r"\.")):
         ChoiceModel.model_validate(mutate(hand_dict, fn))
+
+
+# ---- 数的大小：和问题文件一样，绝对值不超过 10 的 15 次方 ----
+
+BEYOND = {
+    "just over": 1e15 + 1,
+    "just under": -(1e15 + 1),
+    "1e308": 1e308,
+    "-1e308": -1e308,
+    "the largest float": 1.7976931348623157e308,
+    "no float at all": 10**400,
+    "nor this": -(10**400),
+}
+
+
+def wide(x: float) -> list[float]:
+    return [min(x, 0), max(x, 0)]
+
+
+def three_point(x: float) -> list[float]:
+    return [min(x, 0), 0, max(x, 1)]
+
+
+@pytest.mark.parametrize("x", BEYOND.values(), ids=BEYOND.keys())
+@pytest.mark.parametrize(
+    ("place", "fn"),
+    [
+        ("criteria.0.bad", lambda d, x: d["criteria"][0].update(bad=x)),
+        ("criteria.1.good", lambda d, x: d["criteria"][1].update(good=x)),
+        ("scores.a.rent", lambda d, x: d["scores"]["a"].update(rent=x)),
+        ("scores.a.commute", lambda d, x: d["scores"]["a"].update(commute=wide(x))),
+        ("scores.b.commute", lambda d, x: d["scores"]["b"].update(commute=three_point(x))),
+        (
+            "constraints.0.threshold",
+            lambda d, x: d.update(constraints=[{"criterion": "rent", "op": "<=", "threshold": x}]),
+        ),
+        ("weights.values.rent", lambda d, x: d["weights"]["values"].update(rent=abs(x))),
+    ],
+)
+def test_a_number_beyond_the_limit_is_refused_where_it_is(
+    hand_dict: dict[str, Any], place: str, fn: Callable[..., object], x: float
+) -> None:
+    data = copy.deepcopy(hand_dict)
+    fn(data, x)
+    with pytest.raises(ValidationError) as exc:
+        ChoiceModel.model_validate(data)
+    issues = validation_issues(exc.value)
+    assert any(loc.startswith(place) for loc, _ in issues), issues
+    assert {message for _, message in issues} == {zh.NUMBER_TOO_LARGE}
+
+
+def test_a_suggested_reference_value_beyond_the_limit_is_refused(
+    levels_dict: dict[str, Any],
+) -> None:
+    levels_dict["criteria"][0]["anchors"]["good"]["suggested"] = 1e300
+    levels_dict["criteria"][0]["anchors"]["good"]["state"] = "changed"
+    with pytest.raises(ValidationError) as exc:
+        ChoiceModel.model_validate(levels_dict)
+    assert [m for _, m in validation_issues(exc.value)] == [zh.NUMBER_TOO_LARGE]
+
+
+def test_numbers_at_the_limit_are_taken(hand_dict: dict[str, Any]) -> None:
+    hand_dict["criteria"][0].update(bad=1e15, good=-1e15)
+    hand_dict["scores"]["a"]["rent"] = [-1e15, 1e15]
+    hand_dict["weights"]["values"]["rent"] = 1e15
+    model = ChoiceModel.model_validate(hand_dict)
+    assert model.criteria[0].bad == 1e15

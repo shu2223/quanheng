@@ -5,7 +5,6 @@ import { normalize, removeCriterion, setCriterionText } from "./draft";
 import {
   farOutside,
   optionNames,
-  reportSummary,
   sourceOf,
   sourcesAreOld,
   suggestedConstraints,
@@ -29,12 +28,6 @@ test("sources are old once the earliest was looked up more than twelve months ag
   expect(sourcesAreOld("2025-12-01", new Date(2026, 11, 1, 23, 59))).toBe(false);
   expect(sourcesAreOld("2024-02-29", new Date(2025, 2, 1))).toBe(false);
   expect(sourcesAreOld("2024-02-29", new Date(2025, 2, 2))).toBe(true);
-});
-
-test("the summary of a report is its last paragraph", () => {
-  const text = "P601 错误 a.b\n  说明\n  改法：改\n\n1 个错误。文件不合规。改完请再校验一次。";
-  expect(reportSummary(text)).toBe("1 个错误。文件不合规。改完请再校验一次。");
-  expect(reportSummary("没有错误，也没有提醒。")).toBe("没有错误，也没有提醒。");
 });
 
 test("only web addresses become links, as the browser will read them", () => {

@@ -547,62 +547,118 @@
     ],
     "problem_version": 1,
     "same_file": false,
-    "file_at_hand": true
+    "file_at_hand": true,
+    "carried": [
+      {
+        "target": "criteria.rent.bad",
+        "carried": false,
+        "reason": "suggestion_differs",
+        "text": "“房租”的“差”没有沿用，要重新确认：问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月"
+      },
+      {
+        "target": "criteria.rent.good",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“房租”的“好”：沿用上次确认的 70,000 日元/月"
+      },
+      {
+        "target": "criteria.commute.bad",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“通勤时间”的“差”：沿用上次确认的 60 分钟"
+      },
+      {
+        "target": "criteria.commute.good",
+        "carried": false,
+        "reason": "basis_differs",
+        "text": "“通勤时间”的“好”没有沿用，要重新确认：问题文件这次给的依据和上次不同"
+      },
+      {
+        "target": "criteria.area.bad",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“面积”的“差”：沿用上次确认的 18 平方米"
+      },
+      {
+        "target": "criteria.area.good",
+        "carried": true,
+        "reason": "changed",
+        "text": "“面积”的“好”：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
+      },
+      {
+        "target": "criteria.light.level_order",
+        "carried": true,
+        "reason": "confirmed",
+        "text": "“采光”的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）和各档的分数（0、3、10）"
+      },
+      {
+        "target": "criteria.noise.level_order",
+        "carried": false,
+        "reason": "level_names_differ",
+        "text": "“安静程度”的档位顺序没有沿用，要重新确认：有档位的名称和上次不同"
+      },
+      {
+        "target": "weights",
+        "carried": false,
+        "reason": "scales_differ",
+        "text": "权重没有沿用，从默认值开始：“房租”、“安静程度”和上次不完全一样（参照值、档位、名称、单位或问题文件的说明有不同），而权重是照上次的设的"
+      }
+    ]
   },
   "carried": [
     {
       "target": "criteria.rent.bad",
       "carried": false,
       "reason": "suggestion_differs",
-      "text": "\"房租\"的\"差\"没有沿用，要重新确认：问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月"
+      "text": "“房租”的“差”没有沿用，要重新确认：问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月"
     },
     {
       "target": "criteria.rent.good",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"房租\"的\"好\"：沿用上次确认的 70,000 日元/月"
+      "text": "“房租”的“好”：沿用上次确认的 70,000 日元/月"
     },
     {
       "target": "criteria.commute.bad",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"通勤时间\"的\"差\"：沿用上次确认的 60 分钟"
+      "text": "“通勤时间”的“差”：沿用上次确认的 60 分钟"
     },
     {
       "target": "criteria.commute.good",
       "carried": false,
       "reason": "basis_differs",
-      "text": "\"通勤时间\"的\"好\"没有沿用，要重新确认：问题文件这次给的依据和上次不同"
+      "text": "“通勤时间”的“好”没有沿用，要重新确认：问题文件这次给的依据和上次不同"
     },
     {
       "target": "criteria.area.bad",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"面积\"的\"差\"：沿用上次确认的 18 平方米"
+      "text": "“面积”的“差”：沿用上次确认的 18 平方米"
     },
     {
       "target": "criteria.area.good",
       "carried": true,
       "reason": "changed",
-      "text": "\"面积\"的\"好\"：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
+      "text": "“面积”的“好”：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）"
     },
     {
       "target": "criteria.light.level_order",
       "carried": true,
       "reason": "confirmed",
-      "text": "\"采光\"的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）和各档的分数（0、3、10）"
+      "text": "“采光”的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）和各档的分数（0、3、10）"
     },
     {
       "target": "criteria.noise.level_order",
       "carried": false,
       "reason": "level_names_differ",
-      "text": "\"安静程度\"的档位顺序没有沿用，要重新确认：有档位的名称和上次不同"
+      "text": "“安静程度”的档位顺序没有沿用，要重新确认：有档位的名称和上次不同"
     },
     {
       "target": "weights",
       "carried": false,
       "reason": "scales_differ",
-      "text": "权重没有沿用，从默认值开始：\"房租\"、\"安静程度\"和上次不完全一样（参照值、档位、名称、单位或问题文件的说明有不同），而权重是照上次的设的"
+      "text": "权重没有沿用，从默认值开始：“房租”、“安静程度”和上次不完全一样（参照值、档位、名称、单位或问题文件的说明有不同），而权重是照上次的设的"
     }
   ]
 }

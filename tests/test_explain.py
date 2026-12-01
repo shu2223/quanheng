@@ -49,8 +49,8 @@ def test_hand_model_text(hand_model):
     assert "在你给出的范围和偏好之内成立，不代表事后一定更好。" in lines
     assert "为什么是 A（按中心值计算，A 相对 B 的各项贡献）" in lines
     assert "  通勤 +0.25" in lines
-    assert '  · B 的"通勤"低于 40 分钟（你填的是 50）' in lines
-    assert '  · "房租"的权重高于 0.67（现在是 0.50）' in lines
+    assert "  · B 的“通勤”低于 40 分钟（你填的是 50）" in lines
+    assert "  · “房租”的权重高于 0.67（现在是 0.50）" in lines
     assert "  · 其余 1 个输入在参照范围内怎么变都不会翻转结论" in lines
     assert "  没有哪一个输入单独弄准后会明显改变把握。" in lines
     assert "  · 各个不确定的输入相互独立" in lines
@@ -60,8 +60,8 @@ def test_hand_model_text(hand_model):
 def test_example_text(rent_model):
     text = explain_choice(rent_model, solve_choice(rent_model))
     assert "倾向 A　A 在 81% 的情况下胜出（±0.8%）" in text
-    assert '  · B 的"通勤"低于 41.11 分钟（你填的是 40–55）' in text
-    assert '  1. B 的"通勤"：在你给的范围低端时 A 的胜出率是' in text
+    assert "  · B 的“通勤”低于 41.11 分钟（你填的是 40–55）" in text
+    assert "  1. B 的“通勤”：在你给的范围低端时 A 的胜出率是" in text
     assert "rent" not in text and "commute" not in text  # 不出现内部标识
 
 
@@ -83,8 +83,8 @@ def test_no_hidden_line_when_all_flips_are_shown(hand_model):
 def test_flip_at_the_central_value_has_no_direction():
     m = _single([0, 0, 10], 2)
     lines = explain_choice(m, solve_choice(m)).splitlines()
-    assert '  · 如果 A 的"项"确定就是 0（你填的中心值），结论就会翻转' in lines
-    assert not any('A 的"项"高于' in line or 'A 的"项"低于' in line for line in lines)
+    assert "  · 如果 A 的“项”确定就是 0（你填的中心值），结论就会翻转" in lines
+    assert not any("A 的“项”高于" in line or "A 的“项”低于" in line for line in lines)
 
 
 def test_flip_at_the_central_value_with_unit_and_weight(hand_model):
@@ -108,8 +108,8 @@ def test_flip_at_the_central_value_with_unit_and_weight(hand_model):
     lines = explain_choice(
         hand_model, result.model_copy(update={"tipping_points": at_current})
     ).splitlines()
-    assert '  · 如果 A 的"房租"确定就是 70,000 日元/月（你填的中心值），结论就会翻转' in lines
-    assert '  · 如果"房租"的权重确定就是 0.50，结论就会翻转' in lines
+    assert "  · 如果 A 的“房租”确定就是 70,000 日元/月（你填的中心值），结论就会翻转" in lines
+    assert "  · 如果“房租”的权重确定就是 0.50，结论就会翻转" in lines
 
 
 def test_verdict_does_not_round_up_onto_the_clear_threshold():
@@ -171,7 +171,7 @@ def test_mostly_infeasible_text(hand_model):
     m = ChoiceModel.model_validate(data)
     text = explain_choice(m, solve_choice(m))
     assert "多数情况下没有可行方案　100% 的情况下没有任何候选满足全部硬约束" in text
-    assert '  · "房租" <= 50,000：最接近的是 B，还差 10,000 日元/月' in text
+    assert "  · “房租” <= 50,000：最接近的是 B，还差 10,000 日元/月" in text
     assert "什么会让结论翻转" not in text and "为什么是" not in text
 
 
@@ -190,14 +190,14 @@ def test_constraint_met_at_central_values_but_not_in_most_samples():
     assert r.verdict.level == "mostly_infeasible"
     assert (r.constraint_gaps[0].nearest_option, r.constraint_gaps[0].gap) == ("a", 0.0)
     lines = explain_choice(m, r).splitlines()
-    assert '  · "项" >= 5：按中心值 A 能满足，但抽样中多数情况下不满足' in lines
+    assert "  · “项” >= 5：按中心值 A 能满足，但抽样中多数情况下不满足" in lines
     assert not any("还差" in line for line in lines)
 
 
 def test_whatif_text(hand_model):
     r = compare(hand_model, [PatchOp(target="weights.rent", op="set", value=0.8)])
     lines = explain_whatif(hand_model, r).splitlines()
-    assert lines[0] == '"房租"的权重：0.50 → 0.80'
+    assert lines[0] == "“房租”的权重：0.50 → 0.80"
     assert lines[1] == "之前：明确 A　A 在 100% 的情况下胜出（±0.0%）"
     assert lines[2] == "之后：明确 B　B 在 100% 的情况下胜出（±0.0%）"
     assert lines[-1] == "结论翻转了。"
@@ -239,7 +239,7 @@ def test_central_disagrees_text():
 def test_outside_anchors_text(hand_dict):
     m = _model(hand_dict, lambda d: d["scores"]["a"].update(rent=95000))
     lines = explain_choice(m, solve_choice(m)).splitlines()
-    assert '注意：A 的"房租"超出了你设的参照范围。' in lines
+    assert "注意：A 的“房租”超出了你设的参照范围。" in lines
 
 
 def test_poor_consistency_text(hand_dict):
@@ -257,7 +257,7 @@ def test_pinning_into_nothing_feasible_is_listed_as_a_flip(hand_dict):
 
     m = _model(hand_dict, edit)
     lines = explain_choice(m, solve_choice(m)).splitlines()
-    assert '  · A 的"房租"高于 85,000 日元/月（你填的是 78,000）' in lines
+    assert "  · A 的“房租”高于 85,000 日元/月（你填的是 78,000）" in lines
     # A 的房租、B 的房租会翻转；A 的通勤、B 的通勤、两条权重不会
     assert "  · 其余 4 个输入在参照范围内怎么变都不会翻转结论" in lines
 

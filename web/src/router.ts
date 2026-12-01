@@ -55,6 +55,18 @@ export function href(route: Route): string {
   return `#/d/${encodeURIComponent(route.id)}/${route.step}`;
 }
 
+// Whether the address changed since a page last took note of it. The first page shown is not
+// reached by a change, so it does not take the focus from wherever the browser put it.
+let moved = false;
+if (typeof window !== "undefined") window.addEventListener("hashchange", () => (moved = true));
+
+/** True once after each change of address: the page that answers it may take the focus. */
+export function takeNavigation(): boolean {
+  const was = moved;
+  moved = false;
+  return was;
+}
+
 export function go(route: Route): void {
   window.location.hash = href(route);
 }

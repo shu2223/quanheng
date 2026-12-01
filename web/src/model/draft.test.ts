@@ -18,7 +18,6 @@ import {
   confirmAnchors,
   confirmOrder,
   damage,
-  evenlySpaced,
   issues,
   moveLevel,
   normalize,
@@ -37,11 +36,18 @@ import {
   unconfirmed,
   type Draft,
   type DraftCriterion,
+  type DraftLevel,
   type SuggestedAnchor,
   type SuggestedOrder,
 } from "./draft";
 
 const FILES = "../../../tests/data/interface";
+
+/** Whether every level sits at an equal step from its neighbours, as a new decision starts. */
+function evenlySpaced(levels: DraftLevel[]): boolean {
+  const steps = levels.length - 1;
+  return levels.every((l, i) => Math.abs(l.score - (10 * i) / steps) < 1e-9);
+}
 
 /** What a file holds once it is written and read again. */
 function saved(x: unknown): unknown {
@@ -781,4 +787,19 @@ test("a conversion worked out before a criterion was added or removed does not r
   expect(kept.weights.values.rent! / kept.weights.values.area!).toBeCloseTo(40 / 15);
   // A conversion also ends what the pairwise comparison said about consistency.
   expect(rescaleWeights({ ...before, weights: { ...before.weights, consistency_ratio: 0.2 } }, answer).weights.consistency_ratio).toBeNull();
+});
+
+test("a criterion renamed back to the file's name and unit stands for the file's criterion again", () => {
+  const original = { id: "rent", name: criterion(fresh(), "rent").name, unit: criterion(fresh(), "rent").unit };
+  const slip = setCriterionText(fresh(), "rent", { name: `${original.name}x` }, original);
+  expect(criterion(slip, "rent").from_problem).toBeNull();
+  const back = setCriterionText(slip, "rent", { name: original.name }, original);
+  expect(criterion(back, "rent").from_problem).toBe("rent");
+  // Only exactly back: the same name in another unit is still the person's own.
+  const unit = setCriterionText(back, "rent", { unit: "美元" }, original);
+  expect(criterion(unit, "rent").from_problem).toBeNull();
+  // Without the file at hand nothing is restored.
+  expect(criterion(setCriterionText(slip, "rent", { name: original.name }), "rent").from_problem).toBeNull();
+  // The marks of the reference values are never touched by a rename.
+  expect(criterion(back, "rent").anchors).toEqual(criterion(fresh(), "rent").anchors);
 });

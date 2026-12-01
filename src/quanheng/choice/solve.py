@@ -110,12 +110,17 @@ def _margin_histogram(diff: NDArray[np.float64]) -> tuple[NDArray[np.intp], NDAr
 
     When the leader is ahead by the same amount in every sample (two options a level apart
     on every criterion, say), the margins differ by rounding noise only: a range too narrow
-    to cut into bins. They are then counted as the one value they are.
+    to cut into bins. They are then counted as the one value they are, in the middle of
+    bins one unit wide in all, as NumPy lays out a single value. Far from zero, edges that
+    close are one and the same float; there the bins are made as wide as it takes.
     """
     try:
         return np.histogram(diff, bins=MARGIN_BINS)
     except ValueError:
-        return np.histogram(np.full_like(diff, float(np.median(diff))), bins=MARGIN_BINS)
+        middle = float(np.median(diff))
+        half = max(0.5, abs(middle) * 1e-9)
+        same = np.full_like(diff, middle)
+        return np.histogram(same, bins=MARGIN_BINS, range=(middle - half, middle + half))
 
 
 def solve_choice(

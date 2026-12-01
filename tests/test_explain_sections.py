@@ -49,7 +49,7 @@ def test_tipping_and_info_items_name_their_inputs(rent_model):
     flips = [t.target for t in result.tipping_points if t.flips_at is not None]
     assert [line.target for line in e.tipping.items] == flips[: len(e.tipping.items)]
     assert [line.target for line in e.info.items] == [i.target for i in result.info_values][:3]
-    assert e.tipping.items[0].text.startswith('"通勤"的权重')
+    assert e.tipping.items[0].text.startswith("“通勤”的权重")
 
 
 def test_infeasible_has_gaps_and_no_why(hand_model):
@@ -60,13 +60,13 @@ def test_infeasible_has_gaps_and_no_why(hand_model):
     assert e.why is None and e.tipping is None and e.info is None
     assert e.gaps is not None
     assert [line.target for line in e.gaps.items] == ["constraints.0.threshold"]
-    assert e.gaps.items[0].text == '"房租" <= 50,000：最接近的是 B，还差 10,000 日元/月'
+    assert e.gaps.items[0].text == "“房租” <= 50,000：最接近的是 B，还差 10,000 日元/月"
 
 
 def test_whatif_sections_match_the_text(hand_model):
     w = compare(hand_model, [PatchOp(target="scores.a.rent", op="scale", value=1.2)])
     e = explain_whatif_sections(hand_model, w)
     text = explain_whatif(hand_model, w)
-    assert e.changes == ['A 的"房租"：70,000 → 84,000']
+    assert e.changes == ["A 的“房租”：70,000 → 84,000"]
     for sentence in [*e.changes, e.before, e.after, e.flipped]:
         assert sentence in text

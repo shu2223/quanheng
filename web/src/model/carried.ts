@@ -4,7 +4,8 @@
 // it. So it is kept here, by the decision's id, and the decision's own page shows it before
 // anything else: also when the person had left the form before the answer came, and after a
 // reload. It lasts as long as this tab does.
-import type { S } from "../api/client";
+import type { ProblemFile, S } from "../api/client";
+import type { Draft } from "./draft";
 
 export interface CarriedReport {
   from: S["CarrySource"];
@@ -79,4 +80,34 @@ export function forget(id: string): void {
   } catch {
     // Nothing was kept there.
   }
+}
+
+/** The criterion and side an item is about, when it is about one reference value. */
+function anchorOf(target: string): { criterion: string; side: "bad" | "good" } | null {
+  const match = /^criteria\.([^.]+)\.(bad|good)$/.exec(target);
+  return match ? { criterion: match[1]!, side: match[2] as "bad" | "good" } : null;
+}
+
+export type ReasonOf = (target: string) => string | null;
+
+/**
+ * The reason the problem file gives for the reference value an item is about, as the decision
+ * keeps it. A carried value is one whose suggestion and reason are what they were when the
+ * person confirmed them, so this is the reason they agreed to then.
+ */
+export function reasonInDraft(draft: Draft): ReasonOf {
+  return (target) => {
+    const at = anchorOf(target);
+    const origin = at ? draft.criteria.find((c) => c.id === at.criterion)?.anchors?.[at.side] : null;
+    return origin && origin.origin === "problem" ? origin.basis.reason : null;
+  };
+}
+
+/** The same, read from the problem file a new decision is about to be made from. */
+export function reasonInProblem(problem: ProblemFile): ReasonOf {
+  return (target) => {
+    const at = anchorOf(target);
+    const criterion = at ? problem.criteria.find((c) => c.id === at.criterion) : undefined;
+    return criterion && criterion.input.type === "number" ? criterion.input[at!.side].basis.reason : null;
+  };
 }

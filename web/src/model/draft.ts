@@ -794,12 +794,21 @@ export function removeCriterion(d: Draft, id: string): Draft {
 /**
  * Rename a criterion, or change its unit. A criterion that came from a problem file becomes
  * the person's own with that: the file's definition was written for the name and unit it gave.
+ * Given `original`, the name and unit the file gave, a criterion that is back at exactly those
+ * stands for the file's criterion again, so a slip of the keyboard can be undone.
  */
-export function setCriterionText(d: Draft, id: string, patch: { name?: string; unit?: string }): Draft {
+export function setCriterionText(
+  d: Draft,
+  id: string,
+  patch: { name?: string; unit?: string },
+  original?: { id: string; name: string; unit: string } | null,
+): Draft {
   return mapCriterion(d, id, (c) => {
     const next = { ...c, ...patch };
     const changed = next.name !== c.name || next.unit !== c.unit;
-    return changed ? { ...next, from_problem: null } : c;
+    if (!changed) return c;
+    const back = original != null && next.name === original.name && next.unit === original.unit;
+    return { ...next, from_problem: back ? original.id : null };
   });
 }
 
@@ -921,12 +930,6 @@ export function setLevelScore(d: Draft, id: string, levelId: string, score: numb
     const clamped = Math.min(Math.max(score, levels[i - 1]!.score), levels[i + 1]!.score);
     return { ...c, levels: levels.map((l, j) => (j === i ? { ...l, score: clamped } : l)) };
   });
-}
-
-/** Whether every level sits at an equal step from its neighbours, as a new decision starts. */
-export function evenlySpaced(levels: DraftLevel[]): boolean {
-  const steps = levels.length - 1;
-  return levels.every((l, i) => Math.abs(l.score - (LEVEL_GOOD * i) / steps) < 1e-9);
 }
 
 /** Choose a level for a cell: the cell then holds that level's score. */

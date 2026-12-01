@@ -6,18 +6,31 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
+from starlette.routing import Match, Mount
+from starlette.types import Scope
 
 import quanheng
 from quanheng import zh
-from quanheng.errors import PatchError, UnconfirmedInputError
+from quanheng.errors import PatchError, ScaleError, UnconfirmedInputError
 from quanheng.server.api import Refused, router
+from quanheng.server.body import BodyLimit
 from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
 from quanheng.server.security import LocalOnly
-from quanheng.server.store import MAX_BYTES, DecisionStore, NotFound, TooLarge, Unencodable
+from quanheng.server.store import (
+    MAX_BYTES,
+    DecisionStore,
+    NotFound,
+    TooLarge,
+    Unencodable,
+    Unreadable,
+)
 
 STATIC_DIR = Path(__file__).parent / "static"
 TOKEN_PLACEHOLDER = "__QUANHENG_TOKEN__"
@@ -52,8 +65,26 @@ class Settings:
     static_dir: Path = field(default=STATIC_DIR)
 
 
-def _error(status: int, error: ApiError) -> JSONResponse:
-    return JSONResponse(error.model_dump(mode="json"), status_code=status)
+def _error(status: int, error: ApiError, headers: dict[str, str] | None = None) -> JSONResponse:
+    return JSONResponse(error.model_dump(mode="json"), status_code=status, headers=headers)
+
+
+def _under_api(path: str) -> bool:
+    return path == "/api" or path.startswith("/api/")
+
+
+class _Pages(Mount):
+    """The built interface at "/", for every path but those under ``/api``.
+
+    Mounted at "/", the files would answer every path, those under ``/api`` included: a
+    route asked with the wrong method would be looked for as a file. Under ``/api`` there
+    are routes only, and what none of them answers is said like every other error there.
+    """
+
+    def matches(self, scope: Scope) -> tuple[Match, Scope]:
+        if _under_api(scope.get("path", "")):
+            return Match.NONE, {}
+        return super().matches(scope)
 
 
 def _not_built_page() -> str:
@@ -98,11 +129,25 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.exception_handler(PatchError)
     async def _patch(_: Request, exc: PatchError) -> JSONResponse:
-        return _error(400, ApiError(code="patch", message=str(exc)))
+        issues = [Issue(loc=loc, message=message) for loc, message in exc.issues]
+        return _error(400, ApiError(code="patch", message=exc.message, issues=issues))
+
+    @app.exception_handler(ScaleError)
+    async def _scale(_: Request, exc: ScaleError) -> JSONResponse:
+        issues = [
+            Issue(loc=target, message=message)
+            for target, message in zip(exc.targets, exc.messages, strict=True)
+        ]
+        return _error(400, ApiError(code="invalid", message=zh.API_SCALE, issues=issues))
 
     @app.exception_handler(NotFound)
     async def _not_found(_: Request, exc: NotFound) -> JSONResponse:
         return _error(404, ApiError(code="not_found", message=zh.API_NOT_FOUND))
+
+    @app.exception_handler(Unreadable)
+    async def _unreadable(_: Request, exc: Unreadable) -> JSONResponse:
+        # The file is there, so it is not "not found"; what is in it cannot be shown as it is.
+        return _error(409, ApiError(code="unreadable", message=zh.API_DECISION_UNREADABLE))
 
     @app.exception_handler(ProblemNotFound)
     async def _problem_not_found(_: Request, exc: ProblemNotFound) -> JSONResponse:
@@ -124,6 +169,29 @@ def create_app(settings: Settings) -> FastAPI:
         # which file it was is said where the service was started.
         print(zh.SERVE_STORAGE_ERROR.format(error=exc), file=sys.stderr, flush=True)
         return _error(500, ApiError(code="storage", message=zh.API_STORAGE))
+
+    def allowed(path: str) -> str:
+        """The methods the routes at this path answer, as the Allow header lists them."""
+        methods = {
+            method
+            for route in router.routes
+            if isinstance(route, APIRoute) and route.path_regex.fullmatch(path)
+            for method in route.methods or ()
+        }
+        return ", ".join(sorted(methods))
+
+    @app.exception_handler(HTTPException)
+    async def _http(request: Request, exc: HTTPException) -> Response:
+        path = request.scope.get("path", "")
+        if not _under_api(path):
+            return await http_exception_handler(request, exc)
+        if exc.status_code == 404:
+            return _error(404, ApiError(code="not_found", message=zh.API_NO_SUCH_ROUTE))
+        if exc.status_code == 405:
+            message = zh.API_METHOD_NOT_ALLOWED.format(method=request.method)
+            error = ApiError(code="method_not_allowed", message=message)
+            return _error(405, error, headers={"Allow": allowed(path)})
+        return _error(exc.status_code, ApiError(code="invalid", message=zh.API_INVALID))
 
     @app.exception_handler(RequestValidationError)
     async def _invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -149,7 +217,11 @@ def create_app(settings: Settings) -> FastAPI:
         return HTMLResponse(page.replace(TOKEN_PLACEHOLDER, settings.token), headers=PAGE_HEADERS)
 
     if settings.static_dir.is_dir():
-        app.mount("/", StaticFiles(directory=settings.static_dir), name="static")
+        app.router.routes.append(
+            _Pages("/", app=StaticFiles(directory=settings.static_dir), name="static")
+        )
 
+    # The last one added is the first to see a request: the access checks come before all.
+    app.add_middleware(BodyLimit)
     app.add_middleware(LocalOnly, token=settings.token, allowed_origins=settings.allowed_origins)
     return app

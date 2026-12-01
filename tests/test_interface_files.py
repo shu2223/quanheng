@@ -258,7 +258,7 @@ def test_the_result_page_data_is_what_the_service_answers(
     assert sentences.tipping is not None
     (line,) = sentences.tipping.items
     assert line == Line(
-        text='如果 樱台 的"安静程度"是"关窗后还听得到"或更差，结论就会翻转（你选的是"关窗后安静"）',
+        text="如果 樱台 的“安静程度”是“关窗后还听得到”或更差，结论就会翻转（你选的是“关窗后安静”）",
         target="scores.o1.noise",
     )
     answer["level_line"] = line.model_dump()

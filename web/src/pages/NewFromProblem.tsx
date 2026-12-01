@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
-import { remember } from "../model/carried";
+import { reasonInProblem, remember } from "../model/carried";
 import { fmtDayTime } from "../model/format";
 import { OPTION_LIMITS, optionNames } from "../model/problem";
 import { go } from "../router";
-import { Loading, NavBar, Section, Switch } from "../ui";
+import { Loading, NavBar, PageTitle, Section, Switch } from "../ui";
 import { zh } from "../zh";
+import { CarriedLines } from "./CarriedReport";
 import { Captioned, Prose } from "./problemParts";
 
 /** A saved decision as the form names it, and as the request to carry over from it does. */
@@ -25,6 +26,7 @@ export function NewFromProblem(props: { hash: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const carryNote = useId();
+  const duplicateNote = useId();
   const back = () => go({ page: "problem", hash: props.hash, view: "page" });
   const here = useRef(true); // false once the person has left this page
   useEffect(() => {
@@ -100,7 +102,7 @@ export function NewFromProblem(props: { hash: string }) {
     return (
       <>
         {nav}
-        <Loading label="" />
+        <Loading />
       </>
     );
   }
@@ -110,7 +112,7 @@ export function NewFromProblem(props: { hash: string }) {
     <>
       {nav}
       <main className="page fade-in">
-        <h1 className="large-title">{zh.createDecision}</h1>
+        <PageTitle>{zh.createDecision}</PageTitle>
         <p className="lead">{zh.newFromProblemLead(problem.title)}</p>
 
         <Section title={zh.options} footer={zh.candidatesFooter(OPTION_LIMITS.min, OPTION_LIMITS.max)}>
@@ -139,10 +141,16 @@ export function NewFromProblem(props: { hash: string }) {
                   value={name}
                   autoFocus={i === 0}
                   aria-invalid={duplicate !== null && name.trim() === duplicate}
+                  aria-describedby={duplicate !== null && name.trim() === duplicate ? duplicateNote : undefined}
                   onChange={(e) => setTyped(typed.map((x, j) => (j === i ? e.target.value : x)))}
                 />
                 {typed.length > OPTION_LIMITS.min && (
-                  <button type="button" className="remove-btn" onClick={() => setTyped(typed.filter((_, j) => j !== i))}>
+                  <button
+                    type="button"
+                    className="remove-btn"
+                    aria-label={zh.removeOption(name.trim() || zh.optionPlaceholder(i + 1))}
+                    onClick={() => setTyped(typed.filter((_, j) => j !== i))}
+                  >
                     {zh.remove}
                   </button>
                 )}
@@ -158,7 +166,11 @@ export function NewFromProblem(props: { hash: string }) {
             {/* Enter in a name field submits: the form needs a submit control of its own. */}
             <button type="submit" hidden />
           </form>
-          {duplicate !== null && <div className="field-error field-error-inset">{zh.duplicateName(duplicate)}</div>}
+          {duplicate !== null && (
+            <div className="field-error field-error-inset" id={duplicateNote}>
+              {zh.duplicateName(duplicate)}
+            </div>
+          )}
         </Section>
 
         {source && (
@@ -189,7 +201,39 @@ export function NewFromProblem(props: { hash: string }) {
                   disabled={busy || !source.file_at_hand}
                 />
               </label>
+              {source.file_at_hand && (
+                <div className="row-block">
+                  <div className="row-secondary">
+                    {zh.carryPreview(
+                      source.carried.filter((item) => item.carried).length,
+                      source.carried.filter((item) => !item.carried).length,
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
+            {/* What switching it on would do, item by item, before anything is made: the same
+                list the decision's page shows afterwards. */}
+            {carry && (
+              <div className="carry-preview">
+                <div className="caption caption-inset">
+                  {zh.willCarry(source.carried.filter((item) => item.carried).length)}
+                </div>
+                <CarriedLines
+                  items={source.carried.filter((item) => item.carried)}
+                  reasonOf={reasonInProblem(problem)}
+                  empty={zh.carriedNone}
+                />
+                {source.carried.some((item) => !item.carried) && (
+                  <>
+                    <div className="caption caption-inset">
+                      {zh.willNotCarry(source.carried.filter((item) => !item.carried).length)}
+                    </div>
+                    <CarriedLines items={source.carried.filter((item) => !item.carried)} reasonOf={reasonInProblem(problem)} />
+                  </>
+                )}
+              </div>
+            )}
           </Section>
         )}
 

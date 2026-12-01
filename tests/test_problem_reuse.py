@@ -8,7 +8,8 @@ exactly what they confirmed last time; whatever differs stays waiting.
 import copy
 import json
 import random
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, get_args
 
@@ -23,7 +24,14 @@ from quanheng.problem.check import load_bytes
 from quanheng.problem.identity import content_hash
 from quanheng.problem.instantiate import instantiate
 from quanheng.problem.model import ProblemFile
-from quanheng.problem.reuse import Carried, Reason, carry_over, complete, pick_previous
+from quanheng.problem.reuse import (
+    Carried,
+    Reason,
+    carry_over,
+    complete,
+    pick_previous,
+    preview,
+)
 
 Edit = Callable[[dict[str, Any]], None]
 
@@ -34,9 +42,40 @@ def loaded(problem: dict[str, Any]) -> ProblemFile:
     return file
 
 
+# The fresh drafts made below, by id, with the problem file each was made from.
+DRAFTED: dict[int, tuple[DecisionDraft, ProblemFile]] = {}
+
+
 def draft_of(problem: dict[str, Any], names: tuple[str, ...] = ("甲", "乙")) -> DecisionDraft:
     file = loaded(problem)
-    return instantiate(file, content_hash(file), list(names))
+    draft = instantiate(file, content_hash(file), list(names))
+    DRAFTED[id(draft)] = (draft, file)
+    return draft
+
+
+@pytest.fixture(autouse=True)
+def every_list_is_the_one_shown_beforehand(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Wherever a test below carries over into a fresh draft, its list is the preview's.
+
+    The problem's page shows `preview` before the user agrees and before any candidate is
+    named; the decision made then lists what `carry_over` did. In every case these tests
+    make, the two are one list.
+    """
+    real = carry_over
+
+    def checked(
+        draft: DecisionDraft, previous: ChoiceModel, files: Iterable[ProblemFile] = ()
+    ) -> tuple[DecisionDraft, list[Carried]]:
+        files = list(files)
+        result = real(draft, previous, files)
+        made = DRAFTED.get(id(draft))
+        if made is not None and made[0] is draft:
+            assert preview(made[1], content_hash(made[1]), previous, files) == result[1]
+        return result
+
+    monkeypatch.setattr(sys.modules[__name__], "carry_over", checked)
+    yield
+    DRAFTED.clear()
 
 
 def carry(
@@ -163,9 +202,9 @@ def test_same_content_carries_everything_the_user_settled(problem_dict: dict[str
     assert [o.name for o in draft.options] == ["丙", "丁", "戊"]
     assert len(missing(draft)) == 6
     assert [item.text for item in carried] == [
-        '"房租"的"差"：沿用上次确认的 110,000 日元/月',
-        '"房租"的"好"：沿用上次确认的 70,000 日元/月',
-        '"采光"的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）'
+        "“房租”的“差”：沿用上次确认的 110,000 日元/月",
+        "“房租”的“好”：沿用上次确认的 70,000 日元/月",
+        "“采光”的档位：沿用上次确认的顺序（白天也要开灯 → 阴天要开灯 → 全天明亮）"
         "和各档的分数（0、3、10）",
         "权重：沿用上次你设定的权重和把握程度",
     ]
@@ -194,11 +233,11 @@ def test_a_changed_suggestion_waits_and_the_other_side_is_judged_on_its_own(
     assert draft.weights == draft_of(newer).weights
     said = by_target(carried)
     assert said["criteria.rent.bad"].text == (
-        '"房租"的"差"没有沿用，要重新确认：'
+        "“房租”的“差”没有沿用，要重新确认："
         "问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月"
     )
     assert said["weights"].text == (
-        '权重没有沿用，从默认值开始："房租"和上次不完全一样'
+        "权重没有沿用，从默认值开始：“房租”和上次不完全一样"
         "（参照值、档位、名称、单位或问题文件的说明有不同），而权重是照上次的设的"
     )
 
@@ -220,7 +259,7 @@ def test_changed_levels_wait_and_start_from_equal_steps(problem_dict: dict[str, 
     assert states(draft)["criteria.light.level_order"] == "unconfirmed"
     assert draft.criteria[1] == draft_of(newer).criteria[1]  # equal steps, nothing of last time
     assert by_target(carried)["criteria.light.level_order"].text == (
-        '"采光"的档位顺序没有沿用，要重新确认：'
+        "“采光”的档位顺序没有沿用，要重新确认："
         "档位和上次不同（上次问题文件给的是 白天也要开灯 → 阴天要开灯 → 全天明亮）"
     )
 
@@ -376,7 +415,7 @@ def test_a_value_the_user_changed_last_time_arrives_as_changed(
     assert rent.anchors.good.suggested == 70000.0  # type: ignore[union-attr]
     assert outcome(carried)["criteria.rent.good"] == (True, "changed")
     assert by_target(carried)["criteria.rent.good"].text == (
-        '"房租"的"好"：沿用上次你改成的 65,000 日元/月（问题文件建议的是 70,000 日元/月）'
+        "“房租”的“好”：沿用上次你改成的 65,000 日元/月（问题文件建议的是 70,000 日元/月）"
     )
 
 
@@ -485,7 +524,7 @@ def test_a_criterion_the_user_renamed_is_their_own_and_gives_nothing(
     }
     assert draft.criteria[0] == draft_of(problem_dict).criteria[0]
     assert by_target(carried)["criteria.rent"].text == (
-        '"房租"没有沿用，要重新确认：上次的决策里没有这条出自问题文件的准则'
+        "“房租”没有沿用，要重新确认：上次的决策里没有这条出自问题文件的准则"
         "（它是这次新加的，或者上次被删掉了、改过名称或单位）"
     )
 
@@ -587,7 +626,7 @@ def test_a_criterion_the_file_now_defines_differently_gives_nothing(
     }
     assert draft.criteria[0] == draft_of(newer).criteria[0]
     assert by_target(carried)["criteria.rent"].text == (
-        '"房租"没有沿用，要重新确认：问题文件对它的说明和上次不同'
+        "“房租”没有沿用，要重新确认：问题文件对它的说明和上次不同"
         "（定义、为什么要比、怎么取数，或者某一档的说明）"
     )
 
@@ -665,7 +704,7 @@ def test_without_the_file_of_last_time_nothing_of_another_file_is_carried(
         assert outcome(carried) == nothing
         assert draft == draft_of(newer)
     assert by_target(carried)["criteria.rent"].text == (
-        '"房租"没有沿用，要重新确认：上次用的是这个问题的另一份文件，'
+        "“房租”没有沿用，要重新确认：上次用的是这个问题的另一份文件，"
         "那份文件已经不在问题库里，没法知道它对这条准则的说明有没有变"
     )
     # With both at hand everything comes along; and the same file needs neither.
@@ -701,7 +740,7 @@ def test_an_order_the_user_moved_arrives_as_they_left_it(problem_dict: dict[str,
     assert light.level_order.suggested == ["dark", "fair", "bright"]
     assert outcome(carried)["criteria.light.level_order"] == (True, "changed")
     assert by_target(carried)["criteria.light.level_order"].text == (
-        '"采光"的档位：沿用上次你调整过的顺序（阴天要开灯 → 白天也要开灯 → 全天明亮）'
+        "“采光”的档位：沿用上次你调整过的顺序（阴天要开灯 → 白天也要开灯 → 全天明亮）"
         "和各档的分数（0、4、10）"
     )
 
@@ -784,13 +823,13 @@ def test_one_side_alone_is_not_carried_when_it_would_turn_the_scale_round(
     if moved_to == 90000.0:
         assert (said.carried, said.reason) == (False, "would_equal")
         assert said.text == (
-            '"房租"的"好"没有沿用，要重新确认：上次你把它改成了 90,000 日元/月，'
+            "“房租”的“好”没有沿用，要重新确认：上次你把它改成了 90,000 日元/月，"
             "这次另一个参照值也是 90,000 日元/月，两个值一样，就分不出好坏了"
         )
     else:
         assert (said.carried, said.reason) == (False, "would_flip")
         assert said.text == (
-            '"房租"的"好"没有沿用，要重新确认：上次你把它改成了 95,000 日元/月，'
+            "“房租”的“好”没有沿用，要重新确认：上次你把它改成了 95,000 日元/月，"
             "这次另一个参照值是 90,000 日元/月，两个放在一起，好坏的方向就和问题文件说的不一样了"
         )
 
@@ -830,7 +869,7 @@ def test_the_direction_is_judged_without_arithmetic_that_can_fail(
     _, carried = carry(reworded, finished(tiny), tiny)
     assert outcome(carried)["criteria.rent.bad"] == (True, "confirmed")
     assert outcome(carried)["criteria.rent.good"] == (False, "basis_differs")
-    assert by_target(carried)["criteria.rent.bad"].text == '"房租"的"差"：沿用上次确认的 0 日元/月'
+    assert by_target(carried)["criteria.rent.bad"].text == "“房租”的“差”：沿用上次确认的 0 日元/月"
 
     # And the largest numbers a file may hold.
     wide = scale(-1e15, 1e15)
@@ -839,7 +878,7 @@ def test_the_direction_is_judged_without_arithmetic_that_can_fail(
     draft, carried = carry(reworded, finished(wide), wide)
     assert outcome(carried)["criteria.rent.bad"] == (True, "confirmed")
     assert by_target(carried)["criteria.rent.bad"].text == (
-        '"房租"的"差"：沿用上次确认的 -1,000,000,000,000,000 日元/月'
+        "“房租”的“差”：沿用上次确认的 -1,000,000,000,000,000 日元/月"
     )
     assert (draft.criteria[0].bad, draft.criteria[0].good) == (-1e15, 1e15)
 
@@ -864,7 +903,7 @@ def test_levels_last_time_had_no_names_for_are_not_listed_by_their_ids(
 
     _, carried = carry_over(draft_of(problem_dict), finished(problem_dict, other_suggestion))
     assert by_target(carried)["criteria.light.level_order"].text == (
-        '"采光"的档位顺序没有沿用，要重新确认：档位和上次不同'
+        "“采光”的档位顺序没有沿用，要重新确认：档位和上次不同"
     )
 
 
@@ -1222,3 +1261,14 @@ def test_whatever_differs_nothing_arrives_settled_that_the_user_did_not_settle(
 def test_every_reason_has_its_sentence() -> None:
     carried_reasons = {"confirmed", "changed", "weights"}
     assert set(zh.CARRY_WHY) == set(get_args(Reason)) - carried_reasons
+
+
+def test_the_preview_is_the_list_whoever_the_candidates_are(problem_dict: dict[str, Any]) -> None:
+    previous = finished(problem_dict, change_good_rent, set_weights, reorder_light)
+    file = loaded(problem_dict)
+    lists = [
+        carry_over(draft_of(problem_dict, names), previous)[1]
+        for names in (("甲", "乙"), ("樱台", "站前", "河畔"), tuple(f"候选{i}" for i in range(20)))
+    ]
+    assert lists[0] == lists[1] == lists[2] == preview(file, content_hash(file), previous)
+    assert any(item.carried for item in lists[0])

@@ -7,6 +7,7 @@ them after changing the table, run ``uv run pytest tests/test_problem_corpus.py
 """
 
 import copy
+import dataclasses
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -476,29 +477,50 @@ INVALID = [
     ),
 ]
 
+
+def own_id(case: Case) -> Case:
+    """The case with an `id` of its own in its file.
+
+    The reminders are files a user may import, and import side by side. Under the `id` and
+    version of the example they were made from, any two of them would be one problem's
+    version with two contents ("同一版本，内容不同"), which is not what they show.
+    """
+
+    def make(d: dict[str, Any]) -> Any:
+        made = case.make(d)
+        assert not isinstance(made, Text)  # the id is set in the data, not in a text
+        d["id"] = "example-" + case.name.lower()
+        return made
+
+    return dataclasses.replace(case, make=make)
+
+
 WARNINGS = [
-    Case("P901-ten-criteria", "有 10 条准则。", add_criteria(8), [("P901", "criteria")]),
-    Case(
-        "P902-unused-source",
-        "资料清单里的 s2 没有被任何引文引用。",
-        lambda d: d["sources"].append(
-            {"id": "s2", "title": "（虚构）租房注意事项", "accessed": "2026-11-29"}
+    own_id(case)
+    for case in [
+        Case("P901-ten-criteria", "有 10 条准则。", add_criteria(8), [("P901", "criteria")]),
+        Case(
+            "P902-unused-source",
+            "资料清单里的 s2 没有被任何引文引用。",
+            lambda d: d["sources"].append(
+                {"id": "s2", "title": "（虚构）租房注意事项", "accessed": "2026-11-29"}
+            ),
+            [("P902", "sources.1")],
         ),
-        [("P902", "sources.1")],
-    ),
-    Case(
-        "P903-nothing-excluded",
-        "没有写 excluded。",
-        lambda d: d.pop("excluded"),
-        [("P903", "excluded")],
-    ),
-    Case(
-        "P904-ranking-words",
-        '"为什么要比"里替使用者排了序，还给了推荐。',
-        lambda d: d["criteria"][0].update(why="房租是最重要的一项，建议选最便宜的那套。"),
-        [("P904", "criteria.0.why")],
-    ),
-    Case("P905-no-sources", "没有资料，也没有引文。", no_sources, [("P905", "sources")]),
+        Case(
+            "P903-nothing-excluded",
+            "没有写 excluded。",
+            lambda d: d.pop("excluded"),
+            [("P903", "excluded")],
+        ),
+        Case(
+            "P904-ranking-words",
+            '"为什么要比"里替使用者排了序，还给了推荐。',
+            lambda d: d["criteria"][0].update(why="房租是最重要的一项，建议选最便宜的那套。"),
+            [("P904", "criteria.0.why")],
+        ),
+        Case("P905-no-sources", "没有资料，也没有引文。", no_sources, [("P905", "sources")]),
+    ]
 ]
 
 GROUPS = {"invalid": INVALID, "warnings": WARNINGS}
@@ -598,6 +620,17 @@ def test_warning_example(case: Case) -> None:
     expected = listed("warnings")[path.name]["findings"]
     assert [{"rule": f.rule, "loc": f.loc} for f in report.findings] == expected
     assert report.ok and all(f.level == "warning" for f in report.findings)
+
+
+def test_no_two_reminders_are_one_problem() -> None:
+    # Each can be imported next to any other: no two share an `id`, nor one with the valid
+    # examples.
+    ids = [
+        json.loads(path.read_bytes())["id"]
+        for group in ("valid", "warnings")
+        for path in sorted((EXAMPLES / group).glob("*" + SUFFIX))
+    ]
+    assert len(ids) == 8 and len(set(ids)) == len(ids)
 
 
 def test_one_change_gives_one_kind_of_finding() -> None:

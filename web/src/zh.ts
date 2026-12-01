@@ -127,11 +127,17 @@ export const zh = {
   carryOverFileGone: (version: number) =>
     `那一次用的是这个问题的另一份文件（第 ${version} 版），它已经不在问题库里。两份文件没法比较，所以这次沿用不了；把那份文件重新导入就可以。`,
   carryOverFooter:
-    "只沿用你上次确认过或改过、而且问题文件对这条准则的说明、建议和依据都没变的参照值和档位，以及你设定过的权重。候选、数值、硬约束和“不再加分”的开关不沿用。新建之后逐项列出沿用了什么、没沿用什么。",
+    "只沿用你上次确认过或改过、而且问题文件对这条准则的说明、建议和依据都没变的参照值和档位，以及你设定过的权重。候选、数值、硬约束和“不再加分”的开关不沿用。打开开关就逐项列出会沿用什么、不会沿用什么。",
+  carryPreview: (carried: number, waiting: number) =>
+    waiting === 0 ? `打开后会沿用 ${carried} 项。` : `打开后会沿用 ${carried} 项；另有 ${waiting} 项不沿用，仍要你自己确认。`,
+  willCarry: (n: number) => `会沿用 ${n} 项`,
+  willNotCarry: (n: number) => `不沿用 ${n} 项，仍要你确认`,
+  carriedReason: (reason: string) => `问题文件给的理由：${reason}`,
   madeTitle: "决策已建好",
   madeLead: (title: string, saved: string) =>
     `这份决策新建时沿用了“${title}”（${saved} 保存）里你定下的内容。下面逐项列出，沿用过来的在下一步都可以再改。候选的数值还没有填。`,
   carriedTitle: (n: number) => `沿用了 ${n} 项`,
+  fromProblemShort: (title: string, version: number) => `出自“${title}”第 ${version} 版`,
   carriedNone: "没有沿用任何一项。",
   notCarriedTitle: (n: number) => `没有沿用 ${n} 项`,
   notCarriedFooter: "没有沿用的参照值和档位顺序仍然等你确认，就在下一步各条准则的卡片上。",
@@ -145,7 +151,10 @@ export const zh = {
   problemLoadFailed:
     "这次没能读到问题文件，所以暂时看不到各条准则的定义和取数方法。数值、确认和计算都不受影响，重新打开这份决策可以再试一次。",
   suggestedForOriginal: "这个数是按问题文件原来的名称和单位建议的。",
-  ownAfterRename: "改了名称或单位之后，这条准则就算你自己的，这段说明不再显示。",
+  ownAfterRename: "改了名称或单位之后，这条准则就算你自己的，这段说明不再显示；改回原样，它会回来。",
+  renamedAway: (name: string) =>
+    `名称或单位改过，这条准则现在算你自己的，问题文件作者对“${name}”的说明已经收起。`,
+  restoreOriginal: "改回原来的名称和单位",
   suggestionStates: { waiting: "等待确认", confirmed: "已确认", changed: "你改过" },
   suggestedIs: (value: string) => `问题文件建议的是 ${value}`,
   noMark: "文件里没有写明这个值的来历。确认之后，它就算你自己的值。",
@@ -188,7 +197,7 @@ export const zh = {
   steps: { model: "模型", weights: "权重", result: "结果" },
   saving: "正在保存…",
   saved: "已保存",
-  saveFailed: "保存失败",
+  saveFailed: "保存失败，稍后自动重试",
   export: "导出",
   compute: "计算",
   nextWeights: "下一步：设定权重",
@@ -206,6 +215,11 @@ export const zh = {
   notePlaceholder: "备注（可选）",
   addOption: "添加候选",
   remove: "移除",
+  removeCriterion: (name: string) => `移除准则“${name}”`,
+  removeOption: (name: string) => `移除候选“${name}”`,
+  removeConstraint: (n: number) => `移除第 ${n} 条硬约束`,
+  removeChange: (n: number) => `移除第 ${n} 项改动`,
+  loading: "正在载入…",
 
   criteria: "准则",
   criteriaFooter:
@@ -345,4 +359,6 @@ export const zh = {
   },
 
   networkError: "连不上本地服务。它可能已经停止了，请回到终端重新运行 quanheng serve。",
+  badAnswer: (status: number) =>
+    `本地服务的回答读不懂（HTTP ${status}）。这个页面可能和正在运行的权衡版本不一致，刷新一下再试。`,
 } as const;

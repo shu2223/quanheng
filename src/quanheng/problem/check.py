@@ -84,7 +84,11 @@ def check_path(path: Path) -> Report:
     return load_path(path)[1]
 
 
-def _summary(report: Report) -> str:
+def summary(report: Report) -> str:
+    """The checker's closing sentence: what it makes of the file as a whole.
+
+    It counts every finding of the report, however many of them are shown.
+    """
     errors, warnings = len(report.errors), len(report.warnings)
     if any(f.rule == "P000" for f in report.findings):
         return zh.SUMMARY_NOT_CHECKED
@@ -132,4 +136,4 @@ def render_text(report: Report, *, limit: int | None = None) -> str:
     hidden = len(report.findings) - len(shown)
     if hidden:
         blocks.append(zh.MORE_FINDINGS.format(count=hidden))
-    return "\n\n".join([*blocks, _summary(report)])
+    return "\n\n".join([*blocks, summary(report)])

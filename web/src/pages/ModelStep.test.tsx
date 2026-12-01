@@ -88,7 +88,15 @@ test("removing a criterion removes the notes about it", async () => {
   render(<Harness initial={latest} onDraft={(x) => (latest = x)} />);
   expect(latest.dependencies).toHaveLength(3);
   const card = document.querySelector<HTMLElement>('[data-path="criteria.rent"]')!;
-  await userEvent.click(within(card).getByRole("button", { name: "移除" }));
+  await userEvent.click(within(card).getByRole("button", { name: "移除准则“房租”" }));
   expect(latest.criteria.map((c) => c.id)).not.toContain("rent");
   expect(latest.dependencies).toEqual([]);
+});
+
+test("every remove button says what it removes", () => {
+  render(<Harness initial={normalize(rentDraft)} onDraft={() => {}} />);
+  const names = screen.getAllByRole("button", { name: /^移除/ }).map((b) => b.getAttribute("aria-label"));
+  expect(new Set(names).size).toBe(names.length); // no two the same
+  expect(names).toContain("移除准则“房租”");
+  expect(names.every((n) => n !== null && n.startsWith("移除"))).toBe(true); // the visible word is in the name
 });
