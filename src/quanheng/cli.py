@@ -8,14 +8,16 @@ import argparse
 import json
 import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
 
 from quanheng import __version__, zh
 from quanheng.choice.evaluate import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.choice.explain import explain_choice, explain_whatif
+from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
-from quanheng.errors import QuanhengError, UnconfirmedInputError
+from quanheng.errors import PatchError, QuanhengError, UnconfirmedInputError
 from quanheng.io import load_model
 from quanheng.whatif import PatchOp, compare
 
@@ -52,21 +54,32 @@ def _port(value: str) -> int:
     return port
 
 
-def _patch_value(text: str) -> tuple[str, float]:
-    target, sep, number = text.partition("=")
+def _finite(text: str) -> float | None:
+    try:
+        parsed = float(text)
+    except ValueError:
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _patch_value(text: str) -> tuple[str, str]:
+    target, sep, value = text.partition("=")
     if not sep or not target:
         raise argparse.ArgumentTypeError(zh.PATCH_MISSING_EQUALS.format(value=text))
-    try:
-        parsed = float(number)
-    except ValueError:
-        raise argparse.ArgumentTypeError(zh.PATCH_NOT_NUMBER.format(value=text)) from None
-    if not math.isfinite(parsed):
-        raise argparse.ArgumentTypeError(zh.PATCH_NOT_NUMBER.format(value=text))
-    return target, parsed
+    return target, value
+
+
+@dataclass(frozen=True)
+class _RawOp:
+    """A change as typed. What follows the equals sign is read once the model is loaded."""
+
+    op: Literal["set", "scale", "shift"]
+    target: str
+    value: str
 
 
 class _AppendOp(argparse.Action):
-    """Append a PatchOp to one shared list, keeping command-line order."""
+    """Append a change to one shared list, keeping command-line order."""
 
     def __call__(
         self,
@@ -77,9 +90,50 @@ class _AppendOp(argparse.Action):
     ) -> None:
         target, value = values
         op = cast("Literal['set', 'scale', 'shift']", self.const)
-        ops: list[PatchOp] = list(getattr(namespace, self.dest, None) or [])
-        ops.append(PatchOp(target=target, op=op, value=value))
+        if op != "set" and _finite(value) is None:  # only --set can name a level
+            parser.error(zh.PATCH_NOT_NUMBER.format(value=f"{target}={value}"))
+        ops: list[_RawOp] = list(getattr(namespace, self.dest, None) or [])
+        ops.append(_RawOp(op=op, target=target, value=value))
         setattr(namespace, self.dest, ops)
+
+
+def _held_levels(model: ChoiceModel, target: str) -> list[str]:
+    """The level ids of the criterion, when `target` is a cell that holds a level."""
+    parts = target.split(".")
+    if len(parts) != 3 or parts[0] != "scores":
+        return []
+    cell = model.scores.get(parts[1], {}).get(parts[2])
+    if cell is None or cell.level is None:
+        return []
+    criterion = next(c for c in model.criteria if c.id == parts[2])
+    return [level.id for level in criterion.levels or []]
+
+
+def _is_number(text: str) -> bool:
+    """Whether the text reads as a number at all, usable or not ("nan", "inf", "1e999")."""
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _patch_op(model: ChoiceModel, raw: _RawOp) -> PatchOp:
+    """What follows the equals sign is a number; after ``--set``, anything else is a level.
+
+    A level may be named like a number ("1", "2", "3"). So when the target holds a level and
+    the text is one of its criterion's levels, it is read as that level.
+    """
+    number = _finite(raw.value)
+    if raw.op != "set":
+        return PatchOp(target=raw.target, op=raw.op, value=number)
+    if raw.value in _held_levels(model, raw.target):
+        return PatchOp(target=raw.target, op="set", level=raw.value)
+    if number is not None:
+        return PatchOp(target=raw.target, op="set", value=number)
+    if _is_number(raw.value):
+        raise PatchError(zh.PATCH_NOT_NUMBER.format(value=f"{raw.target}={raw.value}"))
+    return PatchOp(target=raw.target, op="set", level=raw.value)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -132,7 +186,7 @@ def _run(args: argparse.Namespace) -> str:
     if args.command == "solve":
         result = solve_choice(model, samples=args.samples, seed=args.seed)
         return result.model_dump_json(indent=2) if args.as_json else explain_choice(model, result)
-    ops: list[PatchOp] = args.ops
+    ops = [_patch_op(model, raw) for raw in args.ops]
     comparison = compare(model, ops, samples=args.samples, seed=args.seed)
     if args.as_json:
         return comparison.model_dump_json(indent=2)

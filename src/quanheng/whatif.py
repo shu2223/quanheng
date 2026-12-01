@@ -1,7 +1,7 @@
 import copy
 from typing import Any, Literal
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from quanheng import zh
 from quanheng._base import Model
@@ -12,15 +12,29 @@ from quanheng.errors import PatchError
 
 
 class PatchOp(Model):
+    """One change: a number to set, multiply by or add; or, for a cell that holds a level,
+    the level to set it to."""
+
     target: str
     op: Literal["set", "scale", "shift"]
-    value: float
+    value: float | None = None
+    level: str | None = None
+
+    @model_validator(mode="after")
+    def _value_or_level(self) -> "PatchOp":
+        if (self.value is None) == (self.level is None):
+            raise ValueError(zh.PATCH_VALUE_OR_LEVEL)
+        return self
 
 
 class Change(Model):
     target: str
     before: list[float]
     after: list[float]
+    # The levels, when the cell holds one: `before` and `after` are then their scores. Left
+    # out of the output when empty, so comparisons without levels read as they always did.
+    before_level: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    after_level: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class WhatIfResult(Model):
@@ -32,12 +46,19 @@ class WhatIfResult(Model):
     level_changed: bool
 
 
+def _number(op: PatchOp) -> float:
+    """The number of a change that is not about a level."""
+    if op.value is None:
+        raise PatchError(zh.PATCH_NOT_LEVEL_CELL.format(target=op.target, level=op.level))
+    return op.value
+
+
 def _arith(op: PatchOp, x: float) -> float:
     if op.op == "scale":
-        return x * op.value
+        return x * _number(op)
     if op.op == "shift":
-        return x + op.value
-    return op.value
+        return x + _number(op)
+    return _number(op)
 
 
 def _numbers(value: dict[str, Any]) -> list[float]:
@@ -50,15 +71,41 @@ def _numbers(value: dict[str, Any]) -> list[float]:
 
 
 def _check_factor(op: PatchOp) -> None:
-    if op.op == "scale" and not op.value > 0:
+    if op.op == "scale" and not _number(op) > 0:
         raise PatchError(f"{op.target}: scale 的系数必须大于 0")
+
+
+def _patch_level(q: dict[str, Any], levels: list[dict[str, Any]], op: PatchOp) -> Change:
+    """Move a cell that holds a level to another level of its criterion.
+
+    Nothing else is accepted: a level has no number to multiply or add to, and a number put
+    in its place would leave the cell saying one level and scoring like another.
+    """
+    listed = "、".join(zh.PATCH_LEVEL_ITEM.format(id=x["id"], label=x["label"]) for x in levels)
+    if op.op != "set" or op.level is None:
+        raise PatchError(zh.PATCH_LEVEL_ONLY.format(target=op.target, levels=listed))
+    chosen = next((x for x in levels if x["id"] == op.level), None)
+    if chosen is None:
+        raise PatchError(
+            zh.PATCH_LEVEL_UNKNOWN.format(target=op.target, level=op.level, levels=listed)
+        )
+    before, before_level = _numbers(q["value"]), q["level"]
+    q["value"] = {"kind": "exact", "value": chosen["score"]}
+    q["level"] = chosen["id"]
+    return Change(
+        target=op.target,
+        before=before,
+        after=_numbers(q["value"]),
+        before_level=before_level,
+        after_level=chosen["id"],
+    )
 
 
 def _patch_quantity(q: dict[str, Any], op: PatchOp) -> Change:
     _check_factor(op)
     before = _numbers(q["value"])
     if op.op == "set":
-        q["value"] = {"kind": "exact", "value": op.value}
+        q["value"] = {"kind": "exact", "value": _number(op)}
         q["source"] = {"type": "user_input"}
     else:
         for key in ("value", "low", "mode", "high"):
@@ -92,7 +139,11 @@ def _apply_one(data: dict[str, Any], op: PatchOp) -> Change:
         row = data["scores"].get(parts[1])
         if row is None or parts[2] not in row:
             raise PatchError(f"目标不存在: {op.target}")
-        return _patch_quantity(row[parts[2]], op)
+        cell = row[parts[2]]
+        if cell["level"] is not None:
+            criterion = next(c for c in data["criteria"] if c["id"] == parts[2])
+            return _patch_level(cell, criterion["levels"], op)
+        return _patch_quantity(cell, op)
     if head == "weights" and len(parts) == 2:
         if parts[1] not in data["weights"]["values"]:
             raise PatchError(f"目标不存在: {op.target}")

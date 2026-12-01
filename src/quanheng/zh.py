@@ -1,6 +1,16 @@
 """All user-facing Chinese copy lives in this module."""
 
 PATCH_ANCHOR = "锚点不是假设追问的目标"
+PATCH_VALUE_OR_LEVEL = (
+    "每项修改要么给一个数值（value），要么给一个档位（level）：不能两个都给，也不能都不给"
+)
+PATCH_LEVEL_ITEM = "{id}（{label}）"
+PATCH_LEVEL_ONLY = (
+    "{target} 选的是档位，只能设为另一档（--set 目标=档位标识）。"
+    "数字、乘以、加上对档位没有意义。可选的档位：{levels}"
+)
+PATCH_LEVEL_UNKNOWN = "{target} 没有档位 {level}。可选的档位：{levels}"
+PATCH_NOT_LEVEL_CELL = "{target} 不是选了档位的格子，不能设为档位 {level}，请给一个数值"
 
 # ---- 档位 ----
 LEVEL_NAMES = {
