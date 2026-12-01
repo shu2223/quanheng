@@ -22,15 +22,28 @@ from quanheng.errors import DraftIncompleteError, UnconfirmedInputError
 from quanheng.problem.check import load_bytes
 from quanheng.problem.identity import content_hash
 from quanheng.problem.instantiate import instantiate
+from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried, Reason, carry_over, complete, pick_previous
 
 Edit = Callable[[dict[str, Any]], None]
 
 
+def loaded(problem: dict[str, Any]) -> ProblemFile:
+    file, report = load_bytes(json.dumps(problem, ensure_ascii=False).encode("utf-8"))
+    assert file is not None, report.findings
+    return file
+
+
 def draft_of(problem: dict[str, Any], names: tuple[str, ...] = ("甲", "乙")) -> DecisionDraft:
-    loaded, report = load_bytes(json.dumps(problem, ensure_ascii=False).encode("utf-8"))
-    assert loaded is not None, report.findings
-    return instantiate(loaded, content_hash(loaded), list(names))
+    file = loaded(problem)
+    return instantiate(file, content_hash(file), list(names))
+
+
+def carry(
+    now: dict[str, Any], previous: ChoiceModel, then: dict[str, Any]
+) -> tuple[DecisionDraft, list[Carried]]:
+    """Carry over into a new draft of `now`, with the file `previous` was made from at hand."""
+    return carry_over(draft_of(now), previous, files=[loaded(now), loaded(then)])
 
 
 def fill(data: dict[str, Any]) -> None:
@@ -166,7 +179,7 @@ def test_a_changed_suggestion_waits_and_the_other_side_is_judged_on_its_own(
     newer["version"] = 2
     newer["criteria"][0]["input"]["bad"]["value"] = 120000
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried) == {
         "criteria.rent.bad": (False, "suggestion_differs"),
@@ -186,7 +199,7 @@ def test_a_changed_suggestion_waits_and_the_other_side_is_judged_on_its_own(
     )
     assert said["weights"].text == (
         '权重没有沿用，从默认值开始："房租"和上次不完全一样'
-        "（参照值、档位、名称或单位有不同），而权重是照上次的设的"
+        "（参照值、档位、名称、单位或问题文件的说明有不同），而权重是照上次的设的"
     )
 
 
@@ -196,7 +209,7 @@ def test_changed_levels_wait_and_start_from_equal_steps(problem_dict: dict[str, 
     newer["version"] = 2
     newer["criteria"][1]["input"]["levels"].insert(2, {"id": "good", "label": "晴天明亮"})
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried) == {
         "criteria.rent.bad": (True, "confirmed"),
@@ -208,7 +221,7 @@ def test_changed_levels_wait_and_start_from_equal_steps(problem_dict: dict[str, 
     assert draft.criteria[1] == draft_of(newer).criteria[1]  # equal steps, nothing of last time
     assert by_target(carried)["criteria.light.level_order"].text == (
         '"采光"的档位顺序没有沿用，要重新确认：'
-        "档位和上次不同（上次是 白天也要开灯 → 阴天要开灯 → 全天明亮）"
+        "档位和上次不同（上次问题文件给的是 白天也要开灯 → 阴天要开灯 → 全天明亮）"
     )
 
 
@@ -223,7 +236,7 @@ def test_a_criterion_added_to_the_file_waits_and_the_weights_start_over(
     del added["input"]["typical"]
     newer["criteria"].append(added)
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried) == {
         "criteria.rent.bad": (True, "confirmed"),
@@ -247,7 +260,7 @@ def test_a_criterion_removed_from_the_file_is_simply_not_there(
     del newer["criteria"][1]
     newer["dependencies"] = []
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried) == {
         "criteria.rent.bad": (True, "confirmed"),
@@ -300,9 +313,12 @@ def test_a_decision_that_is_not_finished_is_never_the_one_to_carry_over_from(
     cell_waiting = copy.deepcopy(whole)
     cell_waiting["scores"]["o1"]["rent"] = {
         "value": {"kind": "exact", "value": 90000.0},
-        "source": {"type": "llm_inferred", "reasoning": "猜的"},
+        "source": {"type": "llm_inferred", "reason": "猜的"},
         "confirmed": False,
     }
+    # A decision the engine takes, in which one cell waits: not a broken file.
+    assert ChoiceModel.model_validate(cell_waiting).unconfirmed_inputs() == ["scores.o1.rent"]
+    assert ChoiceModel.model_validate(one_waiting).unconfirmed_inputs() == ["criteria.rent.good"]
 
     broken = copy.deepcopy(whole)
     del criterion(broken, "rent")["anchors"]
@@ -324,6 +340,16 @@ def test_a_decision_that_is_not_finished_is_never_the_one_to_carry_over_from(
         saved("aaaaaaaaaaa9", "2026-12-01T10:00:08.000+00:00", {"problem": {"id": ["x"]}}),
     ]
     assert [complete(s.model) for s in unfinished[:5]] == [None] * 5
+    # A name with a character no file can hold as text (a lone surrogate, written as an
+    # escape in a file placed by hand): nothing of it could be shown, so it is not offered.
+    garbled = copy.deepcopy(whole)
+    garbled["options"][0]["name"] = "甲\udfff"
+    assert ChoiceModel.model_validate(garbled).unconfirmed_inputs() == []
+    assert complete(garbled) is None
+    unfinished.append(saved("aaaaaaaaaaab", "2026-12-01T10:00:09.000+00:00", garbled))
+    not_an_object: Any = ["not", "an", "object"]
+    unfinished.append(Saved("aaaaaaaaaaac", "2026-12-01T10:00:10.000+00:00", not_an_object))
+    assert complete(["not", "an", "object"]) is None and complete(None) is None
     assert pick_previous(unfinished, "rent-one-room-tokyo") is None
     assert pick_previous([], "rent-one-room-tokyo") is None
 
@@ -379,7 +405,7 @@ def test_what_was_not_carried_still_stops_the_engine(problem_dict: dict[str, Any
     previous = finished(problem_dict)
     newer = copy.deepcopy(problem_dict)
     newer["criteria"][0]["input"]["good"]["basis"]["reason"] = "常见范围的下端，取整。"
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     data = draft.model_dump(mode="json")
     fill(data)
@@ -410,7 +436,7 @@ def test_a_basis_that_differs_in_anything_makes_the_value_wait(
     newer = copy.deepcopy(problem_dict)
     edit(newer["criteria"][0]["input"]["bad"]["basis"])
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried)["criteria.rent.bad"] == (False, "basis_differs")
     assert outcome(carried)["criteria.rent.good"] == (True, "confirmed")
@@ -436,7 +462,7 @@ def test_a_source_that_differs_makes_the_values_quoting_it_wait(
     newer["sources"][0][field] = value
     newer["authoring"]["created"] = "2026-12-01"
 
-    _, carried = carry_over(draft_of(newer), previous)
+    _, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried)["criteria.rent.bad"] == (False, "basis_differs")  # quotes s1
     assert outcome(carried)["criteria.rent.good"] == (True, "confirmed")  # quotes nothing
@@ -520,14 +546,131 @@ def test_a_criterion_that_changed_its_kind_gives_nothing(problem_dict: dict[str,
     del newer["criteria"][1]["input"]["typical"]
     previous = finished(problem_dict)
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
     assert outcome(carried)["criteria.light"] == (False, "kind_differs")
     assert states(draft)["criteria.light.bad"] == "unconfirmed"
 
     # And the other way round.
-    back, carried_back = carry_over(draft_of(problem_dict), finished(newer))
+    back, carried_back = carry(problem_dict, finished(newer), newer)
     assert outcome(carried_back)["criteria.light"] == (False, "kind_differs")
     assert states(back)["criteria.light.level_order"] == "unconfirmed"
+
+
+# ---- 问题文件对准则的说明：决策文件里没有，要两份文件都在手边才比得出 ----
+
+
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [
+        ("definition", "一年里付给房东的全部费用，含水电和网费。"),
+        ("why", "租期内每个月都要付，而且会涨。"),
+        ("how_to_get", "只看房源页面上的租金一项。"),
+    ],
+)
+def test_a_criterion_the_file_now_defines_differently_gives_nothing(
+    problem_dict: dict[str, Any], field: str, text: str
+) -> None:
+    # The suggestion and its basis are the same to the letter. What the number stands for
+    # is not, and what the user confirmed was a number for the old meaning.
+    previous = finished(problem_dict, set_weights, change_good_rent)
+    newer = copy.deepcopy(problem_dict)
+    newer["version"] = 2
+    newer["criteria"][0][field] = text
+
+    draft, carried = carry(newer, previous, problem_dict)
+
+    assert outcome(carried) == {
+        "criteria.rent": (False, "notes_differ"),
+        "criteria.light.level_order": (True, "confirmed"),
+        # The weight of "rent" was given for what "rent" meant.
+        "weights": (False, "scales_differ"),
+    }
+    assert draft.criteria[0] == draft_of(newer).criteria[0]
+    assert by_target(carried)["criteria.rent"].text == (
+        '"房租"没有沿用，要重新确认：问题文件对它的说明和上次不同'
+        "（定义、为什么要比、怎么取数，或者某一档的说明）"
+    )
+
+
+def test_levels_the_file_now_describes_differently_wait(problem_dict: dict[str, Any]) -> None:
+    older = copy.deepcopy(problem_dict)
+    for level, text in zip(
+        older["criteria"][1]["input"]["levels"], ["暗", "一般", "亮"], strict=True
+    ):
+        level["description"] = text
+    previous = finished(older, set_weights, rescore_light)
+    newer = copy.deepcopy(older)
+    # Same ids, same names, same order: but each level now describes the opposite.
+    for level, text in zip(
+        newer["criteria"][1]["input"]["levels"], ["亮", "一般", "暗"], strict=True
+    ):
+        level["description"] = text
+
+    draft, carried = carry(newer, previous, older)
+
+    assert outcome(carried) == {
+        "criteria.rent.bad": (True, "confirmed"),
+        "criteria.rent.good": (True, "confirmed"),
+        "criteria.light": (False, "notes_differ"),
+        "weights": (False, "scales_differ"),
+    }
+    assert states(draft)["criteria.light.level_order"] == "unconfirmed"
+    assert draft.criteria[1] == draft_of(newer).criteria[1]
+
+
+def test_what_the_file_says_elsewhere_does_not_make_a_criterion_wait(
+    problem_dict: dict[str, Any],
+) -> None:
+    previous = finished(problem_dict, set_weights)
+    newer = copy.deepcopy(problem_dict)
+    newer["version"] = 2
+    newer["summary"] += "（改了一处错字）"
+    newer["scope"]["assumptions"].append("不考虑搬家费")
+    newer["excluded"] = []
+    newer["criteria"][0]["input"]["typical"]["high"] = 130000
+    newer["criteria"][0]["input"]["usually_uncertain"] = True
+    newer["sources"].append(
+        {
+            "id": "s2",
+            "title": "另一份资料",
+            "url": "https://example.org/2",
+            "accessed": "2026-11-29",
+        }
+    )
+
+    _, carried = carry(newer, previous, problem_dict)
+    assert outcome(carried) == ALL_CARRIED
+
+
+def test_without_the_file_of_last_time_nothing_of_another_file_is_carried(
+    problem_dict: dict[str, Any],
+) -> None:
+    previous = finished(problem_dict, set_weights)
+    newer = copy.deepcopy(problem_dict)
+    newer["version"] = 2  # nothing else differs, but that cannot be known without the old file
+    nothing = {
+        "criteria.rent": (False, "file_gone"),
+        "criteria.light": (False, "file_gone"),
+        "weights": (False, "scales_differ"),
+    }
+    unrelated = copy.deepcopy(problem_dict)
+    unrelated["title"] = "另一份文件"
+    for files in (
+        [],
+        [loaded(newer)],
+        [loaded(problem_dict)],
+        [loaded(newer), loaded(unrelated)],  # a file that is not the one the decision names
+    ):
+        draft, carried = carry_over(draft_of(newer), previous, files=files)
+        assert outcome(carried) == nothing
+        assert draft == draft_of(newer)
+    assert by_target(carried)["criteria.rent"].text == (
+        '"房租"没有沿用，要重新确认：上次用的是这个问题的另一份文件，'
+        "那份文件已经不在问题库里，没法知道它对这条准则的说明有没有变"
+    )
+    # With both at hand everything comes along; and the same file needs neither.
+    assert outcome(carry(newer, previous, problem_dict)[1]) == ALL_CARRIED
+    assert outcome(carry_over(draft_of(problem_dict), previous)[1]) == ALL_CARRIED
 
 
 # ---- 档位 ----
@@ -580,7 +723,7 @@ def test_levels_that_differ_in_anything_wait(
     newer = copy.deepcopy(problem_dict)
     edit(newer["criteria"][1]["input"]["levels"])
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried)["criteria.light.level_order"] == (False, reason)
     assert draft.criteria[1] == draft_of(newer).criteria[1]
@@ -633,16 +776,23 @@ def test_one_side_alone_is_not_carried_when_it_would_turn_the_scale_round(
     newer = copy.deepcopy(problem_dict)
     newer["criteria"][0]["input"]["bad"]["value"] = 90000
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
 
     assert outcome(carried)["criteria.rent.bad"] == (False, "suggestion_differs")
-    assert outcome(carried)["criteria.rent.good"] == (False, "would_flip")
     assert draft.criteria[0] == draft_of(newer).criteria[0]
-    assert by_target(carried)["criteria.rent.good"].text == (
-        '"房租"的"好"没有沿用，要重新确认：'
-        f"上次你把它改成了 {int(moved_to):,} 日元/月，这次另一个参照值是 90,000 日元/月，"
-        "两个放在一起，好坏的方向就和问题文件说的不一样了"
-    )
+    said = by_target(carried)["criteria.rent.good"]
+    if moved_to == 90000.0:
+        assert (said.carried, said.reason) == (False, "would_equal")
+        assert said.text == (
+            '"房租"的"好"没有沿用，要重新确认：上次你把它改成了 90,000 日元/月，'
+            "这次另一个参照值也是 90,000 日元/月，两个值一样，就分不出好坏了"
+        )
+    else:
+        assert (said.carried, said.reason) == (False, "would_flip")
+        assert said.text == (
+            '"房租"的"好"没有沿用，要重新确认：上次你把它改成了 95,000 日元/月，'
+            "这次另一个参照值是 90,000 日元/月，两个放在一起，好坏的方向就和问题文件说的不一样了"
+        )
 
 
 def test_both_sides_together_arrive_as_the_user_left_them(problem_dict: dict[str, Any]) -> None:
@@ -662,6 +812,62 @@ def test_both_sides_together_arrive_as_the_user_left_them(problem_dict: dict[str
     }
 
 
+def test_the_direction_is_judged_without_arithmetic_that_can_fail(
+    problem_dict: dict[str, Any],
+) -> None:
+    def scale(bad: float, good: float) -> dict[str, Any]:
+        problem = copy.deepcopy(problem_dict)
+        number = problem["criteria"][0]["input"]
+        number["bad"]["value"], number["good"]["value"] = bad, good
+        del number["typical"]
+        problem["constraints"] = []
+        return problem
+
+    # A scale so short that a product of two differences would vanish.
+    tiny = scale(0.0, 1e-200)
+    reworded = copy.deepcopy(tiny)
+    reworded["criteria"][0]["input"]["good"]["basis"]["reason"] = "换了个说法。"
+    _, carried = carry(reworded, finished(tiny), tiny)
+    assert outcome(carried)["criteria.rent.bad"] == (True, "confirmed")
+    assert outcome(carried)["criteria.rent.good"] == (False, "basis_differs")
+    assert by_target(carried)["criteria.rent.bad"].text == '"房租"的"差"：沿用上次确认的 0 日元/月'
+
+    # And the largest numbers a file may hold.
+    wide = scale(-1e15, 1e15)
+    reworded = copy.deepcopy(wide)
+    reworded["criteria"][0]["input"]["good"]["basis"]["reason"] = "换了个说法。"
+    draft, carried = carry(reworded, finished(wide), wide)
+    assert outcome(carried)["criteria.rent.bad"] == (True, "confirmed")
+    assert by_target(carried)["criteria.rent.bad"].text == (
+        '"房租"的"差"：沿用上次确认的 -1,000,000,000,000,000 日元/月'
+    )
+    assert (draft.criteria[0].bad, draft.criteria[0].good) == (-1e15, 1e15)
+
+
+def test_the_scores_of_levels_are_written_as_the_engine_writes_numbers(
+    problem_dict: dict[str, Any],
+) -> None:
+    four = copy.deepcopy(problem_dict)
+    four["criteria"][1]["input"]["levels"].insert(2, {"id": "good", "label": "晴天明亮"})
+    _, carried = carry_over(draft_of(four), finished(four))
+    assert by_target(carried)["criteria.light.level_order"].text.endswith(
+        "和各档的分数（0、3.333、6.667、10）"
+    )
+
+
+def test_levels_last_time_had_no_names_for_are_not_listed_by_their_ids(
+    problem_dict: dict[str, Any],
+) -> None:
+    def other_suggestion(data: dict[str, Any]) -> None:
+        order = criterion(data, "light")["level_order"]
+        order.update(suggested=["dark", "gone", "bright"], state="changed")
+
+    _, carried = carry_over(draft_of(problem_dict), finished(problem_dict, other_suggestion))
+    assert by_target(carried)["criteria.light.level_order"].text == (
+        '"采光"的档位顺序没有沿用，要重新确认：档位和上次不同'
+    )
+
+
 # ---- 权重 ----
 
 
@@ -676,8 +882,10 @@ def test_weights_come_with_their_record(problem_dict: dict[str, Any]) -> None:
         }
 
     previous = finished(problem_dict, pairwise)
-    draft, _ = carry_over(draft_of(problem_dict), previous)
+    draft, carried = carry_over(draft_of(problem_dict), previous)
     assert draft.weights.model_dump() == previous.weights.model_dump()
+    # The record of the comparisons comes along, and the list says so.
+    assert carried[-1].text == "权重：沿用上次你设定的权重和把握程度，连同两两比较的记录"
 
 
 def test_weights_are_not_carried_onto_a_scale_they_were_not_set_for(
@@ -689,7 +897,7 @@ def test_weights_are_not_carried_onto_a_scale_they_were_not_set_for(
     newer = copy.deepcopy(problem_dict)
     newer["criteria"][0]["input"]["good"]["basis"]["reason"] = "常见范围的下端，取整。"
 
-    draft, carried = carry_over(draft_of(newer), previous)
+    draft, carried = carry(newer, previous, problem_dict)
     assert outcome(carried)["criteria.rent.good"] == (False, "basis_differs")
     assert outcome(carried)["weights"] == (False, "scales_differ")
     assert draft.weights.set_by_user is False
@@ -745,7 +953,7 @@ def test_the_most_recently_saved_finished_decision_is_picked(problem_dict: dict[
     assert pick_previous([a, b, c], "rent-one-room-tokyo") is c
 
     # Whichever version it was made from, each criterion is judged against what it recorded.
-    draft, carried = carry_over(draft_of(problem_dict), complete(b.model))  # type: ignore[arg-type]
+    draft, carried = carry(problem_dict, complete(b.model), newer_file)  # type: ignore[arg-type]
     assert outcome(carried)["criteria.rent.bad"] == (False, "suggestion_differs")
     assert states(draft)["criteria.rent.bad"] == "unconfirmed"
 
@@ -759,7 +967,7 @@ def test_same_id_and_version_with_other_content_is_judged_by_content(
     twin["criteria"][1]["input"]["levels"][2]["label"] = "非常明亮"
     assert twin["version"] == problem_dict["version"]
 
-    draft, carried = carry_over(draft_of(twin), previous)
+    draft, carried = carry(twin, previous, problem_dict)
     assert previous.problem is not None and draft.problem is not None
     assert (draft.problem.id, draft.problem.version) == (
         previous.problem.id,
@@ -805,7 +1013,7 @@ def _mutate_problem(rng: random.Random, problem: dict[str, Any]) -> None:
     number, levels = problem["criteria"][0]["input"], problem["criteria"][1]["input"]
     problem["constraints"] = []  # its direction is tied to which reference value is larger
     for _ in range(rng.randrange(4)):
-        match rng.randrange(9):
+        match rng.randrange(11):
             case 0:
                 number[rng.choice(["bad", "good"])]["value"] = float(
                     rng.choice([50000, 65000, 70000, 100000, 110000, 120000])
@@ -829,6 +1037,11 @@ def _mutate_problem(rng: random.Random, problem: dict[str, Any]) -> None:
                 problem["sources"][0]["accessed"] = "2026-11-28"
             case 8:
                 problem["version"] += 1
+            case 9:
+                problem["criteria"][0]["definition"] = rng.choice(["只算租金。", "租金加管理费。"])
+            case 10:
+                place = rng.randrange(len(levels["levels"]))
+                levels["levels"][place]["description"] = rng.choice(["", "说明甲", "说明乙"])
     if number["bad"]["value"] == number["good"]["value"]:
         number["good"]["value"] += 1.0
 
@@ -897,12 +1110,36 @@ def test_whatever_differs_nothing_arrives_settled_that_the_user_did_not_settle(
         now = copy.deepcopy(problem_dict)
         _mutate_problem(rng, now)
         fresh = draft_of(now)
-        after, carried = carry_over(fresh, previous)
+        after, carried = carry_over(fresh, previous, files=[loaded(before), loaded(now)])
 
         DecisionDraft.model_validate(after.model_dump())  # still a draft the engine takes
         said = outcome(carried)
         seen |= set(said.values())
         old = {c.from_problem: c for c in previous.criteria if c.from_problem is not None}
+        # What the two files say about a criterion beyond what a decision records.
+        notes = [
+            {
+                c["id"]: (
+                    c["definition"],
+                    c["why"],
+                    c["how_to_get"],
+                    {lv["id"]: lv.get("description", "") for lv in c["input"].get("levels", [])},
+                )
+                for c in file["criteria"]
+            }
+            for file in (before, now)
+        ]
+
+        def defined_alike(criterion_id: str, notes: list[dict[str, Any]] = notes) -> bool:
+            then, this = notes[0][criterion_id], notes[1][criterion_id]
+            shared = set(then[3]) & set(this[3])
+            return then[:3] == this[:3] and all(then[3][i] == this[3][i] for i in shared)
+
+        for target, (was_carried, _) in said.items():
+            if was_carried and target != "weights":
+                assert defined_alike(target.split(".")[1]), target
+        if said["weights"][0]:
+            assert all(defined_alike(c.id) for c in fresh.criteria)
         for c, untouched in zip(after.criteria, fresh.criteria, strict=True):
             last = old.get(c.id)
             if c.anchors is not None:
@@ -972,6 +1209,8 @@ def test_whatever_differs_nothing_arrives_settled_that_the_user_did_not_settle(
         "suggestion_differs",
         "basis_differs",
         "would_flip",
+        "would_equal",
+        "notes_differ",
         "levels_differ",
         "level_names_differ",
         "weights",

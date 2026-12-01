@@ -181,11 +181,14 @@
               "ambiguous",
               "kind_differs",
               "text_differs",
+              "notes_differ",
+              "file_gone",
               "no_record",
               "was_unconfirmed",
               "suggestion_differs",
               "basis_differs",
               "would_flip",
+              "would_equal",
               "levels_differ",
               "level_names_differ",
               "weights_default",
@@ -213,10 +216,34 @@
         "title": "Carried",
         "type": "object"
       },
+      "CarryFrom": {
+        "additionalProperties": false,
+        "description": "The saved decision the user agreed to carry over from, as it was named to them.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "title": "CarryFrom",
+        "type": "object"
+      },
       "CarrySource": {
         "additionalProperties": false,
         "description": "The saved decision a new one can carry over from: the last complete one of the problem.",
         "properties": {
+          "file_at_hand": {
+            "title": "File At Hand",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -251,7 +278,8 @@
           "updated_at",
           "options",
           "problem_version",
-          "same_file"
+          "same_file",
+          "file_at_hand"
         ],
         "title": "CarrySource",
         "type": "object"
@@ -1279,13 +1307,12 @@
           "carry_over": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/CarryFrom"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Carry Over"
+            ]
           },
           "options": {
             "items": {
@@ -4179,7 +4206,7 @@
     },
     "/api/problems/{problem_hash}/decisions": {
       "post": {
-        "description": "A new decision about these candidates: the draft built from the problem file, saved.\n\nIts cells are empty, and every reference value and order of levels the file suggested\nwaits for the user's confirmation; the engine computes nothing before that.\n\nWith `carry_over`, what the user settled in the decision it names is brought along, as\nfar as the file suggests exactly what that decision recorded; the answer lists it item\nby item. The decision named must be the one this problem's page offers at this moment.\nWhen it no longer is (it was edited, deleted, or a newer one was finished meanwhile),\nnothing is made: the user agreed to carry over from that one, not from another.",
+        "description": "A new decision about these candidates: the draft built from the problem file, saved.\n\nIts cells are empty, and every reference value and order of levels the file suggested\nwaits for the user's confirmation; the engine computes nothing before that.\n\nWith `carry_over`, what the user settled in the decision it names is brought along, as\nfar as the file says exactly what that decision was made with; the answer lists it item\nby item. The decision named must be the one this problem's page offers at this moment,\nas it stood when it was offered. When it no longer is (it was saved again, deleted, or a\nnewer one was finished meanwhile), nothing is made: the user agreed to carry over from\nthat decision as it was named to them, not from another.",
         "operationId": "new_from_problem_api_problems__problem_hash__decisions_post",
         "parameters": [
           {

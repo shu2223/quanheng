@@ -148,6 +148,9 @@ class CarrySource(Model):
     options: list[str]  # the names of its candidates: decisions of one problem share a title
     problem_version: int  # the version of the problem file it was made from
     same_file: bool  # made from this very file, not from another file of the same `id`
+    # Whether the file it was made from can be compared with this one: it is this file, or
+    # it is still in the library. Otherwise nothing of a criterion can be carried over.
+    file_at_hand: bool
 
 
 class ProblemDetail(Model):
@@ -158,11 +161,18 @@ class ProblemDetail(Model):
     carry_over: CarrySource | None  # None: no decision of this problem is filled in whole
 
 
+class CarryFrom(Model):
+    """The saved decision the user agreed to carry over from, as it was named to them."""
+
+    id: str
+    updated_at: str  # as `CarrySource.updated_at` gave it: the decision as it stood then
+
+
 class NewFromProblem(Model):
     options: list[str]  # the names of the candidates
-    # The id of the saved decision to carry over from: the one `ProblemDetail.carry_over`
-    # named when the user asked for it. Left out or null, nothing is carried over.
-    carry_over: str | None = None
+    # The decision to carry over from: the one `ProblemDetail.carry_over` named when the
+    # user asked for it. Left out or null, nothing is carried over.
+    carry_over: CarryFrom | None = None
 
 
 class DecisionFromProblem(Decision):

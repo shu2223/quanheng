@@ -133,12 +133,13 @@ Every finding has a rule number, a place, a message and a fix. Exit code 0 means
 
 **Using the same problem a second time.** Once a decision of the problem is filled in whole (every value given, nothing left to confirm), the page for a new decision has one more switch, "沿用上次的参照值和权重" (carry over the reference values and weights of last time). It names the decision it would carry over from, when that was saved and which options it compared. It is off until you switch it on. Then:
 
-- A reference value keeps the value and state you left it with last time (confirmed stays confirmed, a value you changed stays your value) only when the file suggests exactly what that decision recorded as the suggestion, with exactly the same basis. "Bad" and "good" are judged separately. A criterion whose name or unit changed gives nothing.
+- A reference value keeps the value and state you left it with last time (confirmed stays confirmed, a value you changed stays your value) only when the file suggests exactly what that decision recorded as the suggestion, with exactly the same basis. "Bad" and "good" are judged separately.
 - Levels keep your order and the scores you gave them only when their ids, names and order are unchanged.
+- A criterion that is itself not the same gives nothing at all: its name or unit changed, or the problem file now says something else about it (its definition, why it is compared, how to get its value, what a level describes).
 - Weights are carried only when you had set them, the criteria are the same, and each criterion has the reference values or levels it had last time.
 - Options, their values, constraints and the switch that stops giving credit beyond "good" are not carried.
 
-Before the new decision opens, a list says item by item what was carried, what was not, and why. What was not carried still waits for you. The comparison is with what the decision file recorded, so a new version of the problem file, a deleted one, or two files with the same version number are all judged by the same rule, criterion by criterion. One thing to know: a decision file does not keep a criterion's definition, so a problem file that changed only a definition, with the suggestion and basis untouched, looks the same to carry-over.
+The page of the new decision first shows a list that says item by item what was carried, what was not, and why; then you fill it in. What was not carried still waits for you. A new version of the problem file, or two files with the same version number, are judged by the same rule, criterion by criterion. What a file says about a criterion is kept in the problem file only, not in a decision, so when last time's decision was made from another file, that file must still be in the library to be compared; if it was deleted, nothing can be carried over until it is imported again. The list is kept in this browser tab until you have read it; the decision file itself does not record which confirmations were carried over.
 
 When the oldest source of a problem file was looked up more than twelve months ago, the list on the first page and the problem page say that its sources are old.
 

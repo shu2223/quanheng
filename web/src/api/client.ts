@@ -85,9 +85,9 @@ export const api = {
   problems: () => call<S["ProblemSummary"][]>("GET", "/api/problems"),
   problem: (hash: string) => call<S["ProblemDetail"]>("GET", problemPath(hash)),
   removeProblem: (hash: string) => call<void>("DELETE", problemPath(hash)),
-  /** A new decision of a problem. `carryOver`: the id of the saved decision to carry over from, as
-   * the problem's page offered it; null carries nothing over. */
-  newFromProblem: (hash: string, options: string[], carryOver: string | null) =>
+  /** A new decision of a problem. `carryOver`: the saved decision to carry over from, named as
+   * the problem's page offered it (its id and when it was saved); null carries nothing over. */
+  newFromProblem: (hash: string, options: string[], carryOver: S["CarryFrom"] | null) =>
     call<S["DecisionFromProblem"]>(
       "POST",
       `${problemPath(hash)}/decisions`,

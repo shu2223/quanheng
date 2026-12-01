@@ -177,10 +177,11 @@ export interface paths {
          *     waits for the user's confirmation; the engine computes nothing before that.
          *
          *     With `carry_over`, what the user settled in the decision it names is brought along, as
-         *     far as the file suggests exactly what that decision recorded; the answer lists it item
-         *     by item. The decision named must be the one this problem's page offers at this moment.
-         *     When it no longer is (it was edited, deleted, or a newer one was finished meanwhile),
-         *     nothing is made: the user agreed to carry over from that one, not from another.
+         *     far as the file says exactly what that decision was made with; the answer lists it item
+         *     by item. The decision named must be the one this problem's page offers at this moment,
+         *     as it stood when it was offered. When it no longer is (it was saved again, deleted, or a
+         *     newer one was finished meanwhile), nothing is made: the user agreed to carry over from
+         *     that decision as it was named to them, not from another.
          */
         post: operations["new_from_problem_api_problems__problem_hash__decisions_post"];
         delete?: never;
@@ -349,17 +350,29 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "confirmed" | "changed" | "weights" | "absent" | "ambiguous" | "kind_differs" | "text_differs" | "no_record" | "was_unconfirmed" | "suggestion_differs" | "basis_differs" | "would_flip" | "levels_differ" | "level_names_differ" | "weights_default" | "criteria_differ" | "scales_differ";
+            reason: "confirmed" | "changed" | "weights" | "absent" | "ambiguous" | "kind_differs" | "text_differs" | "notes_differ" | "file_gone" | "no_record" | "was_unconfirmed" | "suggestion_differs" | "basis_differs" | "would_flip" | "would_equal" | "levels_differ" | "level_names_differ" | "weights_default" | "criteria_differ" | "scales_differ";
             /** Target */
             target: string;
             /** Text */
             text: string;
         };
         /**
+         * CarryFrom
+         * @description The saved decision the user agreed to carry over from, as it was named to them.
+         */
+        CarryFrom: {
+            /** Id */
+            id: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
          * CarrySource
          * @description The saved decision a new one can carry over from: the last complete one of the problem.
          */
         CarrySource: {
+            /** File At Hand */
+            file_at_hand: boolean;
             /** Id */
             id: string;
             /** Options */
@@ -743,8 +756,7 @@ export interface components {
         };
         /** NewFromProblem */
         NewFromProblem: {
-            /** Carry Over */
-            carry_over?: string | null;
+            carry_over?: components["schemas"]["CarryFrom"] | null;
             /** Options */
             options: string[];
         };

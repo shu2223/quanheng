@@ -9,6 +9,7 @@ import detailFile from "../../../tests/data/interface/rent-one-room-tokyo.proble
 import rentDraft from "../../../tests/data/interface/rent-one-room-tokyo.draft.json";
 import { api, ApiFailure, type ProblemFile, type S } from "../api/client";
 import { App } from "../App";
+import { forget, recall, remember } from "../model/carried";
 import { normalize, unconfirmed, type Draft, type SuggestedAnchor } from "../model/draft";
 import { fmtDayTime } from "../model/format";
 import { ToastProvider } from "../ui";
@@ -55,6 +56,8 @@ function anchor(d: Draft, id: string, side: "bad" | "good"): SuggestedAnchor {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  window.sessionStorage.clear();
+  for (const id of ["abcdef123456", "0123456789ab"]) forget(id);
 });
 
 // ---------- naming the candidates ----------
@@ -122,6 +125,17 @@ function offering(source: S["CarrySource"] | null | undefined) {
   return vi.spyOn(api, "problem").mockResolvedValue({ ...detail, carry_over: source ?? null });
 }
 
+/** A saved decision as the request to carry over from it names it. */
+function named(source: S["CarrySource"]) {
+  return { id: source.id, updated_at: source.updated_at };
+}
+
+function listed(region: HTMLElement): (string | null)[] {
+  return within(region)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+}
+
 test("carrying over is offered switched off, and names the decision and the day it comes from", async () => {
   const source = carried.carried_from!;
   offering(source);
@@ -139,14 +153,16 @@ test("carrying over is offered switched off, and names the decision and the day 
   expect(within(row).getByText("那一次比较的是：樱台、站前、河畔")).toBeInTheDocument();
   expect(toggle).toHaveAccessibleDescription(new RegExp(`${when} 保存.*樱台、站前、河畔`));
   expect(within(row).queryByText(/另一份文件/)).not.toBeInTheDocument();
-  expect(screen.getByText(/^只沿用你上次确认过或改过、.*候选和数值要重新填。/)).toBeInTheDocument();
+  expect(screen.getByText(/^只沿用你上次确认过或改过、.*候选、数值、硬约束和“不再加分”的开关不沿用。/)).toBeInTheDocument();
 
   // Left alone, nothing is carried over: the request does not even name the decision.
   await nameTwo();
   await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
   expect(made).toHaveBeenCalledWith(HASH, ["南向", "北向"], null);
   await waitFor(() => expect(window.location.hash).toBe("#/d/abcdef123456/model"));
+  expect(await screen.findByLabelText("问题")).toBeInTheDocument(); // straight to filling it in
   expect(screen.queryByText("决策已建好")).not.toBeInTheDocument();
+  expect(recall("abcdef123456")).toBeNull();
 });
 
 test("switched on, what was carried is listed item by item before the decision is filled in", async () => {
@@ -160,15 +176,18 @@ test("switched on, what was carried is listed item by item before the decision i
   await userEvent.click(screen.getByText(SWITCH));
   expect(screen.getByRole("switch", { name: SWITCH })).toBeChecked();
   await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
-  expect(made).toHaveBeenCalledWith(HASH, ["南向", "北向"], "fedcba654321");
+  // The request names the decision as the form named it: its id and when it was saved.
+  expect(made).toHaveBeenCalledWith(HASH, ["南向", "北向"], named(carried.carried_from!));
 
+  // The list is the first thing the decision's own page shows.
   const heading = await screen.findByRole("heading", { name: "决策已建好" });
+  expect(window.location.hash).toBe("#/d/abcdef123456/model");
   expect(heading).toHaveFocus();
-  expect(window.location.hash).toBe(`#/p/${HASH}/new`); // the list is read before anything else
-  expect(screen.getByText(/^沿用自“在东京租一居室，这几套房子选哪套？”/)).toBeInTheDocument();
+  expect(screen.getByText(/^这份决策新建时沿用了“在东京租一居室，这几套房子选哪套？”/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("问题")).not.toBeInTheDocument(); // not the form yet
   const section = screen.getByRole("region", { name: "沿用了 9 项" });
   // Every sentence is the service's, to the letter and in its order.
-  expect(within(section).getAllByRole("listitem").map((li) => li.textContent)).toEqual(carried.carried.map((x) => x.text));
+  expect(listed(section)).toEqual(carried.carried.map((x) => x.text));
   expect(
     within(section).getByText('"面积"的"好"：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）'),
   ).toBeInTheDocument();
@@ -176,13 +195,16 @@ test("switched on, what was carried is listed item by item before the decision i
   expect(screen.queryByRole("region", { name: /^没有沿用/ })).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("button", { name: "开始填写" }));
-  await waitFor(() => expect(window.location.hash).toBe("#/d/abcdef123456/model"));
+  expect(await screen.findByLabelText("问题")).toBeInTheDocument();
+  expect(screen.queryByText("决策已建好")).not.toBeInTheDocument();
+  expect(recall("abcdef123456")).toBeNull(); // read once
 });
 
 test("what was not carried is listed with its reason, apart from what was", async () => {
   const source = carriedPartly.carried_from!;
   offering(source);
   vi.spyOn(api, "newFromProblem").mockResolvedValue(carriedPartly);
+  vi.spyOn(api, "get").mockResolvedValue({ ...carriedPartly });
   window.location.hash = `#/p/${HASH}/new`;
   render(<App />);
   // The last decision was made from another file of this problem, and the form says so.
@@ -193,10 +215,9 @@ test("what was not carried is listed with its reason, apart from what was", asyn
 
   const kept = await screen.findByRole("region", { name: "沿用了 5 项" });
   const waiting = screen.getByRole("region", { name: "没有沿用 4 项" });
-  const texts = (el: HTMLElement) => within(el).getAllByRole("listitem").map((li) => li.textContent);
-  expect(texts(kept)).toEqual(carriedPartly.carried.filter((x) => x.carried).map((x) => x.text));
-  expect(texts(waiting)).toEqual(carriedPartly.carried.filter((x) => !x.carried).map((x) => x.text));
-  expect(texts(waiting)[0]).toBe(
+  expect(listed(kept)).toEqual(carriedPartly.carried.filter((x) => x.carried).map((x) => x.text));
+  expect(listed(waiting)).toEqual(carriedPartly.carried.filter((x) => !x.carried).map((x) => x.text));
+  expect(listed(waiting)[0]).toBe(
     '"房租"的"差"没有沿用，要重新确认：问题文件这次建议的是 120,000 日元/月，上次建议的是 110,000 日元/月',
   );
   expect(within(waiting).getByText(/^权重没有沿用，从默认值开始/)).toBeInTheDocument();
@@ -211,6 +232,7 @@ test("when nothing at all could be carried, the list says so", async () => {
   offering(carriedPartly.carried_from);
   const nothing = carriedPartly.carried.map((x) => ({ ...x, carried: false }));
   vi.spyOn(api, "newFromProblem").mockResolvedValue({ ...carriedPartly, carried: nothing });
+  vi.spyOn(api, "get").mockResolvedValue({ ...carriedPartly });
   window.location.hash = `#/p/${HASH}/new`;
   render(<App />);
   await nameTwo();
@@ -221,13 +243,66 @@ test("when nothing at all could be carried, the list says so", async () => {
   expect(screen.getByRole("region", { name: "没有沿用 9 项" })).toBeInTheDocument();
 });
 
+test("the list is shown when the decision is opened, also to someone who left before it was made", async () => {
+  offering(carriedPartly.carried_from);
+  let answer!: (made: S["DecisionFromProblem"]) => void;
+  vi.spyOn(api, "newFromProblem").mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  vi.spyOn(api, "get").mockResolvedValue({ ...carriedPartly });
+  window.location.hash = `#/p/${HASH}/new`;
+  const view = render(<App />);
+  await nameTwo();
+  await userEvent.click(screen.getByRole("switch", { name: SWITCH }));
+  await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
+  // They go back to the problem's page while the decision is being made, and are not pulled away from it.
+  await userEvent.click(screen.getByRole("button", { name: "问题文件" }));
+  answer(carriedPartly);
+  await screen.findByRole("heading", { name: problem.title });
+  expect(window.location.hash).toBe(`#/p/${HASH}`);
+
+  // Later they open the decision, as from the list of decisions; and once more after a reload.
+  window.location.hash = "#/d/abcdef123456/model";
+  expect(await screen.findByRole("heading", { name: "决策已建好" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "没有沿用 4 项" })).toBeInTheDocument();
+  view.unmount();
+  render(<App />);
+  expect(await screen.findByRole("region", { name: "沿用了 5 项" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "开始填写" }));
+  expect(await screen.findByLabelText("问题")).toBeInTheDocument();
+
+  // A decision that carried nothing over, or whose list was read, opens as it always did.
+  view.unmount();
+  window.location.hash = "#/d/abcdef123456/weights";
+  render(<App />);
+  expect(await screen.findByText("这些准则对你有多重要")).toBeInTheDocument();
+  expect(screen.queryByText("决策已建好")).not.toBeInTheDocument();
+});
+
+test("what was kept of a list is shown only if it is a list", () => {
+  const report = { from: carried.carried_from!, items: carried.carried };
+  remember("abcdef123456", report);
+  expect(recall("abcdef123456")).toEqual(report);
+  expect(recall("0123456789ab")).toBeNull();
+  for (const junk of ["", "{", "null", "[]", '{"from":{},"items":[]}', '{"from":{"title":"x","updated_at":"y"},"items":[{"text":1}]}']) {
+    forget("abcdef123456");
+    window.sessionStorage.setItem("quanheng.carried.abcdef123456", junk);
+    expect(recall("abcdef123456")).toBeNull();
+  }
+  // Ids that are names of what every object has are ordinary ids here too.
+  remember("constructor", report);
+  expect(recall("constructor")).toEqual(report);
+  expect(recall("__proto__")).toBeNull();
+  forget("constructor");
+  expect(recall("constructor")).toBeNull();
+});
+
 test("when the decision to carry over from has changed meanwhile, nothing is made and the choice is asked again", async () => {
   const first = carried.carried_from!;
   const second = { ...first, id: "0123456789ab", options: ["东边", "西边"] };
+  let refetched!: (d: S["ProblemDetail"]) => void;
   const fetched = vi
     .spyOn(api, "problem")
     .mockResolvedValueOnce({ ...detail, carry_over: first })
-    .mockResolvedValue({ ...detail, carry_over: second });
+    .mockReturnValue(new Promise((resolve) => (refetched = resolve)));
   const refusal = "可以沿用的那份决策变了：它被改过或删掉了，或者有了更新的一份。这次没有新建决策，请重新看一下要不要沿用";
   const made = vi
     .spyOn(api, "newFromProblem")
@@ -241,11 +316,64 @@ test("when the decision to carry over from has changed meanwhile, nothing is mad
   expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
   expect(made).toHaveBeenCalledTimes(1);
   expect(window.location.hash).toBe(`#/p/${HASH}/new`);
-  // The form now names the decision it would carry over from, and the switch is off again.
-  expect(await screen.findByText("那一次比较的是：东边、西边")).toBeInTheDocument();
+  // While the form asks which decision it would be now, the old one is no longer named and
+  // there is nothing to switch on: carrying over cannot be asked for a decision not yet shown.
   expect(fetched).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("switch", { name: SWITCH })).not.toBeInTheDocument();
+  expect(screen.queryByText("那一次比较的是：樱台、站前、河畔")).not.toBeInTheDocument();
+  refetched({ ...detail, carry_over: second });
+  expect(await screen.findByText("那一次比较的是：东边、西边")).toBeInTheDocument();
   expect(screen.getByRole("switch", { name: SWITCH })).not.toBeChecked();
   expect(screen.getByLabelText("候选 1")).toHaveValue("南向"); // what was typed is kept
+
+  // Left off, the next request carries nothing over, whatever was switched on before.
+  made.mockResolvedValue({ ...carried, carried_from: null, carried: [] });
+  vi.spyOn(api, "get").mockResolvedValue({ ...carried });
+  await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
+  expect(made).toHaveBeenLastCalledWith(HASH, ["南向", "北向"], null);
+});
+
+test("the switch is on only for the decision it was switched on for, as it was named", async () => {
+  const first = carried.carried_from!;
+  // The same decision, saved again since: not what the person agreed to carry over from.
+  const again = { ...first, updated_at: "2026-12-01T08:00:00.000+00:00" };
+  let later!: (d: S["ProblemDetail"]) => void;
+  vi.spyOn(api, "problem")
+    .mockResolvedValueOnce({ ...detail, carry_over: first })
+    .mockReturnValue(new Promise((resolve) => (later = resolve)));
+  vi.spyOn(api, "newFromProblem").mockRejectedValue(
+    new ApiFailure(409, { code: "carry_over_changed", message: "可以沿用的那份决策变了" }),
+  );
+  window.location.hash = `#/p/${HASH}/new`;
+  render(<App />);
+  await nameTwo();
+  await userEvent.click(screen.getByRole("switch", { name: SWITCH }));
+  await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
+  await screen.findByRole("alert");
+  later({ ...detail, carry_over: again });
+  const toggle = await screen.findByRole("switch", { name: SWITCH });
+  expect(toggle).not.toBeChecked();
+  expect(screen.getByText(new RegExp(`${fmtDayTime(again.updated_at)} 保存`))).toBeInTheDocument();
+});
+
+test("when the file of last time is gone from the library, carrying over cannot be switched on", async () => {
+  const source = { ...carriedPartly.carried_from!, file_at_hand: false };
+  offering(source);
+  const made = vi.spyOn(api, "newFromProblem").mockResolvedValue({ ...carried, carried_from: null, carried: [] });
+  vi.spyOn(api, "get").mockResolvedValue({ ...carried });
+  window.location.hash = `#/p/${HASH}/new`;
+  render(<App />);
+  const toggle = await screen.findByRole("switch", { name: SWITCH });
+  expect(toggle).toBeDisabled();
+  expect(toggle).not.toBeChecked();
+  expect(
+    screen.getByText(/它已经不在问题库里。两份文件没法比较，所以这次沿用不了；把那份文件重新导入就可以。/),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByText(SWITCH)); // the row does nothing either
+  expect(toggle).not.toBeChecked();
+  await nameTwo();
+  await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
+  expect(made).toHaveBeenCalledWith(HASH, ["南向", "北向"], null);
 });
 
 // ---------- what the author wrote ----------

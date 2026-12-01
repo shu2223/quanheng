@@ -546,7 +546,8 @@
       "河畔"
     ],
     "problem_version": 1,
-    "same_file": true
+    "same_file": true,
+    "file_at_hand": true
   },
   "carried": [
     {
@@ -595,7 +596,7 @@
       "target": "criteria.noise.level_order",
       "carried": true,
       "reason": "changed",
-      "text": "\"安静程度\"的档位：沿用上次你调整过的顺序（关窗也吵 → 关窗后安静 → 关窗后还听得到 → 开窗也安静）和各档的分数（0、3.3333333333333335、6.666666666666667、10）"
+      "text": "\"安静程度\"的档位：沿用上次你调整过的顺序（关窗也吵 → 关窗后安静 → 关窗后还听得到 → 开窗也安静）和各档的分数（0、3.333、6.667、10）"
     },
     {
       "target": "weights",

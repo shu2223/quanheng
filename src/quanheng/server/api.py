@@ -1,8 +1,10 @@
 """The HTTP interface under ``/api``: pure computation and local storage, no LLM."""
 
+import contextlib
 import io
 import json
 import zipfile
+from dataclasses import dataclass
 from importlib import resources
 from typing import Annotated, Any
 
@@ -20,10 +22,12 @@ from quanheng.problem import limits
 from quanheng.problem.check import load_bytes, render_text, shorten
 from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, instantiate
 from quanheng.problem.kit import kit_files
+from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried, carry_over, complete, pick_previous
 from quanheng.problem.rules import Report
 from quanheng.server.problems import (
     NotCompliant,
+    ProblemNotFound,
     ProblemStore,
     StoredProblem,
     same_version_twins,
@@ -256,20 +260,38 @@ def _made_from(decisions: list[Stored], problem_hash: str) -> list[Stored]:
     return made
 
 
-def _carry_source(decisions: list[Stored], problem: StoredProblem) -> CarrySource | None:
-    """The saved decision a new decision of this problem would carry over from, if any."""
+@dataclass(frozen=True)
+class _Offer:
+    """The decision a new decision of a problem would carry over from, ready to be used."""
+
+    source: CarrySource
+    decision: ChoiceModel
+    files: list[ProblemFile]  # the problem files at hand: this one, and the one it was made from
+
+
+def _offer(request: Request, decisions: list[Stored], problem: StoredProblem) -> _Offer | None:
+    """What a new decision of this problem would carry over from, if there is anything."""
     picked = pick_previous(decisions, problem.problem.id)
     decision = complete(picked.model) if picked is not None else None
     if picked is None or decision is None or decision.problem is None:
         return None
-    return CarrySource(
+    files = [problem.problem]
+    same = decision.problem.hash == problem.hash
+    if not same:
+        # What a criterion means is in the problem file only, so the file of last time has
+        # to be compared with this one; it can be when it is still in the library.
+        with contextlib.suppress(ProblemNotFound):
+            files.append(_problems(request).get(decision.problem.hash).problem)
+    source = CarrySource(
         id=picked.id,
         title=decision.title,
         updated_at=picked.updated_at,
         options=[option.name for option in decision.options],
         problem_version=decision.problem.version,
-        same_file=decision.problem.hash == problem.hash,
+        same_file=same,
+        file_at_hand=same or len(files) == 2,
     )
+    return _Offer(source=source, decision=decision, files=files)
 
 
 def _summary(stored: StoredProblem, *, decisions: int, twin: bool) -> ProblemSummary:
@@ -359,12 +381,13 @@ def get_problem(request: Request, problem_hash: str) -> ProblemDetail:
     decisions = _store(request).list_all()
     made = _made_from(decisions, stored.hash)
     twins = same_version_twins(_problems(request).list_all())
+    offer = _offer(request, decisions, stored)
     return ProblemDetail(
         summary=_summary(stored, decisions=len(made), twin=stored.hash in twins),
         problem=stored.problem,
         warnings=_shown(Report(findings=stored.warnings)).findings,
         decisions=[_summary_of_decision(d) for d in made],
-        carry_over=_carry_source(decisions, stored),
+        carry_over=offer.source if offer is not None else None,
     )
 
 
@@ -385,10 +408,11 @@ def new_from_problem(
     waits for the user's confirmation; the engine computes nothing before that.
 
     With `carry_over`, what the user settled in the decision it names is brought along, as
-    far as the file suggests exactly what that decision recorded; the answer lists it item
-    by item. The decision named must be the one this problem's page offers at this moment.
-    When it no longer is (it was edited, deleted, or a newer one was finished meanwhile),
-    nothing is made: the user agreed to carry over from that one, not from another.
+    far as the file says exactly what that decision was made with; the answer lists it item
+    by item. The decision named must be the one this problem's page offers at this moment,
+    as it stood when it was offered. When it no longer is (it was saved again, deleted, or a
+    newer one was finished meanwhile), nothing is made: the user agreed to carry over from
+    that decision as it was named to them, not from another.
     """
     stored = _problems(request).get(problem_hash)
     if not MIN_OPTIONS <= len(body.options) <= MAX_OPTIONS:
@@ -402,14 +426,13 @@ def new_from_problem(
     source: CarrySource | None = None
     carried: list[Carried] = []
     if body.carry_over is not None:
-        decisions = _store(request).list_all()
-        source = _carry_source(decisions, stored)
-        previous = next((d for d in decisions if source is not None and d.id == source.id), None)
-        decision = complete(previous.model) if previous is not None else None
-        if source is None or decision is None or source.id != body.carry_over:
+        offer = _offer(request, _store(request).list_all(), stored)
+        named = (body.carry_over.id, body.carry_over.updated_at)
+        if offer is None or (offer.source.id, offer.source.updated_at) != named:
             error = ApiError(code="carry_over_changed", message=zh.API_CARRY_OVER_CHANGED)
             raise Refused(409, error)
-        draft, carried = carry_over(draft, decision)
+        source = offer.source
+        draft, carried = carry_over(draft, offer.decision, offer.files)
     made = _decision(_store(request).create(draft.model_dump(mode="json")))
     return DecisionFromProblem(**made.model_dump(), carried_from=source, carried=carried)
 

@@ -546,7 +546,8 @@
       "河畔"
     ],
     "problem_version": 1,
-    "same_file": false
+    "same_file": false,
+    "file_at_hand": true
   },
   "carried": [
     {
@@ -601,7 +602,7 @@
       "target": "weights",
       "carried": false,
       "reason": "scales_differ",
-      "text": "权重没有沿用，从默认值开始：\"房租\"、\"安静程度\"和上次不完全一样（参照值、档位、名称或单位有不同），而权重是照上次的设的"
+      "text": "权重没有沿用，从默认值开始：\"房租\"、\"安静程度\"和上次不完全一样（参照值、档位、名称、单位或问题文件的说明有不同），而权重是照上次的设的"
     }
   ]
 }

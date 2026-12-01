@@ -933,7 +933,13 @@ ROOMS_SOURCE = {
     "options": ["樱台", "站前", "河畔"],
     "problem_version": 1,
     "same_file": True,
+    "file_at_hand": True,
 }
+
+
+def named(decision: dict[str, Any]) -> dict[str, str]:
+    """A saved decision as the request to carry over from it names it."""
+    return {"id": decision["id"], "updated_at": decision["updated_at"]}
 
 
 def rent_with(edit: Callable[[dict[str, Any]], None]) -> bytes:
@@ -943,7 +949,16 @@ def rent_with(edit: Callable[[dict[str, Any]], None]) -> bytes:
     return json.dumps(data, ensure_ascii=False).encode("utf-8")
 
 
-def test_the_problem_page_names_the_decision_to_carry_over_from(client: TestClient) -> None:
+def saved_long_ago(tmp_path: Path, decision_id: str) -> None:
+    """Make a saved decision older than anything saved from now on, whatever the clock's grain."""
+    os.utime(
+        tmp_path / "data" / "decisions" / f"{decision_id}.json", (1_700_000_000, 1_700_000_000)
+    )
+
+
+def test_the_problem_page_names_the_decision_to_carry_over_from(
+    client: TestClient, tmp_path: Path
+) -> None:
     import_problem(client)
     url = f"/api/problems/{RENT_HASH}"
     assert client.get(url).json()["carry_over"] is None
@@ -961,7 +976,7 @@ def test_the_problem_page_names_the_decision_to_carry_over_from(client: TestClie
     }
 
     # The most recently saved one is offered; an unfinished one after it changes nothing.
-    time.sleep(0.01)
+    saved_long_ago(tmp_path, first["id"])
     renamed = rooms()
     renamed["title"] = "第二次找房"
     second = client.post("/api/decisions", json={"model": renamed}).json()
@@ -975,15 +990,18 @@ def test_the_problem_page_names_the_decision_to_carry_over_from(client: TestClie
 
     newer = import_problem(client, rent_with(raise_version))["problem"]
     offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
-    assert (offered["id"], offered["problem_version"], offered["same_file"]) == (
+    assert (offered["id"], offered["problem_version"]) == (second["id"], 1)
+    assert (offered["same_file"], offered["file_at_hand"]) == (False, True)
+
+    # Once the file of last time is gone from the library, the decision is still the one
+    # named, but the answer says the two files can no longer be compared.
+    client.delete(url)
+    offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
+    assert (offered["id"], offered["same_file"], offered["file_at_hand"]) == (
         second["id"],
-        1,
+        False,
         False,
     )
-
-    # Once the file is gone from the library, its decisions can still be carried over from.
-    client.delete(url)
-    assert client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]["id"] == second["id"]
 
 
 def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
@@ -1003,7 +1021,7 @@ def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
         assert plain["model"] == fresh.model_dump(mode="json")
         assert plain["carried_from"] is None and plain["carried"] == []
 
-    r = client.post(url, json={"options": names, "carry_over": previous["id"]})
+    r = client.post(url, json={"options": names, "carry_over": named(previous)})
     assert r.status_code == 201
     made = r.json()
     draft, carried = carry_over(fresh, ChoiceModel.model_validate(rooms()))
@@ -1058,11 +1076,12 @@ def test_what_the_file_changed_is_not_carried_and_still_stops_the_engine(
     newer = import_problem(client, rent_with(revise))["problem"]
     r = client.post(
         f"/api/problems/{newer['hash']}/decisions",
-        json={"options": ["甲", "乙"], "carry_over": previous["id"]},
+        json={"options": ["甲", "乙"], "carry_over": named(previous)},
     )
     assert r.status_code == 201
     made = r.json()
     assert made["carried_from"]["same_file"] is False
+    assert made["carried_from"]["file_at_hand"] is True
     not_carried = [
         (item["target"], item["reason"]) for item in made["carried"] if not item["carried"]
     ]
@@ -1079,55 +1098,149 @@ def test_what_the_file_changed_is_not_carried_and_still_stops_the_engine(
 
 
 def test_carrying_over_from_another_decision_than_the_one_offered_makes_nothing(
-    client: TestClient,
+    client: TestClient, tmp_path: Path
 ) -> None:
     import_problem(client)
     url = f"/api/problems/{RENT_HASH}/decisions"
     names = ["甲", "乙"]
 
-    def refused(named: Any) -> None:
+    def refused(decision_id: str, updated_at: str = "2026-12-01T00:00:00.000+00:00") -> None:
         before = client.get("/api/decisions").json()
-        r = client.post(url, json={"options": names, "carry_over": named})
-        assert r.status_code == 409, named
+        body = {"options": names, "carry_over": {"id": decision_id, "updated_at": updated_at}}
+        r = client.post(url, json=body)
+        assert r.status_code == 409, decision_id
         assert r.json()["code"] == "carry_over_changed"
         assert r.json()["message"] == zh.API_CARRY_OVER_CHANGED
         assert client.get("/api/decisions").json() == before
 
     refused("abcdefabcdef")  # nothing to carry over from at all
     unfinished = client.post(url, json={"options": names}).json()
-    refused(unfinished["id"])
+    refused(unfinished["id"], unfinished["updated_at"])
     older = client.post("/api/decisions", json={"model": rooms()}).json()
-    time.sleep(0.01)
+    saved_long_ago(tmp_path, older["id"])
+    older = client.get(f"/api/decisions/{older['id']}").json()
     newer = client.post("/api/decisions", json={"model": rooms()}).json()
-    refused(older["id"])  # a newer one was finished meanwhile
+    refused(older["id"], older["updated_at"])  # a newer one was finished meanwhile
     for odd in ("", "../" + newer["id"], newer["id"].upper(), newer["id"] + " "):
-        refused(odd)
+        refused(odd, newer["updated_at"])
+    refused(newer["id"], older["updated_at"])  # the right decision, as it stood at another time
+    refused(newer["id"], "")
+
+    # The one offered was saved again meanwhile. It is still whole, but it is no longer the
+    # decision that was named: its values, its weights and its title may all be others.
+    again = rooms()
+    again["title"] = "改了标题"
+    again["weights"]["values"]["rent"] = 99.0
+    os.utime(
+        tmp_path / "data" / "decisions" / f"{newer['id']}.json", (1_750_000_000, 1_750_000_000)
+    )
+    offered = client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"]
+    assert offered["id"] == newer["id"] and offered["updated_at"] != newer["updated_at"]
+    client.put(f"/api/decisions/{newer['id']}", json={"model": again})
+    refused(offered["id"], offered["updated_at"])
+    now_offered = client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"]
+    assert (now_offered["id"], now_offered["title"]) == (newer["id"], "改了标题")
+    r = client.post(url, json={"options": names, "carry_over": named(now_offered)})
+    assert r.status_code == 201 and r.json()["model"]["weights"]["values"]["rent"] == 99.0
+    client.delete(f"/api/decisions/{r.json()['id']}")
 
     # The one offered was edited meanwhile and is no longer whole.
     broken = rooms()
     broken["criteria"][0]["anchors"]["bad"]["state"] = "unconfirmed"
     client.put(f"/api/decisions/{newer['id']}", json={"model": broken})
-    refused(newer["id"])
+    refused(now_offered["id"], now_offered["updated_at"])
     assert client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"]["id"] == older["id"]
 
     # It was deleted meanwhile.
     client.delete(f"/api/decisions/{older['id']}")
-    refused(older["id"])
+    refused(older["id"], older["updated_at"])
     assert client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"] is None
 
-    # A name that is no id of a decision is refused as a wrong request, and option names
-    # are still checked first.
-    for odd_type in (True, 1, ["x"], {"id": "x"}):
+    # What does not name a decision the way the page does is a wrong request, and option
+    # names are still checked first.
+    for odd_type in (True, 1, "abcdefabcdef", ["x"], {"id": "x"}, {"id": 1, "updated_at": "x"}):
         r = client.post(url, json={"options": names, "carry_over": odd_type})
-        assert r.status_code == 422
-    r = client.post(url, json={"options": ["甲"], "carry_over": "abcdefabcdef"})
+        assert r.status_code == 422, odd_type
+    extra = {"id": "abcdefabcdef", "updated_at": "x", "force": True}
+    assert client.post(url, json={"options": names, "carry_over": extra}).status_code == 422
+    r = client.post(
+        url, json={"options": ["甲"], "carry_over": {"id": "abcdefabcdef", "updated_at": "x"}}
+    )
     assert r.status_code == 400
+
+
+def test_a_criterion_the_file_defines_differently_is_not_carried_over(client: TestClient) -> None:
+    import_problem(client)
+    previous = client.post("/api/decisions", json={"model": rooms()}).json()
+
+    def redefine(data: dict[str, Any]) -> None:
+        data["version"] = 2
+        by_id = {c["id"]: c for c in data["criteria"]}
+        # Every suggestion and basis is as it was. What they are about is not.
+        by_id["rent"]["definition"] = "一年里付给房东的全部费用，含水电和网费。"
+        for level in by_id["light"]["input"]["levels"]:
+            level["description"] = "（和原来相反的说明）"
+
+    newer = import_problem(client, rent_with(redefine))["problem"]
+    url = f"/api/problems/{newer['hash']}/decisions"
+    made = client.post(url, json={"options": ["甲", "乙"], "carry_over": named(previous)}).json()
+    not_carried = [
+        (item["target"], item["reason"]) for item in made["carried"] if not item["carried"]
+    ]
+    assert not_carried == [
+        ("criteria.rent", "notes_differ"),
+        ("criteria.light", "notes_differ"),
+        ("weights", "scales_differ"),
+    ]
+    r = client.post("/api/solve", json={"model": filled(made["model"])})
+    assert r.status_code == 409
+    assert r.json()["targets"] == [
+        "criteria.rent.bad",
+        "criteria.rent.good",
+        "criteria.light.level_order",
+    ]
+
+    # With the file of last time gone from the library, the two cannot be compared at all:
+    # nothing of any criterion is carried, and the engine waits for every one of them.
+    client.delete(f"/api/problems/{RENT_HASH}")
+    offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
+    assert offered["file_at_hand"] is False
+    made = client.post(url, json={"options": ["甲", "乙"], "carry_over": named(offered)}).json()
+    assert {item["reason"] for item in made["carried"]} == {"file_gone", "scales_differ"}
+    assert not any(item["carried"] for item in made["carried"])
+    assert made["model"] == client.post(url, json={"options": ["甲", "乙"]}).json()["model"]
+    r = client.post("/api/solve", json={"model": filled(made["model"])})
+    assert r.status_code == 409 and len(r.json()["targets"]) == 8
+
+
+def test_a_saved_decision_with_text_no_answer_can_carry_is_not_offered(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # A file placed by hand: a lone surrogate, written as an escape, in a name. The service
+    # never writes such a file. It must not take the problem's page down with it.
+    import_problem(client)
+    good = client.post("/api/decisions", json={"model": rooms()}).json()
+    saved_long_ago(tmp_path, good["id"])
+    good = client.get(f"/api/decisions/{good['id']}").json()
+    garbled = rooms()
+    garbled["options"][0]["name"] = "甲\udfff"
+    path = tmp_path / "data" / "decisions" / "aaaaaaaaaaaa.json"
+    path.write_text(json.dumps(garbled), encoding="ascii")
+
+    r = client.get(f"/api/problems/{RENT_HASH}")
+    assert r.status_code == 200
+    assert r.json()["carry_over"]["id"] == good["id"]  # the one behind it is offered
+    body = {"options": ["甲", "乙"], "carry_over": {"id": "aaaaaaaaaaaa", "updated_at": "x"}}
+    r = client.post(f"/api/problems/{RENT_HASH}/decisions", json=body)
+    assert r.status_code == 409
+    body["carry_over"] = named(good)
+    assert client.post(f"/api/problems/{RENT_HASH}/decisions", json=body).status_code == 201
 
 
 def test_carrying_over_is_behind_the_three_checks(client: TestClient, tmp_path: Path) -> None:
     import_problem(client)
     previous = client.post("/api/decisions", json={"model": rooms()}).json()
-    body = {"options": ["甲", "乙"], "carry_over": previous["id"]}
+    body = {"options": ["甲", "乙"], "carry_over": named(previous)}
     refused = [
         {"X-Quanheng-Token": "wrong"},
         {"X-Quanheng-Token": ""},

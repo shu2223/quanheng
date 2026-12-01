@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, type ProblemFile } from "../api/client";
+import { forget, recall } from "../model/carried";
 import { damage, normalize, SCHEMA_VERSION, tooNew, type Draft, type Issue } from "../model/draft";
 import { go, type Step } from "../router";
 import { Loading, NavBar, saveBlob, Segmented } from "../ui";
 import { zh } from "../zh";
+import { CarriedReport } from "./CarriedReport";
 import { ModelStep } from "./ModelStep";
 import { ResultStep } from "./ResultStep";
 import { WeightsStep } from "./WeightsStep";
@@ -31,6 +33,9 @@ export function Editor(props: { id: string; step: Step }) {
   // becomes a draft, so nothing of it is ever saved back.
   const [damaged, setDamaged] = useState<Issue[] | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
+  // What this decision brought from the last one when it was made, if the person has not
+  // read that yet. It is shown before the decision itself, once.
+  const [carried, setCarried] = useState(() => recall(props.id));
   // The problem file the decision was built from, for the notes its author wrote. Null while
   // it is loading, when the decision has none, and when it could not be had; `problemState`
   // says which, because "not in the library any more" is a claim and must be true.
@@ -170,6 +175,21 @@ export function Editor(props: { id: string; step: Step }) {
       <>
         <NavBar back={back} />
         <Loading label="" />
+      </>
+    );
+  }
+
+  if (carried) {
+    return (
+      <>
+        <NavBar back={back} />
+        <CarriedReport
+          report={carried}
+          onContinue={() => {
+            forget(props.id);
+            setCarried(null);
+          }}
+        />
       </>
     );
   }

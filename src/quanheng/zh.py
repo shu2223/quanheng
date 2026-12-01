@@ -230,6 +230,8 @@ CARRY_ORDER = {
 CARRY_SCORES_COMMA = "、"
 CARRY_NAMES_COMMA = "、"
 CARRY_WEIGHTS = "权重：沿用上次你设定的权重和把握程度"
+CARRY_WEIGHTS_PAIRWISE = "权重：沿用上次你设定的权重和把握程度，连同两两比较的记录"
+CARRY_LEVELS_THEN = "（上次问题文件给的是 {order}）"
 NOT_CARRIED_CRITERION = '"{criterion}"没有沿用，要重新确认：{why}'
 NOT_CARRIED_ANCHOR = '"{criterion}"的"{side}"没有沿用，要重新确认：{why}'
 NOT_CARRIED_ORDER = '"{criterion}"的档位顺序没有沿用，要重新确认：{why}'
@@ -242,6 +244,13 @@ CARRY_WHY = {
     "ambiguous": "上次的决策里有不止一条准则对应它，分不清该沿用哪一条",
     "kind_differs": "它的填法和上次不同（一次是填数值，一次是选档位）",
     "text_differs": '它的名称或单位和上次不同（上次叫"{then_name}"{unit}）',
+    "notes_differ": (
+        "问题文件对它的说明和上次不同（定义、为什么要比、怎么取数，或者某一档的说明）"
+    ),
+    "file_gone": (
+        "上次用的是这个问题的另一份文件，那份文件已经不在问题库里，"
+        "没法知道它对这条准则的说明有没有变"
+    ),
     "no_record": "上次的决策没有记下问题文件当时的建议，没法比较",
     "was_unconfirmed": "上次并没有确认它",
     "suggestion_differs": "问题文件这次建议的是 {this}{unit}，上次建议的是 {then}{unit}",
@@ -250,12 +259,17 @@ CARRY_WHY = {
         "上次你把它改成了 {value}{unit}，这次另一个参照值是 {other}{unit}，"
         "两个放在一起，好坏的方向就和问题文件说的不一样了"
     ),
-    "levels_differ": "档位和上次不同（上次是 {then}）",
+    "would_equal": (
+        "上次你把它改成了 {value}{unit}，这次另一个参照值也是 {other}{unit}，"
+        "两个值一样，就分不出好坏了"
+    ),
+    "levels_differ": "档位和上次不同{then}",
     "level_names_differ": "有档位的名称和上次不同",
     "weights_default": "上次的权重没有设定过，用的是默认值",
     "criteria_differ": "两次的准则不一样",
     "scales_differ": (
-        "{criteria}和上次不完全一样（参照值、档位、名称或单位有不同），而权重是照上次的设的"
+        "{criteria}和上次不完全一样（参照值、档位、名称、单位或问题文件的说明有不同），"
+        "而权重是照上次的设的"
     ),
 }
 

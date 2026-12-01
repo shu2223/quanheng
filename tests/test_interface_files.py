@@ -183,15 +183,21 @@ def test_the_answer_to_carrying_over_is_what_the_service_gives(
         revise(problem)
     data = json.dumps(problem, ensure_ascii=False).encode("utf-8")
     imported = client.post("/api/problems", content=data).json()["problem"]
+    # The file of last time stays in the library, so the two can be compared.
+    client.post("/api/problems", content=(VALID / "rent-one-room-tokyo.problem.json").read_bytes())
     # The last decision is the file the interface saved: one reference value changed, one
     # order of levels moved, one level rescored, the weights set.
     last = client.post("/api/decisions", json={"model": read("rent-one-room-tokyo.saved.json")})
     answer = client.post(
         f"/api/problems/{imported['hash']}/decisions",
-        json={"options": NAMES, "carry_over": last.json()["id"]},
+        json={
+            "options": NAMES,
+            "carry_over": {"id": last.json()["id"], "updated_at": last.json()["updated_at"]},
+        },
     ).json()
     assert answer["carried_from"]["id"] == last.json()["id"]
     assert answer["carried_from"]["same_file"] is not partly
+    assert answer["carried_from"]["file_at_hand"] is True
 
     draft = DecisionDraft.model_validate(answer["model"])
     assert len(missing(draft)) == 15  # every cell is still to be filled in
