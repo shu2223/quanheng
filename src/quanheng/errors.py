@@ -3,7 +3,11 @@ class QuanhengError(Exception):
 
 
 class UnconfirmedInputError(QuanhengError):
-    """Raised when a quoted or LLM-inferred value has not been confirmed."""
+    """Raised when something an LLM proposed has not been confirmed by the user.
+
+    That is a quoted or LLM-inferred value, or a reference value or an order of levels that
+    a problem file suggested.
+    """
 
     def __init__(self, targets: list[str]) -> None:
         self.targets = targets

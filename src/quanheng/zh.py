@@ -106,6 +106,10 @@ PATCH_MISSING_EQUALS = "格式应为 目标=数值：{value}"
 PATCH_NOT_NUMBER = "等号后面必须是数字：{value}"
 WHATIF_NO_OPS = "whatif 至少需要一个 --set、--scale 或 --shift"
 UNCONFIRMED_HEADER = "以下数值尚未确认，引擎拒绝计算（请先确认，把 confirmed 改为 true）："
+UNCONFIRMED_SUGGESTIONS_HEADER = (
+    "以下内容尚未确认，引擎拒绝计算（criteria 开头的是问题文件建议的参照值或档位顺序，"
+    "核对之后把它的 state 改为 confirmed；scores 开头的是数值，把 confirmed 改为 true）："
+)
 ERROR_PREFIX = "错误："
 
 # ---- 决策文件第 2 版 ----

@@ -174,7 +174,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         output = _run(args)
     except UnconfirmedInputError as exc:
-        print(zh.UNCONFIRMED_HEADER, file=sys.stderr)
+        only_cells = all(target.startswith("scores.") for target in exc.targets)
+        header = zh.UNCONFIRMED_HEADER if only_cells else zh.UNCONFIRMED_SUGGESTIONS_HEADER
+        print(header, file=sys.stderr)
         for target in exc.targets:
             print(target, file=sys.stderr)
         return 3

@@ -419,9 +419,24 @@ class ChoiceModel(Model):
         return self
 
     def unconfirmed_inputs(self) -> list[str]:
-        return [
+        """What still waits for the user's confirmation; the engine computes only when empty.
+
+        First what a problem file suggested, criterion by criterion: the reference values and
+        the order of levels. Then the cells whose value passed through an LLM.
+        """
+        waiting: list[str] = []
+        for c in self.criteria:
+            if c.anchors is not None:
+                for side, origin in (("bad", c.anchors.bad), ("good", c.anchors.good)):
+                    if isinstance(origin, SuggestedAnchor) and origin.state == "unconfirmed":
+                        waiting.append(f"criteria.{c.id}.{side}")
+            order = c.level_order
+            if isinstance(order, SuggestedOrder) and order.state == "unconfirmed":
+                waiting.append(f"criteria.{c.id}.level_order")
+        waiting += [
             f"scores.{o.id}.{c.id}"
             for o in self.options
             for c in self.criteria
             if self.scores[o.id][c.id].needs_confirmation
         ]
+        return waiting
