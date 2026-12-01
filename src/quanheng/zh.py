@@ -200,7 +200,13 @@ DRAFT_OPTION_COUNT = (
     "候选要有 {low} 到 {high} 个，现在是 {count} 个（每个候选用一个 --option 名称）"
 )
 DRAFT_OPTION_BLANK = "第 {n} 个候选的名称是空的"
-DRAFT_OPTION_DUPLICATE = "候选的名称不能重复：{name}"
+DRAFT_OPTION_DUPLICATE = "第 {n} 个候选的名称和第 {first} 个重复：{name}"
+DRAFT_OPTION_NEWLINE = "第 {n} 个候选的名称里有换行，名称只能写成一行"
+DRAFT_OPTION_BAD_CHARS = (
+    "第 {n} 个候选的名称里有不允许出现的字符：{chars}。它们多半是复制粘贴带进来的，"
+    "肉眼看不见，请删掉后重新输入"
+)
+DRAFT_OPTION_TOO_LONG = "第 {n} 个候选的名称有 {length} 个字符，超过了 {limit} 个的上限"
 DRAFT_OPTION_UNREADABLE = "第 {n} 个候选的名称里有无法保存的字符（编码不对），请重新输入"
 DRAFT_EXISTS = "文件 {path} 已经存在。为了不盖掉填到一半的决策，换一个文件名，或者先把它移走"
 DRAFT_WRITTEN = (
@@ -217,8 +223,14 @@ SERVE_PORT_OUT_OF_RANGE = "端口必须在 1 到 65535 之间：{value}"
 SERVE_DEV_NEEDS_TOKEN = (
     "开发模式需要用环境变量 QUANHENG_TOKEN 指定令牌（web/scripts/dev.mjs 会自动设置）"
 )
+SERVE_STORAGE_ERROR = "读写数据目录时出错：{error}"
 API_FORBIDDEN = "拒绝访问：只接受来自本机权衡页面的请求"
 API_NOT_FOUND = "找不到这个决策"
+API_STORAGE = (
+    "读写数据目录时出错，这一步没有完成。请检查存放决策和问题文件的目录能不能写、"
+    "磁盘有没有满，然后再试一次"
+)
+API_UNENCODABLE = "内容里有无法保存的字符（编码不对），请重新输入"
 API_TOO_LARGE = "决策内容太大，超过了 {limit} 字节"
 API_INVALID = "内容有误"
 API_UNCONFIRMED = "还有未确认的数值，引擎拒绝计算"
@@ -228,6 +240,9 @@ API_UNCONFIRMED_SUGGESTIONS = (
 API_PROBLEM_NOT_FOUND = "问题库里没有这份问题文件"
 API_PROBLEM_TOO_LARGE = "文件太大：问题文件不能超过 {limit} 字节（规则 P002）"
 API_PROBLEM_INVALID = "这份文件不是合规的问题文件，没有导入"
+API_PROBLEM_INVALID_CUT = (
+    "这份文件不是合规的问题文件，没有导入。校验一共有 {total} 条发现，这里只列出其中 {shown} 条"
+)
 API_OPTION_COUNT = "候选要有 {low} 到 {high} 个，现在是 {count} 个"
 UI_NOT_BUILT_TITLE = "界面还没有构建"
 UI_NOT_BUILT_BODY = (

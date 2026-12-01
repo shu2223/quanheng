@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -138,30 +139,112 @@ def test_delete_moves_the_file_to_the_trash(
     assert store.add(data)[1] is True
 
 
+def test_the_loser_of_two_deletes_finds_nothing_there(
+    store: ProblemStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 两个请求同时删同一份文件：先到的移走了它，后到的看到的是"没有这份文件"，不是别的错误。
+    stored, _ = store.add(PHONE)
+    real = os.replace
+
+    def lose(src: str | Path, dst: str | Path) -> None:
+        Path(src).unlink()  # the other request moved it between this one's look and its move
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", lose)
+    with pytest.raises(ProblemNotFound):
+        store.delete(stored.hash)
+    assert list((tmp_path / "trash" / "problems").iterdir()) == []  # and nothing half-made
+
+
+def test_two_copies_trashed_in_the_same_second_are_both_kept(
+    store: ProblemStore,
+    tmp_path: Path,
+    problem_dict: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(time, "strftime", lambda _format: "20261201-093000")
+    layouts = [encode(problem_dict, indent=indent) for indent in (None, 2, 4)]
+    for data in layouts:
+        stored, created = store.add(data)
+        assert created is True
+        store.delete(stored.hash)
+    trashed = sorted(p.name for p in (tmp_path / "trash" / "problems").iterdir())
+    # The time is still what a name says; a number is added only when the name is taken.
+    assert trashed == [
+        f"{stored.hash}-20261201-093000-2.problem.json",
+        f"{stored.hash}-20261201-093000-3.problem.json",
+        f"{stored.hash}-20261201-093000.problem.json",
+    ]
+    kept = [(tmp_path / "trash" / "problems" / name).read_bytes() for name in trashed]
+    assert kept == [layouts[1], layouts[2], layouts[0]]
+
+
+def files_under(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
 @pytest.mark.parametrize(
-    "bad",
+    "spelling",
     [
+        # Not 64 hexadecimal digits in lower case, though no file is behind these.
         "",
         "abc",
-        "a" * 63,
-        "a" * 65,
-        "A" * 64,  # hexadecimal digits are written in lower case
+        "{kept:.63}",
+        "{kept}0",
         "g" * 64,
         "../" + "a" * 61,
         "a" * 60 + "/../",
-        "a" * 64 + ".problem.json",
-        "a" * 64 + "\n",
+        "{kept}\n",
+        "{kept}.problem.json",
+        # The file that is in the library, reached by another spelling of its place.
+        "{KEPT}",  # hexadecimal digits are written in lower case; many file systems do not care
+        "./{kept}",
+        "../problems/{kept}",
+        "..\\problems\\{kept}",  # a path on Windows
+        # Compliant files that are not in the library, each where a traversal would reach it.
+        "notes",  # in the folder of the library, not under a hash
+        "sub/{other}",
+        "../{other}",
+        "../elsewhere/{other}",
+        "..\\elsewhere\\{other}",
+        "{root}/elsewhere/{other}",  # an absolute path
+        "../trash/problems/{trashed}",  # a problem that was deleted
+        "..\\trash\\problems\\{trashed}",
     ],
 )
-def test_anything_but_64_hexadecimal_digits_does_not_exist(
-    store: ProblemStore, tmp_path: Path, bad: str
+def test_nothing_but_its_hash_reaches_a_problem(
+    store: ProblemStore, tmp_path: Path, problem_dict: dict[str, Any], spelling: str
 ) -> None:
-    # 防止路径穿越：标识只能是哈希，别的写法一律当作不存在，连文件系统都不碰。
-    (tmp_path / "problems").mkdir()
+    # 防止路径穿越：标识只能是哈希。别的写法即使真能拼出一份文件的路径——库里那份、回收站里的、
+    # 数据目录别处的合规文件——也一律当作不存在：不给看，不列出，不移动。
+    kept, _ = store.add(encode(problem_dict))
+    other, _ = store.add(PHONE)
+    store.delete(other.hash)
+    (trashed,) = (tmp_path / "trash" / "problems").iterdir()
+    for place in (
+        tmp_path / "problems" / "notes.problem.json",
+        tmp_path / "problems" / "sub" / f"{other.hash}.problem.json",
+        tmp_path / f"{other.hash}.problem.json",
+        tmp_path / "elsewhere" / f"{other.hash}.problem.json",
+    ):
+        place.parent.mkdir(exist_ok=True)
+        place.write_bytes(PHONE)
+    before = files_under(tmp_path)
+    assert len(before) == 6
+
+    name = spelling.format(
+        kept=kept.hash,
+        KEPT=kept.hash.upper(),
+        other=other.hash,
+        trashed=trashed.name.removesuffix(".problem.json"),
+        root=tmp_path.as_posix(),
+    )
     for call in (store.get, store.raw, store.delete):
         with pytest.raises(ProblemNotFound):
-            call(bad)
-    assert not (tmp_path / "trash").exists()
+            call(name)
+    assert files_under(tmp_path) == before  # nothing was moved, nothing was made
+    assert [s.hash for s in store.list_all()] == [kept.hash]
+    assert store.get(kept.hash) == kept
 
 
 def test_files_that_cannot_be_read_or_no_longer_comply_are_skipped(

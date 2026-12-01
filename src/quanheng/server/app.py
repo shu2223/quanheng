@@ -1,6 +1,7 @@
 """Assembling the FastAPI application."""
 
 import html
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from quanheng.server.api import Refused, router
 from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
 from quanheng.server.security import LocalOnly
-from quanheng.server.store import MAX_BYTES, DecisionStore, NotFound, TooLarge
+from quanheng.server.store import MAX_BYTES, DecisionStore, NotFound, TooLarge, Unencodable
 
 STATIC_DIR = Path(__file__).parent / "static"
 TOKEN_PLACEHOLDER = "__QUANHENG_TOKEN__"
@@ -111,6 +112,18 @@ def create_app(settings: Settings) -> FastAPI:
     async def _too_large(_: Request, exc: TooLarge) -> JSONResponse:
         message = zh.API_TOO_LARGE.format(limit=f"{MAX_BYTES:,}")
         return _error(413, ApiError(code="too_large", message=message))
+
+    @app.exception_handler(Unencodable)
+    async def _unencodable(_: Request, exc: Unencodable) -> JSONResponse:
+        return _error(400, ApiError(code="invalid", message=zh.API_UNENCODABLE))
+
+    @app.exception_handler(OSError)
+    async def _storage(_: Request, exc: OSError) -> JSONResponse:
+        # A folder that cannot be written, a full disk, something else where a file should
+        # be. The answer says what kind of trouble it is and nothing about this machine;
+        # which file it was is said where the service was started.
+        print(zh.SERVE_STORAGE_ERROR.format(error=exc), file=sys.stderr, flush=True)
+        return _error(500, ApiError(code="storage", message=zh.API_STORAGE))
 
     @app.exception_handler(RequestValidationError)
     async def _invalid(_: Request, exc: RequestValidationError) -> JSONResponse:

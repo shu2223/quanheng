@@ -6,9 +6,7 @@ and what is read back is checked again, so a file that was edited in place, or t
 version of the rules no longer accepts, is simply not there.
 """
 
-import os
 import re
-import time
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -18,7 +16,7 @@ from quanheng.problem.check import load_bytes
 from quanheng.problem.identity import content_hash
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.rules import Finding, Report
-from quanheng.server.store import iso_time, write_atomic
+from quanheng.server.store import iso_time, move_to_trash, write_atomic
 
 SUFFIX = ".problem.json"
 _HASH = re.compile(r"[0-9a-f]{64}")
@@ -136,6 +134,5 @@ class ProblemStore:
         path = self._path(problem_hash)
         if not path.is_file():
             raise ProblemNotFound
-        self.trash.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        os.replace(path, self.trash / f"{problem_hash}-{stamp}{SUFFIX}")
+        if not move_to_trash(path, self.trash, problem_hash, SUFFIX):
+            raise ProblemNotFound

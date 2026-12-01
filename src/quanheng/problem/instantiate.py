@@ -32,10 +32,15 @@ from quanheng.choice.model import (
     SuggestedOrder,
 )
 from quanheng.errors import InstantiateError
+from quanheng.problem import limits
 from quanheng.problem import model as pf
+from quanheng.problem.content import listed_bad_chars
 from quanheng.weights import WeightSpec
 
 MIN_OPTIONS, MAX_OPTIONS = 2, 20
+# A problem file has no field for the name of an option. The nearest thing it has is the name
+# of a factor that was left out: a short single line that says what a thing is called.
+OPTION_NAME = limits.TEXTS["Excluded.name"]
 DEFAULT_WEIGHT = 50.0
 
 
@@ -44,16 +49,29 @@ def _options(names: list[str]) -> list[Option]:
         raise InstantiateError(
             zh.DRAFT_OPTION_COUNT.format(low=MIN_OPTIONS, high=MAX_OPTIONS, count=len(names))
         )
+    # What surrounds a name is dropped, as the checker does before it compares two names
+    # (P205); what is left is held to the rules of a single-line text of a problem file.
     cleaned = [name.strip() for name in names]
     for i, name in enumerate(cleaned):
+        n = i + 1
         if not name:
-            raise InstantiateError(zh.DRAFT_OPTION_BLANK.format(n=i + 1))
-        if name in cleaned[:i]:
-            raise InstantiateError(zh.DRAFT_OPTION_DUPLICATE.format(name=name))
+            raise InstantiateError(zh.DRAFT_OPTION_BLANK.format(n=n))
         try:
             name.encode("utf-8")
         except UnicodeEncodeError:  # a lone surrogate, as a mis-encoded argument leaves it
-            raise InstantiateError(zh.DRAFT_OPTION_UNREADABLE.format(n=i + 1)) from None
+            raise InstantiateError(zh.DRAFT_OPTION_UNREADABLE.format(n=n)) from None
+        if "\n" in name or "\r" in name:  # P304
+            raise InstantiateError(zh.DRAFT_OPTION_NEWLINE.format(n=n))
+        bad = listed_bad_chars(name)  # P303
+        if bad is not None:
+            raise InstantiateError(zh.DRAFT_OPTION_BAD_CHARS.format(n=n, chars=bad))
+        if len(name) > OPTION_NAME.max_len:  # P302
+            raise InstantiateError(
+                zh.DRAFT_OPTION_TOO_LONG.format(n=n, length=len(name), limit=OPTION_NAME.max_len)
+            )
+        if name in cleaned[:i]:
+            first = cleaned.index(name) + 1
+            raise InstantiateError(zh.DRAFT_OPTION_DUPLICATE.format(n=n, first=first, name=name))
     return [Option(id=f"o{i}", name=name) for i, name in enumerate(cleaned, start=1)]
 
 
@@ -123,7 +141,8 @@ def instantiate(problem: pf.ProblemFile, hash: str, option_names: list[str]) -> 
     """The draft of a decision about `option_names`, built from a checked problem file.
 
     `problem` must have passed the checker and `hash` is its content hash. Raises
-    `InstantiateError` unless there are 2 to 20 names, none blank, none twice.
+    `InstantiateError` unless there are 2 to 20 names, none twice, each a single line of
+    allowed characters that is neither blank nor longer than a name may be.
     """
     options = _options(option_names)
     sources = {source.id: source for source in problem.sources}

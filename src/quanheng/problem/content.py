@@ -246,19 +246,26 @@ def _describe(char: str) -> str:
     return zh.CHAR_DESCRIBED.format(code=chars.code_point(char), name=name)
 
 
+def listed_bad_chars(text: str) -> str | None:
+    """The first few characters of the text that no text may hold, described; None if none."""
+    found = chars.first_disallowed(text, limit=_MAX_SHOWN + 1)
+    if not found:
+        return None
+    listed = zh.LIST_SEPARATOR.join(_describe(char) for char in found[:_MAX_SHOWN])
+    if len(found) > _MAX_SHOWN:
+        listed = zh.BAD_CHARS_MORE.format(chars=listed)
+    return listed
+
+
 def _p303(subject: Subject) -> Iterator[Issue]:
     for leaf, spec in subject.texts():
         # A line break is fine in a multi-line text and is P304's business in a single-line one.
         text = leaf.value.replace("\n", "")
         if not spec.multiline:
             text = text.replace("\r", "")
-        found = chars.first_disallowed(text, limit=_MAX_SHOWN + 1)
-        if not found:
-            continue
-        listed = zh.LIST_SEPARATOR.join(_describe(char) for char in found[:_MAX_SHOWN])
-        if len(found) > _MAX_SHOWN:
-            listed = zh.BAD_CHARS_MORE.format(chars=listed)
-        yield leaf.loc, zh.BAD_CHARS.format(chars=listed), zh.BAD_CHARS_FIX
+        listed = listed_bad_chars(text)
+        if listed is not None:
+            yield leaf.loc, zh.BAD_CHARS.format(chars=listed), zh.BAD_CHARS_FIX
 
 
 def _p304(subject: Subject) -> Iterator[Issue]:

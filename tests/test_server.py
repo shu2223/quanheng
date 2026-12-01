@@ -1,12 +1,17 @@
+import asyncio
 import io
 import json
+import os
+import sys
+import time
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.types import Message, Scope
 
 from quanheng import zh
 from quanheng.choice.explain import ChoiceExplanation, explain_choice, render_text
@@ -272,6 +277,48 @@ def test_decisions_round_trip(client: TestClient, tmp_path: Path) -> None:
     assert len(list((tmp_path / "data" / "trash").glob(f"{did}-*.json"))) == 1
 
 
+def test_the_loser_of_two_deletes_is_told_not_found(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 两个请求同时删同一个东西：后到的得到 404，不是没有说明的 500。
+    did = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    import_problem(client)
+    real = os.replace
+
+    def lose(src: str | Path, dst: str | Path) -> None:
+        Path(src).unlink()  # the other request moved it between this one's look and its move
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", lose)
+    for path, message in [
+        (f"/api/decisions/{did}", zh.API_NOT_FOUND),
+        (f"/api/problems/{RENT_HASH}", zh.API_PROBLEM_NOT_FOUND),
+    ]:
+        r = client.delete(path)
+        assert r.status_code == 404
+        assert r.json()["code"] == "not_found" and r.json()["message"] == message
+    trash = tmp_path / "data" / "trash"
+    assert [p.name for p in trash.rglob("*") if p.is_file()] == []
+
+
+def test_a_decision_trashed_twice_in_the_same_second_is_kept_twice(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(time, "strftime", lambda _format: "20261201-093000")
+    did = client.post("/api/decisions", json={"model": {"title": "第一次"}}).json()["id"]
+    path = tmp_path / "data" / "decisions" / f"{did}.json"
+    assert client.delete(f"/api/decisions/{did}").status_code == 204
+    # Somebody puts a file back under the same name and deletes it again at once.
+    path.write_text('{"title": "第二次"}', encoding="utf-8")
+    assert client.delete(f"/api/decisions/{did}").status_code == 204
+    trash = tmp_path / "data" / "trash"
+    titles = {p.name: json.loads(p.read_text(encoding="utf-8"))["title"] for p in trash.iterdir()}
+    assert titles == {
+        f"{did}-20261201-093000.json": "第一次",
+        f"{did}-20261201-093000-2.json": "第二次",
+    }
+
+
 def test_decisions_most_recent_first(client: TestClient) -> None:
     first = client.post("/api/decisions", json={"model": {"title": "1"}}).json()["id"]
     second = client.post("/api/decisions", json={"model": {"title": "2"}}).json()["id"]
@@ -299,6 +346,100 @@ def test_unreadable_files_are_skipped(client: TestClient, tmp_path: Path) -> Non
     broken.write_text("{not json", encoding="utf-8")
     (tmp_path / "data" / "decisions" / "notes.json").write_text("{}", encoding="utf-8")
     assert [d["id"] for d in client.get("/api/decisions").json()] == [did]
+
+
+STORAGE_ERROR = {
+    "code": "storage",
+    "message": zh.API_STORAGE,
+    "issues": [],
+    "targets": [],
+    "findings": [],
+}
+
+
+def _a_folder_under_the_name_of_the_file(data: Path) -> None:
+    (data / "problems" / f"{RENT_HASH}.problem.json").mkdir(parents=True)
+
+
+def _a_file_where_the_folder_should_be(data: Path) -> None:
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "problems").write_text("x", encoding="utf-8")
+
+
+def _a_folder_that_may_not_be_written(data: Path) -> None:
+    if sys.platform == "win32" or os.geteuid() == 0:
+        pytest.skip("this system does not keep its user from writing into a read-only folder")
+    (data / "problems").mkdir(parents=True)
+    (data / "problems").chmod(0o500)
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        _a_folder_under_the_name_of_the_file,
+        _a_file_where_the_folder_should_be,
+        _a_folder_that_may_not_be_written,
+    ],
+)
+def test_a_data_directory_that_cannot_be_written_is_reported_as_that(
+    client: TestClient,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    spoil: Callable[[Path], None],
+) -> None:
+    data = tmp_path / "data"
+    spoil(data)
+    try:
+        r = client.post("/api/problems", content=RENT)
+    finally:
+        if (data / "problems").is_dir():
+            (data / "problems").chmod(0o700)
+    assert r.status_code == 500
+    assert r.headers["content-type"] == "application/json"
+    assert r.json() == STORAGE_ERROR
+    # The answer says nothing about where the files are; the terminal of the service does.
+    assert "problems" not in r.text and tmp_path.name not in r.text and "Traceback" not in r.text
+    assert "problems" in capsys.readouterr().err
+    if (data / "problems").is_dir():
+        assert [p.name for p in (data / "problems").iterdir() if p.is_file()] == []
+
+
+def test_the_decision_routes_report_the_data_directory_the_same_way(
+    client: TestClient, tmp_path: Path
+) -> None:
+    did = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    (tmp_path / "data" / "trash").write_text("x", encoding="utf-8")
+    r = client.delete(f"/api/decisions/{did}")
+    assert r.status_code == 500 and r.json() == STORAGE_ERROR
+    assert client.get(f"/api/decisions/{did}").status_code == 200  # still where it was
+
+    # Where the folder of decisions should be there is a file.
+    other = TestClient(
+        create_app(Settings(data_dir=tmp_path / "other", token=TOKEN, allowed_origins=ORIGINS)),
+        base_url=BASE,
+        headers={"X-Quanheng-Token": TOKEN},
+    )
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "decisions").write_text("x", encoding="utf-8")
+    r = other.post("/api/decisions", json={"model": example()})
+    assert r.status_code == 500 and r.json() == STORAGE_ERROR
+
+
+def test_a_decision_with_text_no_file_can_hold_is_refused(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 孤立的代理字符写不进 UTF-8 的文件：拒绝并说明，不是没有说明的 500。
+    did = client.post("/api/decisions", json={"model": {"title": "原来的"}}).json()["id"]
+    body = b'{"model": {"title": "\\ud800"}}'
+    json_body = {"Content-Type": "application/json"}
+    for r in (
+        client.post("/api/decisions", content=body, headers=json_body),
+        client.put(f"/api/decisions/{did}", content=body, headers=json_body),
+    ):
+        assert r.status_code == 400
+        assert r.json()["code"] == "invalid" and r.json()["message"] == zh.API_UNENCODABLE
+    assert [d["title"] for d in client.get("/api/decisions").json()] == ["原来的"]
+    assert [p.name for p in (tmp_path / "data" / "decisions").iterdir()] == [f"{did}.json"]
 
 
 def test_page_is_read_fresh_after_a_rebuild(client: TestClient, static: Path) -> None:
@@ -374,7 +515,9 @@ def test_check_never_fails_on_what_is_not_a_problem_file(
 
 @pytest.mark.parametrize("path", ["/api/problems/check", "/api/problems"])
 def test_text_over_the_size_limit_is_refused(client: TestClient, path: str) -> None:
-    def pieces() -> Iterator[bytes]:  # sent in chunks, with no Content-Length to go by
+    # With no Content-Length to go by. The test client still hands the application the whole
+    # body as one piece; the test after this one sends pieces.
+    def pieces() -> Iterator[bytes]:
         for _ in range(limits.MAX_BYTES // 65_536 + 1):
             yield b" " * 65_536
 
@@ -389,6 +532,68 @@ def test_text_over_the_size_limit_is_refused(client: TestClient, path: str) -> N
     assert client.get("/api/problems").json() == []
 
 
+def post_in_pieces(client: TestClient, path: str, pieces: list[bytes]) -> tuple[int, Any]:
+    """Hand the application a body piece by piece, as a server does with a chunked upload."""
+    waiting: list[Message] = [
+        {"type": "http.request", "body": piece, "more_body": i + 1 < len(pieces)}
+        for i, piece in enumerate(pieces)
+    ]
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        return waiting.pop(0) if waiting else {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    scope: Scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"host", b"127.0.0.1:8765"),
+            (b"x-quanheng-token", TOKEN.encode()),
+            (b"transfer-encoding", b"chunked"),
+        ],
+        "client": ("127.0.0.1", 50_000),
+        "server": ("127.0.0.1", 8765),
+    }
+
+    async def call() -> None:
+        await client.app(scope, receive, send)
+
+    asyncio.run(call())
+    (start,) = [message for message in sent if message["type"] == "http.response.start"]
+    body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return start["status"], json.loads(body)
+
+
+@pytest.mark.parametrize("path", ["/api/problems/check", "/api/problems"])
+def test_a_text_that_arrives_in_pieces_is_measured_as_a_whole(
+    client: TestClient, path: str
+) -> None:
+    # 分块上传：每一块都远小于上限，合起来超过 1 个字节。要按累计的长度拒绝。
+    piece = b" " * 65_536
+    at_the_limit = [piece] * (limits.MAX_BYTES // len(piece))
+    over = [*at_the_limit, b" "]
+    assert len(over) == 5 and max(map(len, over)) < limits.MAX_BYTES
+    assert sum(map(len, over)) == limits.MAX_BYTES + 1
+    status, body = post_in_pieces(client, path, over)
+    assert status == 413
+    assert body["code"] == "too_large" and "262,144" in body["message"]
+    # Exactly at the limit it is read, and judged by the checker like any other text.
+    status, body = post_in_pieces(client, path, at_the_limit)
+    assert status == (200 if path.endswith("/check") else 400)
+    assert [found["rule"] for found in body["findings"]] == ["P009"]
+    assert client.get("/api/problems").json() == []
+
+
 def test_a_long_report_is_cut_and_says_so(client: TestClient) -> None:
     problem = json.loads(RENT)
     problem["sources"] = [None] * 300
@@ -398,8 +603,17 @@ def test_a_long_report_is_cut_and_says_so(client: TestClient) -> None:
     assert len(body["findings"]) == MAX_FINDINGS == 200
     assert problem_zh.MORE_FINDINGS.format(count=100) in body["text"]
     assert body["text"].endswith(problem_zh.SUMMARY_FAILED["structure"])
+    # A refused import cuts its report at the same place, and says so too.
     r = client.post("/api/problems", content=data)
     assert r.status_code == 400 and len(r.json()["findings"]) == MAX_FINDINGS
+    assert r.json()["message"] == zh.API_PROBLEM_INVALID_CUT.format(total=300, shown=200)
+    assert zh.API_PROBLEM_INVALID in r.json()["message"]
+    assert "300" in r.json()["message"] and "200" in r.json()["message"]
+    # A report that fits is whole, and the sentence stays the plain one.
+    problem["sources"] = [None] * MAX_FINDINGS
+    r = client.post("/api/problems", content=json.dumps(problem).encode())
+    assert r.status_code == 400 and len(r.json()["findings"]) == MAX_FINDINGS
+    assert r.json()["message"] == zh.API_PROBLEM_INVALID
 
 
 def test_import_keeps_the_file_and_answers_with_its_summary(
@@ -524,21 +738,74 @@ def test_deleting_a_problem_leaves_its_decisions_working(
     assert explanation["meta"].endswith("问题文件 rent-one-room-tokyo 第 1 版")
 
 
-@pytest.mark.parametrize("bad", ["abc", "A" * 64, "g" * 64, "%2E%2E", "a" * 64, "a" * 65])
-def test_unknown_or_unsafe_hashes_are_not_found(client: TestClient, bad: str) -> None:
+def files_under(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "a" * 64,  # a hash, of nothing that is here
+        "abc",
+        "g" * 64,
+        "{rent}0",
+        "{rent}%0A",
+        "%2E%2E",
+        # The same, where the spelling does lead to a file: the one in the library, compliant
+        # files that are not in it, a problem that was deleted.
+        "{RENT}",  # hexadecimal digits are written in lower case; many file systems do not care
+        "notes",
+        "..%5Cproblems%5C{rent}",  # a path on Windows
+        "..%5Celsewhere%5C{phone}",
+        "..%5Ctrash%5Cproblems%5C{trashed}",
+        "..%2Fproblems%2F{rent}",
+        "..%2Felsewhere%2F{phone}",
+        "..%2Ftrash%2Fproblems%2F{trashed}",
+    ],
+)
+def test_unknown_or_unsafe_hashes_are_not_found(
+    client: TestClient, tmp_path: Path, spelling: str
+) -> None:
+    data = tmp_path / "data"
     import_problem(client)
-    assert client.get(f"/api/problems/{bad}").status_code == 404
-    assert client.delete(f"/api/problems/{bad}").status_code == 404
-    r = client.post(f"/api/problems/{bad}/decisions", json={"options": ["甲", "乙"]})
-    assert r.status_code == 404
-    assert r.json() == {
-        "code": "not_found",
-        "message": zh.API_PROBLEM_NOT_FOUND,
-        "issues": [],
-        "targets": [],
-        "findings": [],
-    }
-    assert len(client.get("/api/problems").json()) == 1
+    phone = import_problem(client, PHONE)["problem"]["hash"]
+    assert client.delete(f"/api/problems/{phone}").status_code == 204
+    (trashed,) = (data / "trash" / "problems").iterdir()
+    for place in (
+        data / "problems" / "notes.problem.json",
+        data / "elsewhere" / f"{phone}.problem.json",
+    ):
+        place.parent.mkdir(exist_ok=True)
+        place.write_bytes(PHONE)
+    before = files_under(data)
+    assert len(before) == 4
+
+    bad = spelling.format(
+        rent=RENT_HASH,
+        RENT=RENT_HASH.upper(),
+        phone=phone,
+        trashed=trashed.name.removesuffix(".problem.json"),
+    )
+    answers = [
+        client.get(f"/api/problems/{bad}"),
+        client.delete(f"/api/problems/{bad}"),
+        client.post(f"/api/problems/{bad}/decisions", json={"options": ["甲", "乙"]}),
+    ]
+    for r in answers:
+        if "%2F" in bad:
+            # A "/" never gets as far as the library: no route has that many parts.
+            assert r.status_code in (404, 405)
+            continue
+        assert r.status_code == 404
+        assert r.json() == {
+            "code": "not_found",
+            "message": zh.API_PROBLEM_NOT_FOUND,
+            "issues": [],
+            "targets": [],
+            "findings": [],
+        }
+    assert files_under(data) == before  # nothing was moved, nothing was made
+    assert [p["hash"] for p in client.get("/api/problems").json()] == [RENT_HASH]
     assert client.get("/api/decisions").json() == []
 
 
@@ -567,7 +834,13 @@ def test_a_decision_made_from_a_problem_is_the_draft_the_engine_builds(
         (["只有一个"], 400, "候选要有 2 到 20 个，现在是 1 个"),
         ([f"候选{i}" for i in range(21)], 400, "候选要有 2 到 20 个，现在是 21 个"),
         (["甲", "  "], 400, "第 2 个候选的名称是空的"),
-        (["甲", "乙", " 甲"], 400, "候选的名称不能重复：甲"),
+        (["甲", "乙", " 甲"], 400, "第 3 个候选的名称和第 1 个重复：甲"),
+        (["a\x00b", "乙"], 400, "第 1 个候选的名称里有不允许出现的字符：U+0000（控制字符）"),
+        (["甲", "c\nd"], 400, "第 2 个候选的名称里有换行，名称只能写成一行"),
+        (["\U0000202egnp.exe", "乙"], 400, "第 1 个候选的名称里有不允许出现的字符：U+202E"),
+        (["\U0000200b", "乙"], 400, "第 1 个候选的名称里有不允许出现的字符：U+200B"),
+        (["甲", "甲\U0000200b"], 400, "第 2 个候选的名称里有不允许出现的字符：U+200B"),
+        (["甲", "x" * 100_000], 400, "第 2 个候选的名称有 100000 个字符，超过了 40 个的上限"),
         ("甲乙", 422, ""),
         ([1, 2], 422, ""),
     ],
@@ -578,7 +851,8 @@ def test_option_names_are_checked(client: TestClient, names: Any, status: int, s
     assert r.status_code == status
     assert r.json()["code"] == "invalid"
     if said:
-        assert r.json()["message"] == said  # nothing about command-line flags
+        assert r.json()["message"].startswith(said)
+        assert "--option" not in r.json()["message"]  # nothing about command-line flags
     assert client.get("/api/decisions").json() == []
 
 

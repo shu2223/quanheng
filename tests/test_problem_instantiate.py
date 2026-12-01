@@ -24,7 +24,7 @@ from quanheng.io import dump_text, load_model, save_model
 from quanheng.problem import limits
 from quanheng.problem.check import check_bytes, load_bytes
 from quanheng.problem.identity import content_hash
-from quanheng.problem.instantiate import MAX_OPTIONS, instantiate
+from quanheng.problem.instantiate import MAX_OPTIONS, OPTION_NAME, instantiate
 from quanheng.problem.model import LevelsInput, NumberInput, ProblemFile
 from quanheng.server.store import MAX_BYTES
 
@@ -431,6 +431,76 @@ def test_option_names(problem_dict: dict[str, Any]) -> None:
             instantiate(problem, digest, names)
 
 
+RLO = "\U0000202e"  # 从右到左强制：能把 "gnp.exe" 显示成别的样子
+ZWSP = "\U0000200b"  # 零宽空格：看不见
+NAME_LIMIT = OPTION_NAME.max_len
+
+
+@pytest.mark.parametrize(
+    ("names", "said"),
+    [
+        (["a\x00b", "乙"], "第 1 个候选的名称里有不允许出现的字符：U+0000（控制字符）"),
+        (["甲", "c\nd"], "第 2 个候选的名称里有换行，名称只能写成一行"),
+        (["甲", "乙", "c\rd"], "第 3 个候选的名称里有换行，名称只能写成一行"),
+        ([RLO + "gnp.exe", "乙"], "第 1 个候选的名称里有不允许出现的字符：U+202E（双向控制符）"),
+        ([ZWSP, "乙"], "第 1 个候选的名称里有不允许出现的字符：U+200B（零宽空格）"),
+        (["甲", "甲" + ZWSP], "第 2 个候选的名称里有不允许出现的字符：U+200B（零宽空格）"),
+        (["甲", "乙\U0000e000"], "第 2 个候选的名称里有不允许出现的字符：U+E000（私用区字符）"),
+        (["甲", "乙\U00000378"], "第 2 个候选的名称里有不允许出现的字符：U+0378（没有分配的码位）"),
+        (["甲", "乙", "长" * 41], "第 3 个候选的名称有 41 个字符，超过了 40 个的上限"),
+        (["x" * 100_000, "乙"], "第 1 个候选的名称有 100000 个字符，超过了 40 个的上限"),
+        (["甲", "乙", " 甲"], "第 3 个候选的名称和第 1 个重复：甲"),
+        (["甲", "  "], "第 2 个候选的名称是空的"),
+    ],
+)
+def test_option_names_follow_the_rules_of_a_single_line_text(
+    problem_dict: dict[str, Any], names: list[str], said: str
+) -> None:
+    # 候选的名称和问题文件里的单行文字守同样的规则（P302、P303、P304），拒绝时说是第几个。
+    problem = load(json.dumps(problem_dict).encode("utf-8"))
+    with pytest.raises(InstantiateError) as refused:
+        instantiate(problem, content_hash(problem), names)
+    assert str(refused.value).startswith(said)
+    assert str(refused.value).isprintable()  # safe to print on a terminal
+
+
+def test_an_option_name_may_be_as_long_as_the_limit(problem_dict: dict[str, Any]) -> None:
+    problem = load(json.dumps(problem_dict).encode("utf-8"))
+    assert NAME_LIMIT == limits.TEXTS["Excluded.name"].max_len == 40
+    longest = ["长" * NAME_LIMIT, WIDE * NAME_LIMIT]  # counted in characters, not bytes
+    draft = instantiate(problem, content_hash(problem), longest)
+    assert [o.name for o in draft.options] == longest
+    with pytest.raises(InstantiateError, match="第 2 个候选"):
+        instantiate(problem, content_hash(problem), ["甲", WIDE * (NAME_LIMIT + 1)])
+
+
+@pytest.mark.parametrize(
+    "pair",
+    [
+        ("甲", "甲 "),
+        ("甲", "\U00003000甲"),  # 全角空格
+        ("A", "a"),
+        ("\U000000e9", "e\U00000301"),  # "é" 的两种写法：一个字符，或者字母加组合符号
+    ],
+)
+def test_two_option_names_are_the_same_when_the_checker_would_say_so(
+    problem_dict: dict[str, Any], pair: tuple[str, str]
+) -> None:
+    # 两个名称算不算重复，和校验器判断两条准则重名（P205）用的是同一种比较。
+    problem = load(json.dumps(problem_dict).encode("utf-8"))
+    as_criteria = copy.deepcopy(problem_dict)
+    as_criteria["criteria"][0]["name"], as_criteria["criteria"][1]["name"] = pair
+    report = check_bytes(json.dumps(as_criteria).encode("utf-8"))
+    same_for_the_checker = "P205" in [f.rule for f in report.findings]
+    try:
+        instantiate(problem, content_hash(problem), list(pair))
+        same_for_options = False
+    except InstantiateError as refused:
+        assert "重复" in str(refused)
+        same_for_options = True
+    assert same_for_options == same_for_the_checker
+
+
 # ---- 上限 ----
 
 WIDE = "\U00020000"  # 一个允许的可见字符，UTF-8 里占 4 个字节，是最长的一类
@@ -483,8 +553,8 @@ def test_a_decision_built_from_the_largest_files_fits_the_store(
     source = json.dumps(shape(at_the_limits, kind), ensure_ascii=False).encode("utf-8")
     assert check_bytes(source).errors == []
     problem = load(source)
-    # 候选的名称是使用者起的，规则没有给它设上限；这里按 100 个 4 字节的字符算
-    names = [f"{i:02d}".ljust(100, WIDE) for i in range(MAX_OPTIONS)]
+    # 候选的名称是使用者起的，建草稿时最长 NAME_LIMIT 个字符；这里都写满，用 4 字节的字符
+    names = [f"{i:02d}".ljust(NAME_LIMIT, WIDE) for i in range(MAX_OPTIONS)]
     draft = instantiate(problem, content_hash(problem), names)
     data = confirm(draft.model_dump(mode="json"))
     longest = -1e15 / 3  # 写出来最长的一类数字
@@ -609,12 +679,20 @@ def test_draft_command_shows_reminders_and_still_writes(tmp_path: Path) -> None:
         ["--option", "甲"],
         ["--option", "甲", "--option", "甲"],
         ["--option", "甲", "--option", " "],
+        ["--option", "甲", "--option", "乙" + ZWSP],
+        ["--option", "甲", "--option", RLO + "gnp.exe"],
+        ["--option", "甲", "--option", "两行\n的名称"],
+        ["--option", "甲", "--option", "长" * 41],
     ],
 )
 def test_draft_command_refuses_bad_option_names(options: list[str]) -> None:
     p = run("problem", "draft", RENT, *options)
     assert p.returncode == 2 and p.stdout == "" and "Traceback" not in p.stderr
     assert p.stderr.startswith("错误：")
+    # One line that can be read: nothing invisible is echoed back to the terminal.
+    assert p.stderr.count("\n") == 1 and p.stderr.strip().isprintable()
+    if len(options) == 4:
+        assert "第 2 个候选的名称" in p.stderr
 
 
 def test_solving_an_unfinished_draft_says_what_is_missing(tmp_path: Path) -> None:

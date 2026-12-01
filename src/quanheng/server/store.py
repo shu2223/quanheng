@@ -37,6 +37,10 @@ class TooLarge(Exception):
     pass
 
 
+class Unencodable(Exception):
+    """The decision holds text that no UTF-8 file can: a lone surrogate."""
+
+
 @dataclass(frozen=True)
 class Stored:
     id: str
@@ -45,7 +49,10 @@ class Stored:
 
 
 def _encode(model: dict[str, Any]) -> bytes:
-    data = (json.dumps(model, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    try:
+        data = (json.dumps(model, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise Unencodable from exc
     if len(data) > MAX_BYTES:
         raise TooLarge
     return data
@@ -62,6 +69,34 @@ def write_atomic(path: Path, data: bytes) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def move_to_trash(path: Path, trash: Path, name: str, suffix: str) -> bool:
+    """Move a file into `trash` as ``<name>-<time><suffix>``; False when it is no longer there.
+
+    Nothing already in the trash is ever replaced: the name is taken first, by creating it,
+    and when it is taken already (the same thing was trashed within the second) a number is
+    added. The file is no longer there when another request moved it first.
+    """
+    trash.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    target = trash / f"{name}-{stamp}{suffix}"
+    copies = 1
+    while True:
+        try:
+            os.close(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+            break
+        except FileExistsError:
+            copies += 1
+            target = trash / f"{name}-{stamp}-{copies}{suffix}"
+    try:
+        os.replace(path, target)  # onto the empty file just made, and onto nothing else
+    except OSError:
+        target.unlink(missing_ok=True)
+        if path.exists():
+            raise
+        return False
+    return True
 
 
 def iso_time(mtime: float) -> str:
@@ -129,6 +164,5 @@ class DecisionStore:
         path = self._path(decision_id)
         if not path.is_file():
             raise NotFound
-        self.trash.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        os.replace(path, self.trash / f"{decision_id}-{stamp}.json")
+        if not move_to_trash(path, self.trash, decision_id, ".json"):
+            raise NotFound

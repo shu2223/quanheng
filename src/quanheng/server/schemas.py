@@ -25,7 +25,7 @@ class Issue(Model):
 
 class ApiError(Model):
     # "forbidden" | "not_found" | "too_large" | "invalid" | "unconfirmed" | "patch"
-    # | "problem_invalid"
+    # | "problem_invalid" | "storage"
     code: str
     message: str
     issues: list[Issue] = Field(default_factory=list)

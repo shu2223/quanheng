@@ -305,11 +305,14 @@ def import_problem(request: Request, response: Response, data: FileBytes) -> Pro
     try:
         stored, created = _problems(request).add(data)
     except NotCompliant as exc:
-        error = ApiError(
-            code="problem_invalid",
-            message=zh.API_PROBLEM_INVALID,
-            findings=_shown(exc.report).findings,
+        shown, total = _shown(exc.report).findings, len(exc.report.findings)
+        # Like the check, a refusal says when its report is cut and how long the whole is.
+        message = (
+            zh.API_PROBLEM_INVALID_CUT.format(total=total, shown=len(shown))
+            if len(shown) < total
+            else zh.API_PROBLEM_INVALID
         )
+        error = ApiError(code="problem_invalid", message=message, findings=shown)
         raise Refused(400, error) from exc
     if not created:
         response.status_code = 200
