@@ -548,6 +548,19 @@ textarea.field {
   }
 }
 
+.btn-small {
+  min-height: 1.75rem;
+  padding: 0.1875rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+/* A text button inside a sentence. */
+.btn-inline {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .btn-row {
   display: flex;
   flex-wrap: wrap;
@@ -988,6 +1001,145 @@ textarea.field {
   font-size: 0.75rem;
   color: var(--label-2);
   background: var(--fill-2);
+}
+
+/* ---------- a decision made from a problem file ---------- */
+
+/* Something here waits for the person: a suggestion that is not confirmed yet. */
+.waiting {
+  background: var(--orange-tint);
+}
+
+.suggested {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.875rem 1.5rem;
+  margin-top: 0.625rem;
+}
+
+.suggested-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.suggested-head .caption {
+  margin-bottom: 0;
+}
+
+.suggested-side .basis {
+  margin-top: 0.5rem;
+}
+
+.order-line {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.order-list {
+  list-style: none;
+  margin: 0.625rem 0 0;
+  padding: 0;
+}
+
+.order-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.level-scores {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.level-score {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 11rem) minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+}
+
+.level-score-label {
+  overflow-wrap: anywhere;
+}
+
+.level-score-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.cell-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.cell-value {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cell-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.375rem;
+}
+
+.cell-issue {
+  text-align: right;
+}
+
+.select-level {
+  font-size: 0.9375rem;
+  padding: 0.375rem 1.75rem 0.375rem 0.625rem;
+  border-radius: 8px;
+}
+
+.select[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 70%, transparent);
+}
+
+.inline-details > summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-top: 0.25rem;
+  width: fit-content;
+}
+
+.inline-details > .basis {
+  margin-top: 0.5rem;
+  color: var(--label);
+}
+
+.suggested-constraint {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.constraint-threshold {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.field-error-inset {
+  padding: 0 1rem;
 }
 
 /* ---------- weights ---------- */
@@ -1476,6 +1628,9 @@ details.disclosure[open] > summary::after {
   }
   .btn {
     min-height: 2.75rem;
+  }
+  .select {
+    min-height: 2.25rem;
   }
 }
 

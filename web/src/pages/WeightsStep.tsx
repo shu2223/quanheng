@@ -14,6 +14,7 @@ import { fmtNumber, fmtPercent } from "../model/format";
 import { Section, Segmented, useToast } from "../ui";
 import { zh } from "../zh";
 import type { Update } from "./Editor";
+import { waitingText } from "./ModelStep";
 
 const MAX_PAIRWISE = 10;
 // Slider positions, left to right: the left criterion 9× as important … equal … the right one 9×.
@@ -293,7 +294,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
       <div className="action-bar">
         <span className="action-bar-note">
           {unconfirmed(draft).length > 0
-            ? zh.unconfirmedBlock(unconfirmed(draft).length)
+            ? waitingText(unconfirmed(draft))
             : issues(draft).length > 0
               ? zh.problemsBlock(issues(draft).length)
               : null}

@@ -6,6 +6,7 @@ import { fmtNumber, fmtPercent } from "../model/format";
 import type { Step } from "../router";
 import { Loading, NumberField, Section, Segmented } from "../ui";
 import { zh } from "../zh";
+import { waitingText } from "./ModelStep";
 
 type Op = S["PatchOp"]["op"];
 interface OpDraft {
@@ -443,7 +444,7 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
     const n = pending.length || issues(draft).length;
     return (
       <div className="center-state fade-in">
-        <div>{pending.length > 0 ? zh.unconfirmedBlock(n) : zh.problemsBlock(n)}</div>
+        <div>{pending.length > 0 ? waitingText(pending) : zh.problemsBlock(n)}</div>
         <button type="button" className="btn" onClick={() => props.edit("model")}>
           {zh.editModel}
         </button>

@@ -1,34 +1,22 @@
 import { useEffect, useState } from "react";
 
 import { api, ApiFailure, failureText, type ProblemFile, type S } from "../api/client";
-import type { Basis } from "../model/draft";
 import { fmtExact, fmtWhen } from "../model/format";
 import { sourcesAreOld } from "../model/problem";
 import { go } from "../router";
 import { ConfirmButton, Loading, NavBar, Section, useToast } from "../ui";
 import { zh } from "../zh";
-import { BasisView, Captioned, downloadKit, Findings, Prose, SourceTitle } from "./problemParts";
-
-type Sources = Map<string, S["ProblemSource"]>;
-
-/** A basis as the file writes it, with each quote's source looked up in the list of sources. */
-export function resolveBasis(basis: S["ProblemBasis"], sources: Sources): Basis {
-  return {
-    reason: basis.reason,
-    quotes: (basis.quotes ?? []).map((quote) => {
-      const source = sources.get(quote.source);
-      return {
-        text: quote.text,
-        source: {
-          title: source?.title ?? quote.source,
-          url: source?.url ?? null,
-          publisher: source?.publisher ?? "",
-          accessed: source?.accessed ?? "",
-        },
-      };
-    }),
-  };
-}
+import {
+  BasisView,
+  Captioned,
+  downloadKit,
+  Findings,
+  Prose,
+  resolveBasis,
+  sourcesOf,
+  SourceTitle,
+  type Sources,
+} from "./problemParts";
 
 function withUnit(value: number, unit: string): string {
   return unit ? `${fmtExact(value)} ${unit}` : fmtExact(value);
@@ -123,7 +111,7 @@ function Detail(props: { detail: S["ProblemDetail"]; onDeleted: () => void }) {
   const { summary, warnings, decisions } = props.detail;
   const problem: ProblemFile = props.detail.problem;
   const now = new Date();
-  const sources: Sources = new Map((problem.sources ?? []).map((s) => [s.id, s]));
+  const sources = sourcesOf(problem);
   const nameOf = (id: string) => problem.criteria.find((c) => c.id === id)?.name ?? id;
   const constraints = problem.constraints ?? [];
   const dependencies = problem.dependencies ?? [];
@@ -153,6 +141,13 @@ function Detail(props: { detail: S["ProblemDetail"]; onDeleted: () => void }) {
       )}
 
       <div className="btn-row section">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => go({ page: "problem", hash: summary.hash, view: "new" })}
+        >
+          {zh.newFromProblem}
+        </button>
         <button type="button" className="btn btn-plain" onClick={() => void downloadKit(toast)}>
           {zh.downloadKit}
         </button>

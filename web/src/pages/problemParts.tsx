@@ -1,7 +1,7 @@
 // Pieces shared by the pages that show what a problem file says.
 import type { ReactNode } from "react";
 
-import { api, failureText, type Finding } from "../api/client";
+import { api, failureText, type Finding, type ProblemFile, type S } from "../api/client";
 import type { Basis } from "../model/draft";
 import { webAddress } from "../model/problem";
 import { saveBlob } from "../ui";
@@ -16,6 +16,31 @@ export async function downloadKit(toast: (message: string) => void): Promise<voi
   } catch (e) {
     toast(failureText(e));
   }
+}
+
+export type Sources = Map<string, S["ProblemSource"]>;
+
+export function sourcesOf(problem: ProblemFile | null): Sources {
+  return new Map((problem?.sources ?? []).map((source) => [source.id, source]));
+}
+
+/** A basis as the file writes it, with each quote's source looked up in the list of sources. */
+export function resolveBasis(basis: S["ProblemBasis"], sources: Sources): Basis {
+  return {
+    reason: basis.reason,
+    quotes: (basis.quotes ?? []).map((quote) => {
+      const source = sources.get(quote.source);
+      return {
+        text: quote.text,
+        source: {
+          title: source?.title ?? quote.source,
+          url: source?.url ?? null,
+          publisher: source?.publisher ?? "",
+          accessed: source?.accessed ?? "",
+        },
+      };
+    }),
+  };
 }
 
 /** Text an author wrote, shown as it is: plain text, line breaks kept, never markup. */

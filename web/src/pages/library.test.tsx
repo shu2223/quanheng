@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import detailFile from "../../../tests/data/interface/rent-one-room-tokyo.problem-detail.json";
 import { api, ApiFailure, type S } from "../api/client";
 import { App } from "../App";
-import { resolveBasis } from "./ProblemPage";
+import { resolveBasis } from "./problemParts";
 
 const detail = detailFile as unknown as S["ProblemDetail"];
 const summary = detail.summary;

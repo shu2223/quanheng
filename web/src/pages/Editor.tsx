@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, ApiFailure } from "../api/client";
+import { api, ApiFailure, type ProblemFile } from "../api/client";
 import { normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
 import { go, type Step } from "../router";
 import { Loading, NavBar, saveBlob, Segmented } from "../ui";
@@ -25,6 +25,9 @@ export function Editor(props: { id: string; step: Step }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
+  // The problem file the decision was built from, for the notes its author wrote. Null while
+  // it is loading, when the decision has none, and when the file is not in the library.
+  const [problem, setProblem] = useState<ProblemFile | null>(null);
   const latest = useRef<Draft | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const chain = useRef<Promise<void>>(Promise.resolve());
@@ -43,6 +46,13 @@ export function Editor(props: { id: string; step: Step }) {
         const loaded = normalize(d.model);
         latest.current = loaded;
         setDraft(loaded);
+        if (loaded.problem) {
+          // By hash only: another version of the file may define things differently.
+          api.problem(loaded.problem.hash).then(
+            (detail) => live && setProblem(detail.problem),
+            () => {}, // gone from the library: the decision has all it computes with
+          );
+        }
       },
       (e: unknown) => live && setLoadError(e instanceof ApiFailure ? e.message : zh.networkError),
     );
@@ -151,7 +161,9 @@ export function Editor(props: { id: string; step: Step }) {
     <>
       <NavBar back={back} center={steps} end={status} />
       <main className="page" key={props.step}>
-        {props.step === "model" && <ModelStep draft={draft} update={update} next={() => goto("weights")} />}
+        {props.step === "model" && (
+          <ModelStep draft={draft} update={update} next={() => goto("weights")} problem={problem} />
+        )}
         {props.step === "weights" && (
           <WeightsStep draft={draft} update={update} next={() => goto("result")} back={() => goto("model")} />
         )}
