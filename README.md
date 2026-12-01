@@ -14,7 +14,7 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1a | Values and provenance, sampling, choice-model engine, CLI | Solve a hand-written decision file | Done |
 | 1b | Service layer and UI, manual form path | Complete a two-option decision in the browser | Done |
 | 1c-1 | Problem files: structure, rule table, checker, generated specification and schema, authoring kit | Have an LLM write a problem file and check it until it has no errors | Done |
-| 1c-2 | Decision file version 2 and the engine: confirmation gate, level criteria, drafts from a problem | Generate a draft from a problem file on the command line and solve the filled-in decision | Not started |
+| 1c-2 | Decision file version 2 and the engine: confirmation gate, level criteria, drafts from a problem | Generate a draft from a problem file on the command line and solve the filled-in decision | Done |
 | 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Not started |
 | 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Not started |
 | 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting | Optional enhancement | Not started |
@@ -91,11 +91,11 @@ A 的"房租"：78,000 → 93,600
 结论翻转了。
 ```
 
-Add `--json` for machine-readable output, and `--samples N` / `--seed S` to change the sampling. Exit codes: 0 success, 2 bad file or arguments, 3 unconfirmed numbers.
+Add `--json` for machine-readable output, and `--samples N` / `--seed S` to change the sampling. Exit codes: 0 success, 2 bad file or arguments, 3 something unconfirmed (a value, or a reference value or an order of levels that a problem file suggested).
 
 ## Problem files
 
-A problem file is a reusable template for one kind of decision: which criteria to compare, what each one measures, how to get the number, and suggested reference values with their reasons. An LLM (or a person) writes it outside the application against a specification; a checker validates it. It carries no weights, no scores and no recommendation: those stay with you. Importing a problem file and filling in a decision from it come with milestones 1c-2 and 1c-3; what works today is writing and checking files.
+A problem file is a reusable template for one kind of decision: which criteria to compare, what each one measures, how to get the number, and suggested reference values with their reasons. An LLM (or a person) writes it outside the application against a specification; a checker validates it. It carries no weights, no scores and no recommendation: those stay with you. What works today: writing a file, checking it, and on the command line turning it into a decision draft and solving that (see "From a problem file to a result" below). Importing a problem file in the browser and filling in a form generated from it come with milestone 1c-3.
 
 Write the authoring kit to a folder: the specification, a JSON Schema, a guide for the author, and example files.
 
@@ -122,6 +122,61 @@ Every finding has a rule number, a place, a message and a fix. Exit code 0 means
 - The checker is the executable form of the specification: every rule in the specification is checked, and nothing is checked that the specification does not state. Conforming to the JSON Schema is not the same as complying; only the check command decides.
 - The checker judges form, not truth. A file that passes can still be wrong about the facts; the guide lists what the author has to vouch for.
 - The specification is a draft until the import path is built, so the format may still change.
+
+### From a problem file to a result
+
+Three commands: check, make a decision draft, solve.
+
+```bash
+uv run quanheng problem check my-question.problem.json
+uv run quanheng problem draft my-question.problem.json --option 樱台 --option 站前 --option 河畔 -o my-decision.json
+uv run quanheng solve my-decision.json
+```
+
+The second command writes a decision draft (decision file version 2). Each `--option` is one option, and every value is empty. The reference values and the orders of levels that the problem file suggests are copied with their reasons and quotes, marked as waiting for confirmation (`"state": "unconfirmed"`). Every weight is 50. Constraints the file suggests are not copied. Before solving, three things are yours to do in `my-decision.json`:
+
+- **Fill in the values.** A cell of a number criterion takes a `value`: one number, a range or a three-point estimate. A cell of a levels criterion takes a level: write the level's `id` into `level` and its `score` from `levels` into `value`; a file where the two disagree is rejected. If you cannot tell which level it is, leave `level` out and give a range between 0 and 10.
+- **Confirm, criterion by criterion.** Read each reference value with its reason and quotes (nobody has verified the quotes). If you agree, set its `state` to `"confirmed"`; if you change the number, set it to `"changed"`. For a levels criterion, what you confirm is the order of the levels from worst to best.
+- **State your preferences.** The weights, the scores of the levels in between, and whether to add a hard constraint are yours; a problem file cannot set them.
+
+While the draft has gaps, `solve` lists them. While anything is unconfirmed, it refuses to compute, exits with 3 and lists what is waiting.
+
+The repository has a decision made this way, [examples/rent-three-rooms.json](examples/rent-three-rooms.json), from the kit's example problem file:
+
+```bash
+uv run quanheng solve examples/rent-three-rooms.json
+```
+
+Its explanation has three things an ordinary decision's does not. Sentences about a cell that holds a level name the level, not its score. The assumptions say that level scores are your preference, and list every dependency the problem file states. A new section lists each suggested value, whether you confirmed or changed it, and the reason and quotes it came with:
+
+```text
+参照值的来历
+  · "房租"的"差"是 110,000 日元/月：问题文件的建议，你已确认
+    理由：接近常见范围的上端。
+    引文（未经核实）："一居室的月租金多在 7 万至 12 万日元之间。"——（虚构）东京 23 区一居室租金统计（https://example.org/rent-2026，2026-11-29 查阅）
+  …
+  · "面积"的"好"是 35 平方米：你改过，问题文件建议的是 30 平方米
+    理由：一个人住，起居和睡觉的地方已经能分开。
+    引文（未经核实）："单身住户的居住面积多在 20 到 30 平方米之间。"——（虚构）单身住户居住面积调查（https://example.org/floor-area-2025，2026-11-28 查阅）
+  …
+
+抽样 10,000 次，种子 0，引擎 0.2.0，NumPy 2.4.6，问题文件 rent-one-room-tokyo 第 1 版
+```
+
+In a what-if, a cell that holds a level can only be set to another level; `--scale` and `--shift` mean nothing for a level and are refused:
+
+```bash
+uv run quanheng whatif examples/rent-three-rooms.json --set scores.o1.noise=heard
+```
+
+```text
+樱台 的"安静程度"：关窗后安静 → 关窗后还听得到
+之前：难分高下　樱台 略占上风，在 65% 的情况下胜出（±0.9%）
+之后：难分高下　河畔 略占上风，在 56% 的情况下胜出（±1.0%）
+结论翻转了。
+```
+
+A decision file carries everything needed to compute and to review it, so it can be solved on another machine without the problem file. Version 1 decision files are still read and give the same results. This version writes version 2, which an older Quanheng refuses to read rather than dropping the "unconfirmed" marks and computing anyway.
 
 ## Development
 

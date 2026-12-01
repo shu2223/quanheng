@@ -1,0 +1,467 @@
+{
+  "kind": "choice",
+  "schema_version": 2,
+  "title": "在东京租一居室，这几套房子选哪套？",
+  "description": "由示例问题文件 rent-one-room-tokyo 生成、填好并确认过的决策。",
+  "problem": {
+    "id": "rent-one-room-tokyo",
+    "version": 1,
+    "hash": "d1da9bc91bf13b4758bcd7f63d2ba74f9c9e13927135bad2c4774b209b0349ad",
+    "title": "在东京租一居室，这几套房子选哪套？"
+  },
+  "options": [
+    {
+      "id": "o1",
+      "name": "樱台",
+      "note": ""
+    },
+    {
+      "id": "o2",
+      "name": "站前",
+      "note": ""
+    },
+    {
+      "id": "o3",
+      "name": "河畔",
+      "note": ""
+    }
+  ],
+  "criteria": [
+    {
+      "id": "rent",
+      "name": "房租",
+      "unit": "日元/月",
+      "bad": 110000.0,
+      "good": 70000.0,
+      "cap_at_good": false,
+      "from_problem": "rent",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 110000.0,
+          "basis": {
+            "reason": "接近常见范围的上端。",
+            "quotes": [
+              {
+                "text": "一居室的月租金多在 7 万至 12 万日元之间。",
+                "source": {
+                  "title": "（虚构）东京 23 区一居室租金统计",
+                  "url": "https://example.org/rent-2026",
+                  "publisher": "",
+                  "accessed": "2026-11-29"
+                }
+              }
+            ]
+          },
+          "state": "confirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 70000.0,
+          "basis": {
+            "reason": "常见范围的下端。",
+            "quotes": []
+          },
+          "state": "confirmed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "commute",
+      "name": "通勤时间",
+      "unit": "分钟",
+      "bad": 60.0,
+      "good": 20.0,
+      "cap_at_good": false,
+      "from_problem": "commute",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 60.0,
+          "basis": {
+            "reason": "明显长于调查里的平均水平。",
+            "quotes": [
+              {
+                "text": "单程通勤时间的平均值为 48 分钟。",
+                "source": {
+                  "title": "（虚构）首都圈通勤时间调查",
+                  "url": "https://example.org/commute-2025",
+                  "publisher": "（虚构）都市生活研究所",
+                  "accessed": "2026-11-29"
+                }
+              }
+            ]
+          },
+          "state": "confirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 20.0,
+          "basis": {
+            "reason": "步行加一趟不换乘的电车能到的距离。",
+            "quotes": []
+          },
+          "state": "confirmed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "area",
+      "name": "面积",
+      "unit": "平方米",
+      "bad": 18.0,
+      "good": 35.0,
+      "cap_at_good": false,
+      "from_problem": "area",
+      "anchors": {
+        "bad": {
+          "origin": "problem",
+          "suggested": 18.0,
+          "basis": {
+            "reason": "放下床和一张小桌之后，几乎没有别的空间。",
+            "quotes": []
+          },
+          "state": "confirmed"
+        },
+        "good": {
+          "origin": "problem",
+          "suggested": 30.0,
+          "basis": {
+            "reason": "一个人住，起居和睡觉的地方已经能分开。",
+            "quotes": [
+              {
+                "text": "单身住户的居住面积多在 20 到 30 平方米之间。",
+                "source": {
+                  "title": "（虚构）单身住户居住面积调查",
+                  "url": "https://example.org/floor-area-2025",
+                  "publisher": "",
+                  "accessed": "2026-11-28"
+                }
+              }
+            ]
+          },
+          "state": "changed"
+        }
+      },
+      "levels": null,
+      "level_order": null
+    },
+    {
+      "id": "light",
+      "name": "采光",
+      "unit": "",
+      "bad": 0.0,
+      "good": 10.0,
+      "cap_at_good": false,
+      "from_problem": "light",
+      "anchors": null,
+      "levels": [
+        {
+          "id": "dark",
+          "label": "白天也要开灯",
+          "score": 0.0
+        },
+        {
+          "id": "fair",
+          "label": "阴天要开灯",
+          "score": 5.0
+        },
+        {
+          "id": "bright",
+          "label": "全天明亮",
+          "score": 10.0
+        }
+      ],
+      "level_order": {
+        "origin": "problem",
+        "suggested": [
+          "dark",
+          "fair",
+          "bright"
+        ],
+        "state": "confirmed"
+      }
+    },
+    {
+      "id": "noise",
+      "name": "安静程度",
+      "unit": "",
+      "bad": 0.0,
+      "good": 10.0,
+      "cap_at_good": false,
+      "from_problem": "noise",
+      "anchors": null,
+      "levels": [
+        {
+          "id": "loud",
+          "label": "关窗也吵",
+          "score": 0.0
+        },
+        {
+          "id": "heard",
+          "label": "关窗后还听得到",
+          "score": 4.0
+        },
+        {
+          "id": "calm",
+          "label": "关窗后安静",
+          "score": 8.0
+        },
+        {
+          "id": "silent",
+          "label": "开窗也安静",
+          "score": 10.0
+        }
+      ],
+      "level_order": {
+        "origin": "problem",
+        "suggested": [
+          "loud",
+          "heard",
+          "calm",
+          "silent"
+        ],
+        "state": "confirmed"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "criterion": "commute",
+      "op": "<=",
+      "threshold": 55.0
+    }
+  ],
+  "dependencies": [
+    {
+      "criteria": [
+        "rent",
+        "light"
+      ],
+      "note": "采光好的房子往往更贵，两项并不完全独立。"
+    },
+    {
+      "criteria": [
+        "rent",
+        "area"
+      ],
+      "note": "同一个地段里，面积越大房租越高。"
+    },
+    {
+      "criteria": [
+        "rent",
+        "commute"
+      ],
+      "note": "离市中心近、通勤短的房子通常更贵。"
+    }
+  ],
+  "scores": {
+    "o1": {
+      "rent": {
+        "value": {
+          "kind": "exact",
+          "value": 92000.0
+        },
+        "unit": "日元/月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "commute": {
+        "value": {
+          "kind": "range",
+          "low": 30.0,
+          "high": 40.0
+        },
+        "unit": "分钟",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "area": {
+        "value": {
+          "kind": "exact",
+          "value": 25.0
+        },
+        "unit": "平方米",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "light": {
+        "value": {
+          "kind": "exact",
+          "value": 10.0
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": "bright"
+      },
+      "noise": {
+        "value": {
+          "kind": "exact",
+          "value": 8.0
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": "calm"
+      }
+    },
+    "o2": {
+      "rent": {
+        "value": {
+          "kind": "exact",
+          "value": 105000.0
+        },
+        "unit": "日元/月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "commute": {
+        "value": {
+          "kind": "range",
+          "low": 12.0,
+          "high": 18.0
+        },
+        "unit": "分钟",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "area": {
+        "value": {
+          "kind": "exact",
+          "value": 22.0
+        },
+        "unit": "平方米",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "light": {
+        "value": {
+          "kind": "exact",
+          "value": 5.0
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": "fair"
+      },
+      "noise": {
+        "value": {
+          "kind": "exact",
+          "value": 4.0
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": "heard"
+      }
+    },
+    "o3": {
+      "rent": {
+        "value": {
+          "kind": "exact",
+          "value": 78000.0
+        },
+        "unit": "日元/月",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "commute": {
+        "value": {
+          "kind": "range",
+          "low": 45.0,
+          "high": 60.0
+        },
+        "unit": "分钟",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "area": {
+        "value": {
+          "kind": "exact",
+          "value": 28.0
+        },
+        "unit": "平方米",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "light": {
+        "value": {
+          "kind": "range",
+          "low": 3.0,
+          "high": 7.0
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": null
+      },
+      "noise": {
+        "value": {
+          "kind": "exact",
+          "value": 10.0
+        },
+        "unit": "",
+        "source": {
+          "type": "user_input"
+        },
+        "confirmed": false,
+        "level": "silent"
+      }
+    }
+  },
+  "weights": {
+    "values": {
+      "rent": 35.0,
+      "commute": 25.0,
+      "area": 10.0,
+      "light": 15.0,
+      "noise": 15.0
+    },
+    "certainty": "medium",
+    "consistency_ratio": null,
+    "pairwise": null,
+    "set_by_user": true
+  }
+}
