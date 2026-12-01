@@ -820,6 +820,7 @@ SUMMARY_FAILED = {
     "content": "改完请再校验一次。",
 }
 SUMMARY_NOT_CHECKED = "没能完成校验，文件的内容没有被检查。"
+MORE_FINDINGS = "另有 {count} 条发现没有列出。先改上面这些，再校验一次。"
 
 # ---- 生成的规范和模式 ----
 SCHEMA_TITLE = "权衡问题文件 {version}"

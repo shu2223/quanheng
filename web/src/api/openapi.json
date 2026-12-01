@@ -1,6 +1,54 @@
 {
   "components": {
     "schemas": {
+      "AnchorOrigins": {
+        "additionalProperties": false,
+        "description": "Where the two reference values of a number criterion came from.",
+        "properties": {
+          "bad": {
+            "discriminator": {
+              "mapping": {
+                "problem": "#/components/schemas/SuggestedAnchor",
+                "user": "#/components/schemas/ByUser"
+              },
+              "propertyName": "origin"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ByUser"
+              },
+              {
+                "$ref": "#/components/schemas/SuggestedAnchor"
+              }
+            ],
+            "title": "Bad"
+          },
+          "good": {
+            "discriminator": {
+              "mapping": {
+                "problem": "#/components/schemas/SuggestedAnchor",
+                "user": "#/components/schemas/ByUser"
+              },
+              "propertyName": "origin"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ByUser"
+              },
+              {
+                "$ref": "#/components/schemas/SuggestedAnchor"
+              }
+            ],
+            "title": "Good"
+          }
+        },
+        "required": [
+          "bad",
+          "good"
+        ],
+        "title": "AnchorOrigins",
+        "type": "object"
+      },
       "Anchors": {
         "additionalProperties": false,
         "properties": {
@@ -26,6 +74,13 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
           },
           "issues": {
             "items": {
@@ -53,6 +108,62 @@
         "title": "ApiError",
         "type": "object"
       },
+      "BasisQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/QuoteSource"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "BasisQuote",
+        "type": "object"
+      },
+      "BasisSnapshot": {
+        "additionalProperties": false,
+        "description": "Why the problem file suggested a value, copied so the decision stands on its own.",
+        "properties": {
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/BasisQuote"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "BasisSnapshot",
+        "type": "object"
+      },
+      "ByUser": {
+        "additionalProperties": false,
+        "description": "The value is the user's own.",
+        "properties": {
+          "origin": {
+            "const": "user",
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin"
+        ],
+        "title": "ByUser",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -63,12 +174,34 @@
             "title": "After",
             "type": "array"
           },
+          "after_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Level"
+          },
           "before": {
             "items": {
               "type": "number"
             },
             "title": "Before",
             "type": "array"
+          },
+          "before_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Level"
           },
           "target": {
             "title": "Target",
@@ -127,6 +260,16 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "origins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reminder": {
             "title": "Reminder",
@@ -194,6 +337,13 @@
             "title": "Criteria",
             "type": "array"
           },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
           "description": {
             "default": "",
             "title": "Description",
@@ -212,9 +362,18 @@
             "title": "Options",
             "type": "array"
           },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "schema_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -237,6 +396,7 @@
           }
         },
         "required": [
+          "schema_version",
           "title",
           "options",
           "criteria",
@@ -459,6 +619,16 @@
       "Criterion": {
         "additionalProperties": false,
         "properties": {
+          "anchors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnchorOrigins"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "bad": {
             "title": "Bad",
             "type": "number"
@@ -468,6 +638,17 @@
             "title": "Cap At Good",
             "type": "boolean"
           },
+          "from_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Problem"
+          },
           "good": {
             "title": "Good",
             "type": "number"
@@ -476,6 +657,45 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Id",
             "type": "string"
+          },
+          "level_order": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "problem": "#/components/schemas/SuggestedOrder",
+                    "user": "#/components/schemas/ByUser"
+                  },
+                  "propertyName": "origin"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ByUser"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SuggestedOrder"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Order"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Level"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
           },
           "name": {
             "title": "Name",
@@ -563,6 +783,31 @@
         "title": "DecisionSummary",
         "type": "object"
       },
+      "Dependency": {
+        "additionalProperties": false,
+        "description": "Two criteria that are not independent. Shown with the assumptions; changes no number.",
+        "properties": {
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criteria",
+          "note"
+        ],
+        "title": "Dependency",
+        "type": "object"
+      },
       "DraftBody": {
         "additionalProperties": false,
         "description": "A decision as the interface holds it: possibly unfinished, so not validated here.",
@@ -597,6 +842,44 @@
           "value"
         ],
         "title": "Exact",
+        "type": "object"
+      },
+      "Finding": {
+        "additionalProperties": false,
+        "properties": {
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "loc": {
+            "title": "Loc",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "level",
+          "loc",
+          "message",
+          "fix"
+        ],
+        "title": "Finding",
         "type": "object"
       },
       "Health": {
@@ -684,6 +967,31 @@
           "message"
         ],
         "title": "Issue",
+        "type": "object"
+      },
+      "Level": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "score"
+        ],
+        "title": "Level",
         "type": "object"
       },
       "Line": {
@@ -815,6 +1123,23 @@
         "title": "Meta",
         "type": "object"
       },
+      "NewFromProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "NewFromProblem",
+        "type": "object"
+      },
       "Option": {
         "additionalProperties": false,
         "properties": {
@@ -838,6 +1163,66 @@
           "name"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "OriginLine": {
+        "additionalProperties": false,
+        "description": "Where one reference value, or one order of levels, came from.",
+        "properties": {
+          "quotes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "text"
+        ],
+        "title": "OriginLine",
+        "type": "object"
+      },
+      "OriginSection": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OriginLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "title": "OriginSection",
         "type": "object"
       },
       "PairwiseJudgment": {
@@ -937,7 +1322,19 @@
       },
       "PatchOp": {
         "additionalProperties": false,
+        "description": "One change: a number to set, multiply by or add; or, for a cell that holds a level,\nthe level to set it to.",
         "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "op": {
             "enum": [
               "set",
@@ -952,16 +1349,737 @@
             "type": "string"
           },
           "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "target",
+          "op"
+        ],
+        "title": "PatchOp",
+        "type": "object"
+      },
+      "ProblemAnchor": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/ProblemBasis"
+          },
+          "value": {
             "title": "Value",
             "type": "number"
           }
         },
         "required": [
-          "target",
-          "op",
-          "value"
+          "value",
+          "basis"
         ],
-        "title": "PatchOp",
+        "title": "Anchor",
+        "type": "object"
+      },
+      "ProblemAuthoring": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "created"
+        ],
+        "title": "Authoring",
+        "type": "object"
+      },
+      "ProblemBasis": {
+        "additionalProperties": false,
+        "properties": {
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemQuote"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "Basis",
+        "type": "object"
+      },
+      "ProblemCheck": {
+        "additionalProperties": false,
+        "description": "What the checker says about a text; nothing is saved.",
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "title",
+          "findings",
+          "total",
+          "text"
+        ],
+        "title": "ProblemCheck",
+        "type": "object"
+      },
+      "ProblemConstraint": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "title": "Criterion",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "<=",
+              ">="
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion",
+          "op",
+          "prompt",
+          "reason"
+        ],
+        "title": "Constraint",
+        "type": "object"
+      },
+      "ProblemCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "how_to_get": {
+            "title": "How To Get",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input": {
+            "discriminator": {
+              "mapping": {
+                "levels": "#/components/schemas/ProblemLevelsInput",
+                "number": "#/components/schemas/ProblemNumberInput"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProblemNumberInput"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemLevelsInput"
+              }
+            ],
+            "title": "Input"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "definition",
+          "why",
+          "how_to_get",
+          "input"
+        ],
+        "title": "Criterion",
+        "type": "object"
+      },
+      "ProblemDependency": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criteria",
+          "note"
+        ],
+        "title": "Dependency",
+        "type": "object"
+      },
+      "ProblemDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSummary"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ProblemFile"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ProblemSummary"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "problem",
+          "warnings",
+          "decisions"
+        ],
+        "title": "ProblemDetail",
+        "type": "object"
+      },
+      "ProblemExcluded": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "Excluded",
+        "type": "object"
+      },
+      "ProblemFile": {
+        "additionalProperties": false,
+        "properties": {
+          "authoring": {
+            "$ref": "#/components/schemas/ProblemAuthoring"
+          },
+          "constraints": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemConstraint"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemCriterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemDependency"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemExcluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "problem",
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "const": "zh-CN",
+            "title": "Language",
+            "type": "string"
+          },
+          "model": {
+            "const": "choice",
+            "title": "Model",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ProblemOptions"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ProblemScope"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "spec_version": {
+            "const": "1.0",
+            "title": "Spec Version",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "spec_version",
+          "model",
+          "id",
+          "version",
+          "language",
+          "title",
+          "summary",
+          "scope",
+          "authoring",
+          "options",
+          "criteria"
+        ],
+        "title": "ProblemFile",
+        "type": "object"
+      },
+      "ProblemImported": {
+        "additionalProperties": false,
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "boolean"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ProblemSummary"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problem",
+          "warnings",
+          "already"
+        ],
+        "title": "ProblemImported",
+        "type": "object"
+      },
+      "ProblemLevel": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "Level",
+        "type": "object"
+      },
+      "ProblemLevelsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemLevel"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "type": {
+            "const": "levels",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "levels"
+        ],
+        "title": "LevelsInput",
+        "type": "object"
+      },
+      "ProblemNumberInput": {
+        "additionalProperties": false,
+        "properties": {
+          "bad": {
+            "$ref": "#/components/schemas/ProblemAnchor"
+          },
+          "good": {
+            "$ref": "#/components/schemas/ProblemAnchor"
+          },
+          "type": {
+            "const": "number",
+            "title": "Type",
+            "type": "string"
+          },
+          "typical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemTypical"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "usually_uncertain": {
+            "default": false,
+            "title": "Usually Uncertain",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "bad",
+          "good"
+        ],
+        "title": "NumberInput",
+        "type": "object"
+      },
+      "ProblemOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "noun": {
+            "title": "Noun",
+            "type": "string"
+          }
+        },
+        "required": [
+          "noun",
+          "guidance"
+        ],
+        "title": "Options",
+        "type": "object"
+      },
+      "ProblemQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "text"
+        ],
+        "title": "Quote",
+        "type": "object"
+      },
+      "ProblemRef": {
+        "additionalProperties": false,
+        "description": "The problem file a decision was built from. A reference only: the file may be gone.",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "hash",
+          "title"
+        ],
+        "title": "ProblemRef",
+        "type": "object"
+      },
+      "ProblemScope": {
+        "additionalProperties": false,
+        "properties": {
+          "applies_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applies To",
+            "type": "array"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "not_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not For",
+            "type": "array"
+          }
+        },
+        "required": [
+          "applies_to"
+        ],
+        "title": "Scope",
+        "type": "object"
+      },
+      "ProblemSource": {
+        "additionalProperties": false,
+        "properties": {
+          "accessed": {
+            "title": "Accessed",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "publisher": {
+            "default": "",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "accessed"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "ProblemSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "string"
+          },
+          "decisions": {
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "earliest_accessed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Accessed"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "imported_at": {
+            "title": "Imported At",
+            "type": "string"
+          },
+          "same_version_other": {
+            "title": "Same Version Other",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hash",
+          "id",
+          "version",
+          "title",
+          "author",
+          "created",
+          "earliest_accessed",
+          "imported_at",
+          "warnings",
+          "decisions",
+          "same_version_other"
+        ],
+        "title": "ProblemSummary",
+        "type": "object"
+      },
+      "ProblemTypical": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/ProblemBasis"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high",
+          "basis"
+        ],
+        "title": "Typical",
         "type": "object"
       },
       "Quantity": {
@@ -971,6 +2089,17 @@
             "default": false,
             "title": "Confirmed",
             "type": "boolean"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "source": {
             "default": {
@@ -1033,6 +2162,41 @@
           "value"
         ],
         "title": "Quantity",
+        "type": "object"
+      },
+      "QuoteSource": {
+        "additionalProperties": false,
+        "properties": {
+          "accessed": {
+            "title": "Accessed",
+            "type": "string"
+          },
+          "publisher": {
+            "default": "",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "title",
+          "accessed"
+        ],
+        "title": "QuoteSource",
         "type": "object"
       },
       "Quoted": {
@@ -1232,6 +2396,75 @@
         "title": "SolveResponse",
         "type": "object"
       },
+      "SuggestedAnchor": {
+        "additionalProperties": false,
+        "description": "A reference value a problem file suggested; `suggested` stays after the user changes it.",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/BasisSnapshot"
+          },
+          "origin": {
+            "const": "problem",
+            "title": "Origin",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "unconfirmed",
+              "confirmed",
+              "changed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "type": "number"
+          }
+        },
+        "required": [
+          "origin",
+          "suggested",
+          "basis",
+          "state"
+        ],
+        "title": "SuggestedAnchor",
+        "type": "object"
+      },
+      "SuggestedOrder": {
+        "additionalProperties": false,
+        "description": "An order of levels, worst first, that a problem file suggested.",
+        "properties": {
+          "origin": {
+            "const": "problem",
+            "title": "Origin",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "unconfirmed",
+              "confirmed",
+              "changed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggested": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested",
+            "type": "array"
+          }
+        },
+        "required": [
+          "origin",
+          "suggested",
+          "state"
+        ],
+        "title": "SuggestedOrder",
+        "type": "object"
+      },
       "ThreePoint": {
         "additionalProperties": false,
         "properties": {
@@ -1282,6 +2515,17 @@
       "TippingPoint": {
         "additionalProperties": false,
         "properties": {
+          "and_beyond": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "And Beyond"
+          },
           "current": {
             "title": "Current",
             "type": "number"
@@ -1296,6 +2540,17 @@
               }
             ],
             "title": "Flips At"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "new_leader": {
             "anyOf": [
@@ -1454,6 +2709,11 @@
               }
             ],
             "title": "Pairwise"
+          },
+          "set_by_user": {
+            "default": false,
+            "title": "Set By User",
+            "type": "boolean"
           },
           "values": {
             "additionalProperties": {
@@ -1633,7 +2893,7 @@
   },
   "info": {
     "title": "Quanheng",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2228,6 +3488,621 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/kit": {
+      "get": {
+        "description": "The authoring kit as a zip archive: what `quanheng problem kit` writes.",
+        "operationId": "kit_api_kit_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Kit"
+      }
+    },
+    "/api/problems": {
+      "get": {
+        "operationId": "list_problems_api_problems_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProblemSummary"
+                  },
+                  "title": "Response List Problems Api Problems Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Problems"
+      },
+      "post": {
+        "description": "Import a problem file: 201 when it is new here, 200 when the library had it already.",
+        "operationId": "import_problem_api_problems_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemImported"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemImported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Import Problem"
+      }
+    },
+    "/api/problems/check": {
+      "post": {
+        "description": "What the checker finds in the text of a problem file. Nothing is saved.",
+        "operationId": "check_problem_api_problems_check_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Check Problem"
+      }
+    },
+    "/api/problems/{problem_hash}": {
+      "delete": {
+        "description": "Move the file to the trash. Decisions made from it keep everything they compute with.",
+        "operationId": "delete_problem_api_problems__problem_hash__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "problem_hash",
+            "required": true,
+            "schema": {
+              "title": "Problem Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Delete Problem"
+      },
+      "get": {
+        "operationId": "get_problem_api_problems__problem_hash__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "problem_hash",
+            "required": true,
+            "schema": {
+              "title": "Problem Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Problem"
+      }
+    },
+    "/api/problems/{problem_hash}/decisions": {
+      "post": {
+        "description": "A new decision about these candidates: the draft built from the problem file, saved.\n\nIts cells are empty, and every reference value and order of levels the file suggested\nwaits for the user's confirmation; the engine computes nothing before that.",
+        "operationId": "new_from_problem_api_problems__problem_hash__decisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "problem_hash",
+            "required": true,
+            "schema": {
+              "title": "Problem Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFromProblem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "New From Problem"
       }
     },
     "/api/solve": {

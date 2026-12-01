@@ -78,6 +78,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kit
+         * @description The authoring kit as a zip archive: what `quanheng problem kit` writes.
+         */
+        get: operations["kit_api_kit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Problems */
+        get: operations["list_problems_api_problems_get"];
+        put?: never;
+        /**
+         * Import Problem
+         * @description Import a problem file: 201 when it is new here, 200 when the library had it already.
+         */
+        post: operations["import_problem_api_problems_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Problem
+         * @description What the checker finds in the text of a problem file. Nothing is saved.
+         */
+        post: operations["check_problem_api_problems_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/{problem_hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Problem */
+        get: operations["get_problem_api_problems__problem_hash__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Problem
+         * @description Move the file to the trash. Decisions made from it keep everything they compute with.
+         */
+        delete: operations["delete_problem_api_problems__problem_hash__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/problems/{problem_hash}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New From Problem
+         * @description A new decision about these candidates: the draft built from the problem file, saved.
+         *
+         *     Its cells are empty, and every reference value and order of levels the file suggested
+         *     waits for the user's confirmation; the engine computes nothing before that.
+         */
+        post: operations["new_from_problem_api_problems__problem_hash__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/solve": {
         parameters: {
             query?: never;
@@ -170,6 +275,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnchorOrigins
+         * @description Where the two reference values of a number criterion came from.
+         */
+        AnchorOrigins: {
+            /** Bad */
+            bad: components["schemas"]["ByUser"] | components["schemas"]["SuggestedAnchor"];
+            /** Good */
+            good: components["schemas"]["ByUser"] | components["schemas"]["SuggestedAnchor"];
+        };
         /** Anchors */
         Anchors: {
             /** Bad */
@@ -181,6 +296,8 @@ export interface components {
         ApiError: {
             /** Code */
             code: string;
+            /** Findings */
+            findings?: components["schemas"]["Finding"][];
             /** Issues */
             issues?: components["schemas"]["Issue"][];
             /** Message */
@@ -188,12 +305,43 @@ export interface components {
             /** Targets */
             targets?: string[];
         };
+        /** BasisQuote */
+        BasisQuote: {
+            source: components["schemas"]["QuoteSource"];
+            /** Text */
+            text: string;
+        };
+        /**
+         * BasisSnapshot
+         * @description Why the problem file suggested a value, copied so the decision stands on its own.
+         */
+        BasisSnapshot: {
+            /** Quotes */
+            quotes?: components["schemas"]["BasisQuote"][];
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * ByUser
+         * @description The value is the user's own.
+         */
+        ByUser: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            origin: "user";
+        };
         /** Change */
         Change: {
             /** After */
             after: number[];
+            /** After Level */
+            after_level?: string | null;
             /** Before */
             before: number[];
+            /** Before Level */
+            before_level?: string | null;
             /** Target */
             target: string;
         };
@@ -213,6 +361,7 @@ export interface components {
             meta: string;
             /** Notes */
             notes: string[];
+            origins?: components["schemas"]["OriginSection"] | null;
             /** Reminder */
             reminder: string;
             tipping: components["schemas"]["Section"] | null;
@@ -228,6 +377,8 @@ export interface components {
             constraints?: components["schemas"]["Constraint"][];
             /** Criteria */
             criteria: components["schemas"]["Criterion"][];
+            /** Dependencies */
+            dependencies?: components["schemas"]["Dependency"][];
             /**
              * Description
              * @default
@@ -241,12 +392,12 @@ export interface components {
             kind: "choice";
             /** Options */
             options: components["schemas"]["Option"][];
+            problem?: components["schemas"]["ProblemRef"] | null;
             /**
              * Schema Version
-             * @default 1
              * @constant
              */
-            schema_version: 1;
+            schema_version: 2;
             /** Scores */
             scores: {
                 [key: string]: {
@@ -337,6 +488,7 @@ export interface components {
         };
         /** Criterion */
         Criterion: {
+            anchors?: components["schemas"]["AnchorOrigins"] | null;
             /** Bad */
             bad: number;
             /**
@@ -344,10 +496,16 @@ export interface components {
              * @default false
              */
             cap_at_good: boolean;
+            /** From Problem */
+            from_problem?: string | null;
             /** Good */
             good: number;
             /** Id */
             id: string;
+            /** Level Order */
+            level_order?: (components["schemas"]["ByUser"] | components["schemas"]["SuggestedOrder"]) | null;
+            /** Levels */
+            levels?: components["schemas"]["Level"][] | null;
             /** Name */
             name: string;
             /**
@@ -383,6 +541,16 @@ export interface components {
             valid: boolean;
         };
         /**
+         * Dependency
+         * @description Two criteria that are not independent. Shown with the assumptions; changes no number.
+         */
+        Dependency: {
+            /** Criteria */
+            criteria: string[];
+            /** Note */
+            note: string;
+        };
+        /**
          * DraftBody
          * @description A decision as the interface holds it: possibly unfinished, so not validated here.
          */
@@ -401,6 +569,22 @@ export interface components {
             kind: "exact";
             /** Value */
             value: number;
+        };
+        /** Finding */
+        Finding: {
+            /** Fix */
+            fix: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "error" | "warning";
+            /** Loc */
+            loc: string;
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
         };
         /** Health */
         Health: {
@@ -436,6 +620,15 @@ export interface components {
             loc: string;
             /** Message */
             message: string;
+        };
+        /** Level */
+        Level: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Score */
+            score: number;
         };
         /**
          * Line
@@ -486,6 +679,11 @@ export interface components {
             seed: number;
             thresholds: components["schemas"]["Thresholds"];
         };
+        /** NewFromProblem */
+        NewFromProblem: {
+            /** Options */
+            options: string[];
+        };
         /** Option */
         Option: {
             /** Id */
@@ -497,6 +695,27 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /**
+         * OriginLine
+         * @description Where one reference value, or one order of levels, came from.
+         */
+        OriginLine: {
+            /** Quotes */
+            quotes?: string[];
+            /** Reason */
+            reason?: string | null;
+            /** Target */
+            target: string;
+            /** Text */
+            text: string;
+        };
+        /** OriginSection */
+        OriginSection: {
+            /** Items */
+            items: components["schemas"]["OriginLine"][];
+            /** Title */
+            title: string;
         };
         /** PairwiseJudgment */
         PairwiseJudgment: {
@@ -528,8 +747,14 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** PatchOp */
+        /**
+         * PatchOp
+         * @description One change: a number to set, multiply by or add; or, for a cell that holds a level,
+         *     the level to set it to.
+         */
         PatchOp: {
+            /** Level */
+            level?: string | null;
             /**
              * Op
              * @enum {string}
@@ -538,7 +763,276 @@ export interface components {
             /** Target */
             target: string;
             /** Value */
+            value?: number | null;
+        };
+        /** Anchor */
+        ProblemAnchor: {
+            basis: components["schemas"]["ProblemBasis"];
+            /** Value */
             value: number;
+        };
+        /** Authoring */
+        ProblemAuthoring: {
+            /** Author */
+            author: string;
+            /** Created */
+            created: string;
+        };
+        /** Basis */
+        ProblemBasis: {
+            /** Quotes */
+            quotes?: components["schemas"]["ProblemQuote"][];
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * ProblemCheck
+         * @description What the checker says about a text; nothing is saved.
+         */
+        ProblemCheck: {
+            /** Findings */
+            findings: components["schemas"]["Finding"][];
+            /** Ok */
+            ok: boolean;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string | null;
+            /** Total */
+            total: number;
+        };
+        /** Constraint */
+        ProblemConstraint: {
+            /** Criterion */
+            criterion: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "<=" | ">=";
+            /** Prompt */
+            prompt: string;
+            /** Reason */
+            reason: string;
+        };
+        /** Criterion */
+        ProblemCriterion: {
+            /** Definition */
+            definition: string;
+            /** How To Get */
+            how_to_get: string;
+            /** Id */
+            id: string;
+            /** Input */
+            input: components["schemas"]["ProblemNumberInput"] | components["schemas"]["ProblemLevelsInput"];
+            /** Name */
+            name: string;
+            /** Why */
+            why: string;
+        };
+        /** Dependency */
+        ProblemDependency: {
+            /** Criteria */
+            criteria: string[];
+            /** Note */
+            note: string;
+        };
+        /** ProblemDetail */
+        ProblemDetail: {
+            /** Decisions */
+            decisions: components["schemas"]["DecisionSummary"][];
+            problem: components["schemas"]["ProblemFile"];
+            summary: components["schemas"]["ProblemSummary"];
+            /** Warnings */
+            warnings: components["schemas"]["Finding"][];
+        };
+        /** Excluded */
+        ProblemExcluded: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ProblemFile */
+        ProblemFile: {
+            authoring: components["schemas"]["ProblemAuthoring"];
+            /** Constraints */
+            constraints?: components["schemas"]["ProblemConstraint"][];
+            /** Criteria */
+            criteria: components["schemas"]["ProblemCriterion"][];
+            /** Dependencies */
+            dependencies?: components["schemas"]["ProblemDependency"][];
+            /** Excluded */
+            excluded?: components["schemas"]["ProblemExcluded"][];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "problem";
+            /**
+             * Language
+             * @constant
+             */
+            language: "zh-CN";
+            /**
+             * Model
+             * @constant
+             */
+            model: "choice";
+            options: components["schemas"]["ProblemOptions"];
+            scope: components["schemas"]["ProblemScope"];
+            /** Sources */
+            sources?: components["schemas"]["ProblemSource"][];
+            /**
+             * Spec Version
+             * @constant
+             */
+            spec_version: "1.0";
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
+        /** ProblemImported */
+        ProblemImported: {
+            /** Already */
+            already: boolean;
+            problem: components["schemas"]["ProblemSummary"];
+            /** Warnings */
+            warnings: components["schemas"]["Finding"][];
+        };
+        /** Level */
+        ProblemLevel: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** LevelsInput */
+        ProblemLevelsInput: {
+            /** Levels */
+            levels: components["schemas"]["ProblemLevel"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "levels";
+        };
+        /** NumberInput */
+        ProblemNumberInput: {
+            bad: components["schemas"]["ProblemAnchor"];
+            good: components["schemas"]["ProblemAnchor"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "number";
+            typical?: components["schemas"]["ProblemTypical"] | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Usually Uncertain
+             * @default false
+             */
+            usually_uncertain: boolean;
+        };
+        /** Options */
+        ProblemOptions: {
+            /** Guidance */
+            guidance: string;
+            /** Noun */
+            noun: string;
+        };
+        /** Quote */
+        ProblemQuote: {
+            /** Source */
+            source: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * ProblemRef
+         * @description The problem file a decision was built from. A reference only: the file may be gone.
+         */
+        ProblemRef: {
+            /** Hash */
+            hash: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
+        /** Scope */
+        ProblemScope: {
+            /** Applies To */
+            applies_to: string[];
+            /** Assumptions */
+            assumptions?: string[];
+            /** Not For */
+            not_for?: string[];
+        };
+        /** Source */
+        ProblemSource: {
+            /** Accessed */
+            accessed: string;
+            /** Id */
+            id: string;
+            /**
+             * Publisher
+             * @default
+             */
+            publisher: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+        };
+        /** ProblemSummary */
+        ProblemSummary: {
+            /** Author */
+            author: string;
+            /** Created */
+            created: string;
+            /** Decisions */
+            decisions: number;
+            /** Earliest Accessed */
+            earliest_accessed: string | null;
+            /** Hash */
+            hash: string;
+            /** Id */
+            id: string;
+            /** Imported At */
+            imported_at: string;
+            /** Same Version Other */
+            same_version_other: boolean;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: number;
+        };
+        /** Typical */
+        ProblemTypical: {
+            basis: components["schemas"]["ProblemBasis"];
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
         };
         /** Quantity */
         Quantity: {
@@ -547,6 +1041,8 @@ export interface components {
              * @default false
              */
             confirmed: boolean;
+            /** Level */
+            level?: string | null;
             /**
              * Source
              * @default {
@@ -561,6 +1057,20 @@ export interface components {
             unit: string;
             /** Value */
             value: components["schemas"]["Exact"] | components["schemas"]["Range"] | components["schemas"]["ThreePoint"];
+        };
+        /** QuoteSource */
+        QuoteSource: {
+            /** Accessed */
+            accessed: string;
+            /**
+             * Publisher
+             * @default
+             */
+            publisher: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
         };
         /** Quoted */
         Quoted: {
@@ -643,6 +1153,43 @@ export interface components {
             explanation: components["schemas"]["ChoiceExplanation"];
             result: components["schemas"]["ChoiceResult"];
         };
+        /**
+         * SuggestedAnchor
+         * @description A reference value a problem file suggested; `suggested` stays after the user changes it.
+         */
+        SuggestedAnchor: {
+            basis: components["schemas"]["BasisSnapshot"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            origin: "problem";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unconfirmed" | "confirmed" | "changed";
+            /** Suggested */
+            suggested: number;
+        };
+        /**
+         * SuggestedOrder
+         * @description An order of levels, worst first, that a problem file suggested.
+         */
+        SuggestedOrder: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            origin: "problem";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unconfirmed" | "confirmed" | "changed";
+            /** Suggested */
+            suggested: string[];
+        };
         /** ThreePoint */
         ThreePoint: {
             /** High */
@@ -672,10 +1219,14 @@ export interface components {
         };
         /** TippingPoint */
         TippingPoint: {
+            /** And Beyond */
+            and_beyond?: boolean | null;
             /** Current */
             current: number;
             /** Flips At */
             flips_at: number | null;
+            /** Level */
+            level?: string | null;
             /** New Leader */
             new_leader: string | null;
             /** Target */
@@ -726,6 +1277,11 @@ export interface components {
             consistency_ratio?: number | null;
             /** Pairwise */
             pairwise?: components["schemas"]["PairwiseJudgment"][] | null;
+            /**
+             * Set By User
+             * @default false
+             */
+            set_by_user: boolean;
             /** Values */
             values: {
                 [key: string]: number;
@@ -1270,6 +1826,549 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    kit_api_kit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_problems_api_problems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    import_problem_api_problems_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemImported"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemImported"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    check_problem_api_problems_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_problem_api_problems__problem_hash__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problem_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_problem_api_problems__problem_hash__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problem_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    new_from_problem_api_problems__problem_hash__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problem_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFromProblem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
                 };
             };
             /** @description Bad Request */

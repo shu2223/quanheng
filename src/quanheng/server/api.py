@@ -1,10 +1,12 @@
 """The HTTP interface under ``/api``: pure computation and local storage, no LLM."""
 
+import io
 import json
+import zipfile
 from importlib import resources
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import ValidationError
 
 import quanheng
@@ -12,7 +14,19 @@ from quanheng import zh
 from quanheng.choice.explain import explain_sections, explain_whatif_sections
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
+from quanheng.errors import InstantiateError
 from quanheng.io import validation_issues
+from quanheng.problem import limits
+from quanheng.problem.check import load_bytes, render_text, shorten
+from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, instantiate
+from quanheng.problem.kit import kit_files
+from quanheng.problem.rules import Report
+from quanheng.server.problems import (
+    NotCompliant,
+    ProblemStore,
+    StoredProblem,
+    same_version_twins,
+)
 from quanheng.server.schemas import (
     ApiError,
     Decision,
@@ -20,7 +34,12 @@ from quanheng.server.schemas import (
     DraftBody,
     Health,
     Issue,
+    NewFromProblem,
     PairwiseRequest,
+    ProblemCheck,
+    ProblemDetail,
+    ProblemImported,
+    ProblemSummary,
     RescaleRequest,
     RescaleResponse,
     SolveRequest,
@@ -33,8 +52,13 @@ from quanheng.server.store import DecisionStore, Stored
 from quanheng.weights import PairwiseResult, rescale_for_anchor_change, weights_from_pairwise
 from quanheng.whatif import compare
 
+# A report can run to tens of thousands of findings when one slip repeats through a long
+# list. The interface gets this many, and the count of all of them.
+MAX_FINDINGS = 200
+KIT_FOLDER = "quanheng-problem-kit"
 
-class Problem(Exception):
+
+class Refused(Exception):
     """An error the interface reports as an `ApiError` body."""
 
     def __init__(self, status: int, error: ApiError) -> None:
@@ -42,8 +66,8 @@ class Problem(Exception):
         self.error = error
 
 
-def invalid(message: str, issues: list[Issue] | None = None) -> Problem:
-    return Problem(400, ApiError(code="invalid", message=message, issues=issues or []))
+def invalid(message: str, issues: list[Issue] | None = None) -> Refused:
+    return Refused(400, ApiError(code="invalid", message=message, issues=issues or []))
 
 
 ERRORS: dict[int | str, dict[str, Any]] = {
@@ -58,12 +82,62 @@ def _store(request: Request) -> DecisionStore:
     return store
 
 
+def _problems(request: Request) -> ProblemStore:
+    store: ProblemStore = request.app.state.problems
+    return store
+
+
+async def _file_bytes(request: Request) -> bytes:
+    """The request body as the bytes of a problem file.
+
+    Reading stops as soon as the body is longer than a problem file may be, so a request
+    cannot make the service hold more than that in memory.
+    """
+    too_large = Refused(
+        413,
+        ApiError(
+            code="too_large", message=zh.API_PROBLEM_TOO_LARGE.format(limit=f"{limits.MAX_BYTES:,}")
+        ),
+    )
+    declared = request.headers.get("content-length", "")
+    if declared.isascii() and declared.isdigit() and int(declared) > limits.MAX_BYTES:
+        raise too_large
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limits.MAX_BYTES:
+            raise too_large
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+FileBytes = Annotated[bytes, Depends(_file_bytes)]
+# The body of these requests is the file itself, not JSON.
+FILE_BODY: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+    }
+}
+
+
 def check_model(model: dict[str, Any]) -> list[Issue]:
     try:
         ChoiceModel.model_validate(model)
     except ValidationError as exc:
         return [Issue(loc=loc, message=msg) for loc, msg in validation_issues(exc)]
     return []
+
+
+def _summary_of_decision(stored: Stored) -> DecisionSummary:
+    title = stored.model.get("title")
+    return DecisionSummary(
+        id=stored.id,
+        title=title if isinstance(title, str) else "",
+        updated_at=stored.updated_at,
+        valid=not check_model(stored.model),
+    )
 
 
 def _decision(stored: Stored) -> Decision:
@@ -142,18 +216,7 @@ def example() -> dict[str, Any]:
 
 @router.get("/decisions")
 def list_decisions(request: Request) -> list[DecisionSummary]:
-    out: list[DecisionSummary] = []
-    for stored in _store(request).list_all():
-        title = stored.model.get("title")
-        out.append(
-            DecisionSummary(
-                id=stored.id,
-                title=title if isinstance(title, str) else "",
-                updated_at=stored.updated_at,
-                valid=not check_model(stored.model),
-            )
-        )
-    return out
+    return [_summary_of_decision(stored) for stored in _store(request).list_all()]
 
 
 @router.post("/decisions", status_code=201)
@@ -175,3 +238,158 @@ def save_decision(request: Request, decision_id: str, body: DraftBody) -> Decisi
 def delete_decision(request: Request, decision_id: str) -> Response:
     _store(request).delete(decision_id)
     return Response(status_code=204)
+
+
+# ---- 问题库 ----
+
+
+def _made_from(decisions: list[Stored], problem_hash: str) -> list[Stored]:
+    """The saved decisions that say they were built from this problem file."""
+    made: list[Stored] = []
+    for stored in decisions:
+        reference = stored.model.get("problem")
+        if isinstance(reference, dict) and reference.get("hash") == problem_hash:
+            made.append(stored)
+    return made
+
+
+def _summary(stored: StoredProblem, *, decisions: int, twin: bool) -> ProblemSummary:
+    problem = stored.problem
+    return ProblemSummary(
+        hash=stored.hash,
+        id=problem.id,
+        version=problem.version,
+        title=problem.title,
+        author=problem.authoring.author,
+        created=problem.authoring.created,
+        # Dates are checked to be YYYY-MM-DD, so the earliest is the smallest string.
+        earliest_accessed=min((source.accessed for source in problem.sources), default=None),
+        imported_at=stored.imported_at,
+        warnings=len(stored.warnings),
+        decisions=decisions,
+        same_version_other=twin,
+    )
+
+
+def _summary_in_library(request: Request, stored: StoredProblem) -> ProblemSummary:
+    twins = same_version_twins(_problems(request).list_all())
+    made = _made_from(_store(request).list_all(), stored.hash)
+    return _summary(stored, decisions=len(made), twin=stored.hash in twins)
+
+
+def _shown(report: Report) -> Report:
+    return shorten(report, MAX_FINDINGS)
+
+
+@router.post("/problems/check", openapi_extra=FILE_BODY)
+def check_problem(data: FileBytes) -> ProblemCheck:
+    """What the checker finds in the text of a problem file. Nothing is saved."""
+    problem, report = load_bytes(data)
+    return ProblemCheck(
+        ok=report.ok,
+        title=problem.title if problem is not None else None,
+        findings=_shown(report).findings,
+        total=len(report.findings),
+        text=render_text(report, limit=MAX_FINDINGS),
+    )
+
+
+@router.post(
+    "/problems",
+    status_code=201,
+    openapi_extra=FILE_BODY,
+    responses={200: {"model": ProblemImported}},
+)
+def import_problem(request: Request, response: Response, data: FileBytes) -> ProblemImported:
+    """Import a problem file: 201 when it is new here, 200 when the library had it already."""
+    try:
+        stored, created = _problems(request).add(data)
+    except NotCompliant as exc:
+        error = ApiError(
+            code="problem_invalid",
+            message=zh.API_PROBLEM_INVALID,
+            findings=_shown(exc.report).findings,
+        )
+        raise Refused(400, error) from exc
+    if not created:
+        response.status_code = 200
+    return ProblemImported(
+        problem=_summary_in_library(request, stored),
+        warnings=_shown(Report(findings=stored.warnings)).findings,
+        already=not created,
+    )
+
+
+@router.get("/problems")
+def list_problems(request: Request) -> list[ProblemSummary]:
+    problems = _problems(request).list_all()
+    twins = same_version_twins(problems)
+    decisions = _store(request).list_all()
+    return [
+        _summary(p, decisions=len(_made_from(decisions, p.hash)), twin=p.hash in twins)
+        for p in problems
+    ]
+
+
+@router.get("/problems/{problem_hash}")
+def get_problem(request: Request, problem_hash: str) -> ProblemDetail:
+    stored = _problems(request).get(problem_hash)
+    made = _made_from(_store(request).list_all(), stored.hash)
+    twins = same_version_twins(_problems(request).list_all())
+    return ProblemDetail(
+        summary=_summary(stored, decisions=len(made), twin=stored.hash in twins),
+        problem=stored.problem,
+        warnings=_shown(Report(findings=stored.warnings)).findings,
+        decisions=[_summary_of_decision(d) for d in made],
+    )
+
+
+@router.delete("/problems/{problem_hash}", status_code=204)
+def delete_problem(request: Request, problem_hash: str) -> Response:
+    """Move the file to the trash. Decisions made from it keep everything they compute with."""
+    _problems(request).delete(problem_hash)
+    return Response(status_code=204)
+
+
+@router.post("/problems/{problem_hash}/decisions", status_code=201)
+def new_from_problem(request: Request, problem_hash: str, body: NewFromProblem) -> Decision:
+    """A new decision about these candidates: the draft built from the problem file, saved.
+
+    Its cells are empty, and every reference value and order of levels the file suggested
+    waits for the user's confirmation; the engine computes nothing before that.
+    """
+    stored = _problems(request).get(problem_hash)
+    if not MIN_OPTIONS <= len(body.options) <= MAX_OPTIONS:
+        raise invalid(
+            zh.API_OPTION_COUNT.format(low=MIN_OPTIONS, high=MAX_OPTIONS, count=len(body.options))
+        )
+    try:
+        draft = instantiate(stored.problem, stored.hash, body.options)
+    except InstantiateError as exc:
+        raise invalid(str(exc)) from exc
+    return _decision(_store(request).create(draft.model_dump(mode="json")))
+
+
+@router.get(
+    "/kit",
+    response_class=Response,
+    responses={200: {"content": {"application/zip": {}}}},
+)
+def kit() -> Response:
+    """The authoring kit as a zip archive: what `quanheng problem kit` writes."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in sorted(kit_files().items()):
+            # A fixed date, so the same kit is the same archive every time.
+            entry = zipfile.ZipInfo(f"{KIT_FOLDER}/{name}", date_time=(1980, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = 0o644 << 16
+            archive.writestr(entry, data)
+    return Response(
+        buffer.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{KIT_FOLDER}.zip"',
+            "Cache-Control": "no-store",
+        },
+    )

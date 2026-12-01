@@ -297,7 +297,9 @@ export function toModel(d: Draft): ChoiceModel | null {
   }
   const values: Record<string, number> = {};
   for (const c of d.criteria) values[c.id] = d.weights.values[c.id]!;
-  return {
+  // Still a version 1 file, which the engine upgrades when it loads it: this interface does
+  // not read or write what version 2 added yet. The types describe version 2, hence the cast.
+  const model = {
     kind: "choice",
     schema_version: 1,
     title: d.title.trim(),
@@ -320,6 +322,7 @@ export function toModel(d: Draft): ChoiceModel | null {
       pairwise: d.weights.pairwise,
     },
   };
+  return model as unknown as ChoiceModel;
 }
 
 // ---------- edits that keep the draft complete ----------

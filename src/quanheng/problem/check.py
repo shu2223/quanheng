@@ -100,8 +100,25 @@ def _summary(report: Report) -> str:
     return zh.SUMMARY_CLEAN
 
 
-def render_text(report: Report) -> str:
-    """The report as an author reads it: each finding with its fix, then one line of summary."""
+def shorten(report: Report, limit: int) -> Report:
+    """At most `limit` findings, errors before reminders, kept in the report's order.
+
+    One slip repeated through a long list can fill a report with thousands of findings that
+    all say the same. Whoever shows a report may cut it; the errors are the last to go.
+    """
+    if len(report.findings) <= limit:
+        return report
+    kept = {id(found) for found in [*report.errors, *report.warnings][:limit]}
+    return Report(findings=[found for found in report.findings if id(found) in kept])
+
+
+def render_text(report: Report, *, limit: int | None = None) -> str:
+    """The report as an author reads it: each finding with its fix, then one line of summary.
+
+    With `limit`, no more findings than that are written out, and a line says how many were
+    left out. The summary always counts the whole report.
+    """
+    shown = report.findings if limit is None else shorten(report, limit).findings
     blocks = [
         "\n".join(
             [
@@ -110,6 +127,9 @@ def render_text(report: Report) -> str:
                 f"  {zh.FIX_LABEL}{found.fix}",
             ]
         )
-        for found in report.findings
+        for found in shown
     ]
+    hidden = len(report.findings) - len(shown)
+    if hidden:
+        blocks.append(zh.MORE_FINDINGS.format(count=hidden))
     return "\n\n".join([*blocks, _summary(report)])

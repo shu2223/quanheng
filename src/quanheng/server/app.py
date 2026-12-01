@@ -12,7 +12,8 @@ from fastapi.staticfiles import StaticFiles
 import quanheng
 from quanheng import zh
 from quanheng.errors import PatchError, UnconfirmedInputError
-from quanheng.server.api import Problem, router
+from quanheng.server.api import Refused, router
+from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
 from quanheng.server.security import LocalOnly
 from quanheng.server.store import MAX_BYTES, DecisionStore, NotFound, TooLarge
@@ -73,18 +74,26 @@ def create_app(settings: Settings) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        # One schema per class. Otherwise two classes of the same name, one only read and one
+        # only written, would be told apart as "-Input" and "-Output", which says nothing
+        # about which is which (see `quanheng.server.openapi`).
+        separate_input_output_schemas=False,
     )
     app.state.store = DecisionStore(settings.data_dir)
+    app.state.problems = ProblemStore(settings.data_dir)
     app.include_router(router)
 
-    @app.exception_handler(Problem)
-    async def _problem(_: Request, exc: Problem) -> JSONResponse:
+    @app.exception_handler(Refused)
+    async def _refused(_: Request, exc: Refused) -> JSONResponse:
         return _error(exc.status, exc.error)
 
     @app.exception_handler(UnconfirmedInputError)
     async def _unconfirmed(_: Request, exc: UnconfirmedInputError) -> JSONResponse:
-        error = ApiError(code="unconfirmed", message=zh.API_UNCONFIRMED, targets=exc.targets)
-        return _error(409, error)
+        # Cells alone keep the sentence they always had; a reference value or an order of
+        # levels that a problem file suggested is not a "value" and is named as what it is.
+        only_cells = all(target.startswith("scores.") for target in exc.targets)
+        message = zh.API_UNCONFIRMED if only_cells else zh.API_UNCONFIRMED_SUGGESTIONS
+        return _error(409, ApiError(code="unconfirmed", message=message, targets=exc.targets))
 
     @app.exception_handler(PatchError)
     async def _patch(_: Request, exc: PatchError) -> JSONResponse:
@@ -93,6 +102,10 @@ def create_app(settings: Settings) -> FastAPI:
     @app.exception_handler(NotFound)
     async def _not_found(_: Request, exc: NotFound) -> JSONResponse:
         return _error(404, ApiError(code="not_found", message=zh.API_NOT_FOUND))
+
+    @app.exception_handler(ProblemNotFound)
+    async def _problem_not_found(_: Request, exc: ProblemNotFound) -> JSONResponse:
+        return _error(404, ApiError(code="not_found", message=zh.API_PROBLEM_NOT_FOUND))
 
     @app.exception_handler(TooLarge)
     async def _too_large(_: Request, exc: TooLarge) -> JSONResponse:

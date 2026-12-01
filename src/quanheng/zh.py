@@ -222,6 +222,13 @@ API_NOT_FOUND = "找不到这个决策"
 API_TOO_LARGE = "决策内容太大，超过了 {limit} 字节"
 API_INVALID = "内容有误"
 API_UNCONFIRMED = "还有未确认的数值，引擎拒绝计算"
+API_UNCONFIRMED_SUGGESTIONS = (
+    "还有未确认的内容，引擎拒绝计算。问题文件建议的参照值和档位顺序要逐条确认"
+)
+API_PROBLEM_NOT_FOUND = "问题库里没有这份问题文件"
+API_PROBLEM_TOO_LARGE = "文件太大：问题文件不能超过 {limit} 字节（规则 P002）"
+API_PROBLEM_INVALID = "这份文件不是合规的问题文件，没有导入"
+API_OPTION_COUNT = "候选要有 {low} 到 {high} 个，现在是 {count} 个"
 UI_NOT_BUILT_TITLE = "界面还没有构建"
 UI_NOT_BUILT_BODY = (
     "从源码运行时，需要先构建界面：在 web 目录里运行 npm ci 和 npm run build，然后刷新本页。"

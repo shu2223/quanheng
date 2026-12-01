@@ -9,6 +9,8 @@ from quanheng.choice.evaluate import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult
+from quanheng.problem.model import ProblemFile
+from quanheng.problem.rules import Finding
 from quanheng.weights import PairwiseJudgment
 from quanheng.whatif import PatchOp, WhatIfResult
 
@@ -22,10 +24,14 @@ class Issue(Model):
 
 
 class ApiError(Model):
-    code: str  # "forbidden" | "not_found" | "too_large" | "invalid" | "unconfirmed" | "patch"
+    # "forbidden" | "not_found" | "too_large" | "invalid" | "unconfirmed" | "patch"
+    # | "problem_invalid"
+    code: str
     message: str
     issues: list[Issue] = Field(default_factory=list)
-    targets: list[str] = Field(default_factory=list)  # unconfirmed inputs, e.g. "scores.b.rent"
+    # What waits for confirmation, e.g. "criteria.rent.bad" or "scores.b.rent".
+    targets: list[str] = Field(default_factory=list)
+    findings: list[Finding] = Field(default_factory=list)  # why a problem file was refused
 
 
 class SolveRequest(Model):
@@ -100,3 +106,44 @@ class Decision(Model):
 
 class Health(Model):
     version: str
+
+
+class ProblemCheck(Model):
+    """What the checker says about a text; nothing is saved."""
+
+    ok: bool  # no error; says nothing about whether the content is right
+    title: str | None  # the problem's title, when the file complies
+    findings: list[Finding]  # no more than the interface can show; `total` counts them all
+    total: int
+    text: str  # the report as `quanheng problem check` prints it, for pasting to an author
+
+
+class ProblemSummary(Model):
+    hash: str
+    id: str
+    version: int
+    title: str
+    author: str
+    created: str  # the date the file says it was written
+    earliest_accessed: str | None  # the oldest date a source was looked up; None without sources
+    imported_at: str  # ISO 8601, UTC
+    warnings: int
+    decisions: int  # how many saved decisions were made from it
+    same_version_other: bool  # another problem here has this id and version, and other content
+
+
+class ProblemImported(Model):
+    problem: ProblemSummary
+    warnings: list[Finding]
+    already: bool  # this content was in the library before
+
+
+class ProblemDetail(Model):
+    summary: ProblemSummary
+    problem: ProblemFile
+    warnings: list[Finding]
+    decisions: list[DecisionSummary]
+
+
+class NewFromProblem(Model):
+    options: list[str]  # the names of the candidates

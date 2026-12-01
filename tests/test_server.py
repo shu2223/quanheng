@@ -1,17 +1,39 @@
+import io
 import json
+import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from quanheng import zh
 from quanheng.choice.explain import ChoiceExplanation, explain_choice, render_text
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
+from quanheng.problem import limits
+from quanheng.problem import zh as problem_zh
+from quanheng.problem.check import check_bytes, load_bytes
+from quanheng.problem.check import render_text as render_report
+from quanheng.problem.identity import content_hash
+from quanheng.problem.instantiate import instantiate
+from quanheng.problem.kit import kit_files
+from quanheng.server import openapi
+from quanheng.server.api import MAX_FINDINGS
 from quanheng.server.app import Settings, create_app
 from quanheng.server.store import MAX_BYTES
 
-EXAMPLE = Path(__file__).parent.parent / "examples" / "rent-a-or-b.json"
+ROOT = Path(__file__).parent.parent
+EXAMPLE = ROOT / "examples" / "rent-a-or-b.json"
+ROOMS = ROOT / "examples" / "rent-three-rooms.json"
+KIT = ROOT / "src" / "quanheng" / "problem" / "kit" / "examples"
+RENT = (KIT / "valid" / "rent-one-room-tokyo.problem.json").read_bytes()
+PHONE = (KIT / "valid" / "buy-a-used-phone.problem.json").read_bytes()
+BROKEN = (KIT / "invalid" / "P601-unknown-source.problem.json").read_bytes()
+NOTHING_EXCLUDED = (KIT / "warnings" / "P903-nothing-excluded.problem.json").read_bytes()
+NO_SOURCES = (KIT / "warnings" / "P905-no-sources.problem.json").read_bytes()
+RENT_HASH = "d1da9bc91bf13b4758bcd7f63d2ba74f9c9e13927135bad2c4774b209b0349ad"
 TOKEN = "test-token-123"
 BASE = "http://127.0.0.1:8765"
 ORIGINS = frozenset({BASE, "http://localhost:8765"})
@@ -286,3 +308,515 @@ def test_page_is_read_fresh_after_a_rebuild(client: TestClient, static: Path) ->
     )
     r = client.get("/")
     assert "/assets/new.js" in r.text and TOKEN in r.text
+
+
+# ---- 问题库 ----
+
+
+def rooms() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(ROOMS.read_text(encoding="utf-8"))
+    return data
+
+
+def import_problem(client: TestClient, data: bytes = RENT) -> dict[str, Any]:
+    r = client.post("/api/problems", content=data)
+    assert r.status_code == 201, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+def test_check_reports_without_saving(client: TestClient, tmp_path: Path) -> None:
+    r = client.post("/api/problems/check", content=RENT)
+    assert r.status_code == 200
+    assert r.json() == {
+        "ok": True,
+        "title": "在东京租一居室，这几套房子选哪套？",
+        "findings": [],
+        "total": 0,
+        "text": problem_zh.SUMMARY_CLEAN,
+    }
+    assert client.get("/api/problems").json() == []
+    assert not (tmp_path / "data" / "problems").exists()
+
+
+def test_check_lists_each_finding_and_the_text_the_command_prints(client: TestClient) -> None:
+    r = client.post("/api/problems/check", content=BROKEN)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is False and body["title"] is None and body["total"] == 1
+    (found,) = body["findings"]
+    assert found["rule"] == "P601" and found["level"] == "error"
+    assert found["loc"].endswith("quotes.0.source")
+    assert found["message"] and found["fix"]
+    assert body["text"] == render_report(check_bytes(BROKEN))  # what `problem check` prints
+
+
+def test_check_shows_reminders_of_a_file_that_complies(client: TestClient) -> None:
+    body = client.post("/api/problems/check", content=NOTHING_EXCLUDED).json()
+    assert body["ok"] is True
+    assert [(f["rule"], f["level"]) for f in body["findings"]] == [("P903", "warning")]
+
+
+@pytest.mark.parametrize(
+    ("data", "rule"),
+    [(b"", "P009"), (b"\xff\xfe{}", "P001"), (b"```json\n{}\n```", "P003"), (b"[]", "P004")],
+)
+def test_check_never_fails_on_what_is_not_a_problem_file(
+    client: TestClient, data: bytes, rule: str
+) -> None:
+    r = client.post("/api/problems/check", content=data)
+    assert r.status_code == 200
+    assert [f["rule"] for f in r.json()["findings"]] == [rule]
+    r = client.post("/api/problems", content=data)
+    assert r.status_code == 400
+    assert [f["rule"] for f in r.json()["findings"]] == [rule]
+
+
+@pytest.mark.parametrize("path", ["/api/problems/check", "/api/problems"])
+def test_text_over_the_size_limit_is_refused(client: TestClient, path: str) -> None:
+    def pieces() -> Iterator[bytes]:  # sent in chunks, with no Content-Length to go by
+        for _ in range(limits.MAX_BYTES // 65_536 + 1):
+            yield b" " * 65_536
+
+    for content in (b" " * (limits.MAX_BYTES + 1), pieces()):
+        r = client.post(path, content=content)
+        assert r.status_code == 413
+        assert r.json()["code"] == "too_large"
+        assert "262,144" in r.json()["message"] and "P002" in r.json()["message"]
+    # Exactly at the limit it is read, and judged by the checker like any other text.
+    r = client.post(path, content=b" " * limits.MAX_BYTES)
+    assert r.status_code != 413
+    assert client.get("/api/problems").json() == []
+
+
+def test_a_long_report_is_cut_and_says_so(client: TestClient) -> None:
+    problem = json.loads(RENT)
+    problem["sources"] = [None] * 300
+    data = json.dumps(problem).encode()
+    body = client.post("/api/problems/check", content=data).json()
+    assert body["total"] == 300
+    assert len(body["findings"]) == MAX_FINDINGS == 200
+    assert problem_zh.MORE_FINDINGS.format(count=100) in body["text"]
+    assert body["text"].endswith(problem_zh.SUMMARY_FAILED["structure"])
+    r = client.post("/api/problems", content=data)
+    assert r.status_code == 400 and len(r.json()["findings"]) == MAX_FINDINGS
+
+
+def test_import_keeps_the_file_and_answers_with_its_summary(
+    client: TestClient, tmp_path: Path
+) -> None:
+    r = client.post("/api/problems", content=RENT)
+    assert r.status_code == 201
+    body = r.json()
+    summary = body["problem"]
+    imported_at = summary.pop("imported_at")
+    assert imported_at.endswith("+00:00")
+    assert summary == {
+        "hash": RENT_HASH,
+        "id": "rent-one-room-tokyo",
+        "version": 1,
+        "title": "在东京租一居室，这几套房子选哪套？",
+        "author": "示例作者",
+        "created": "2026-11-30",
+        "earliest_accessed": "2026-11-28",
+        "warnings": 0,
+        "decisions": 0,
+        "same_version_other": False,
+    }
+    assert body["warnings"] == [] and body["already"] is False
+    stored = tmp_path / "data" / "problems" / f"{RENT_HASH}.problem.json"
+    assert stored.read_bytes() == RENT
+
+    # The same content laid out differently is the same problem: nothing new is kept.
+    again = client.post("/api/problems", content=json.dumps(json.loads(RENT)).encode())
+    assert again.status_code == 200
+    assert again.json()["already"] is True and again.json()["problem"]["hash"] == RENT_HASH
+    assert stored.read_bytes() == RENT
+    assert [p["hash"] for p in client.get("/api/problems").json()] == [RENT_HASH]
+
+
+def test_import_refuses_a_file_with_errors_and_lists_them(
+    client: TestClient, tmp_path: Path
+) -> None:
+    r = client.post("/api/problems", content=BROKEN)
+    assert r.status_code == 400
+    body = r.json()
+    assert body["code"] == "problem_invalid" and body["message"] == zh.API_PROBLEM_INVALID
+    assert [f["rule"] for f in body["findings"]] == ["P601"]
+    assert client.get("/api/problems").json() == []
+    assert not (tmp_path / "data" / "problems").exists()
+
+
+def test_import_with_reminders_succeeds_and_shows_them(client: TestClient) -> None:
+    body = import_problem(client, NOTHING_EXCLUDED)
+    assert [f["rule"] for f in body["warnings"]] == ["P903"]
+    assert body["problem"]["warnings"] == 1
+    (listed,) = client.get("/api/problems").json()
+    assert listed["warnings"] == 1
+    detail = client.get(f"/api/problems/{listed['hash']}").json()
+    assert [f["rule"] for f in detail["warnings"]] == ["P903"]
+
+
+def test_list_marks_same_version_with_other_content_and_counts_decisions(
+    client: TestClient,
+) -> None:
+    original = import_problem(client)["problem"]
+    changed = json.loads(RENT)
+    changed["summary"] = "改过一轮，忘了加版本号。"
+    twin = import_problem(client, json.dumps(changed, ensure_ascii=False).encode())["problem"]
+    assert twin["same_version_other"] is True  # said at once, when the second one arrives
+    import_problem(client, PHONE)
+    other = {**json.loads(NO_SOURCES), "id": "another-problem"}  # the kit's file reuses the id
+    no_sources = import_problem(client, json.dumps(other).encode())["problem"]
+    assert no_sources["earliest_accessed"] is None
+
+    made = client.post(f"/api/problems/{twin['hash']}/decisions", json={"options": ["甲", "乙"]})
+    assert made.status_code == 201
+    by_hash = {p["hash"]: p for p in client.get("/api/problems").json()}
+    assert len(by_hash) == 4
+    assert {h for h, p in by_hash.items() if p["same_version_other"]} == {
+        original["hash"],
+        twin["hash"],
+    }
+    assert by_hash[twin["hash"]]["decisions"] == 1
+    assert by_hash[original["hash"]]["decisions"] == 0
+
+
+def test_problem_page_has_the_whole_file_and_the_decisions_made_from_it(
+    client: TestClient,
+) -> None:
+    import_problem(client)
+    did = client.post("/api/decisions", json={"model": rooms()}).json()["id"]
+    client.post("/api/decisions", json={"model": example()})  # not made from a problem
+    r = client.get(f"/api/problems/{RENT_HASH}")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["summary"]["hash"] == RENT_HASH and body["summary"]["decisions"] == 1
+    problem, _ = load_bytes(RENT)
+    assert problem is not None
+    assert body["problem"] == problem.model_dump(mode="json")
+    assert body["problem"]["criteria"][0]["definition"].startswith("每月固定付给房东的钱")
+    assert body["warnings"] == []
+    assert [(d["id"], d["title"], d["valid"]) for d in body["decisions"]] == [
+        (did, "在东京租一居室，这几套房子选哪套？", True)
+    ]
+
+
+def test_deleting_a_problem_leaves_its_decisions_working(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # 重点检查的情况第 7 条：问题文件被删了，用它建的决策照常打开、照常计算。
+    import_problem(client)
+    did = client.post("/api/decisions", json={"model": rooms()}).json()["id"]
+    assert client.delete(f"/api/problems/{RENT_HASH}").status_code == 204
+    assert client.get(f"/api/problems/{RENT_HASH}").status_code == 404
+    assert client.delete(f"/api/problems/{RENT_HASH}").status_code == 404
+    assert client.get("/api/problems").json() == []
+    trashed = list((tmp_path / "data" / "trash" / "problems").glob(f"{RENT_HASH}-*.problem.json"))
+    assert len(trashed) == 1 and trashed[0].read_bytes() == RENT
+
+    decision = client.get(f"/api/decisions/{did}").json()
+    assert decision["valid"] is True and decision["model"] == rooms()
+    r = client.post("/api/solve", json={"model": decision["model"]})
+    assert r.status_code == 200
+    explanation = r.json()["explanation"]
+    assert explanation["origins"]["items"][0]["reason"] == "接近常见范围的上端。"
+    assert explanation["meta"].endswith("问题文件 rent-one-room-tokyo 第 1 版")
+
+
+@pytest.mark.parametrize("bad", ["abc", "A" * 64, "g" * 64, "%2E%2E", "a" * 64, "a" * 65])
+def test_unknown_or_unsafe_hashes_are_not_found(client: TestClient, bad: str) -> None:
+    import_problem(client)
+    assert client.get(f"/api/problems/{bad}").status_code == 404
+    assert client.delete(f"/api/problems/{bad}").status_code == 404
+    r = client.post(f"/api/problems/{bad}/decisions", json={"options": ["甲", "乙"]})
+    assert r.status_code == 404
+    assert r.json() == {
+        "code": "not_found",
+        "message": zh.API_PROBLEM_NOT_FOUND,
+        "issues": [],
+        "targets": [],
+        "findings": [],
+    }
+    assert len(client.get("/api/problems").json()) == 1
+    assert client.get("/api/decisions").json() == []
+
+
+def test_a_decision_made_from_a_problem_is_the_draft_the_engine_builds(
+    client: TestClient, tmp_path: Path
+) -> None:
+    import_problem(client)
+    names = ["樱台", " 站前 ", "河畔"]
+    r = client.post(f"/api/problems/{RENT_HASH}/decisions", json={"options": names})
+    assert r.status_code == 201
+    decision = r.json()
+    problem, _ = load_bytes(RENT)
+    assert problem is not None and content_hash(problem) == RENT_HASH
+    assert decision["model"] == instantiate(problem, RENT_HASH, names).model_dump(mode="json")
+    assert decision["model"]["problem"]["hash"] == RENT_HASH
+    assert [o["name"] for o in decision["model"]["options"]] == ["樱台", "站前", "河畔"]
+    assert decision["valid"] is False  # nothing is filled in yet
+    path = tmp_path / "data" / "decisions" / f"{decision['id']}.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == decision["model"]
+    assert client.get(f"/api/decisions/{decision['id']}").json()["model"] == decision["model"]
+
+
+@pytest.mark.parametrize(
+    ("names", "status", "said"),
+    [
+        (["只有一个"], 400, "候选要有 2 到 20 个，现在是 1 个"),
+        ([f"候选{i}" for i in range(21)], 400, "候选要有 2 到 20 个，现在是 21 个"),
+        (["甲", "  "], 400, "第 2 个候选的名称是空的"),
+        (["甲", "乙", " 甲"], 400, "候选的名称不能重复：甲"),
+        ("甲乙", 422, ""),
+        ([1, 2], 422, ""),
+    ],
+)
+def test_option_names_are_checked(client: TestClient, names: Any, status: int, said: str) -> None:
+    import_problem(client)
+    r = client.post(f"/api/problems/{RENT_HASH}/decisions", json={"options": names})
+    assert r.status_code == status
+    assert r.json()["code"] == "invalid"
+    if said:
+        assert r.json()["message"] == said  # nothing about command-line flags
+    assert client.get("/api/decisions").json() == []
+
+
+def filled(model: dict[str, Any]) -> dict[str, Any]:
+    """The draft of the rent problem with every cell filled in, nothing confirmed."""
+    for row in model["scores"].values():
+        for criterion in model["criteria"]:
+            cell = row[criterion["id"]]
+            if criterion["levels"] is None:
+                middle = (criterion["bad"] + criterion["good"]) / 2
+                cell["value"] = {"kind": "exact", "value": middle}
+            else:
+                level = criterion["levels"][-1]
+                cell["value"] = {"kind": "exact", "value": level["score"]}
+                cell["level"] = level["id"]
+    return model
+
+
+def test_a_decision_made_from_a_problem_is_refused_until_everything_is_confirmed(
+    client: TestClient,
+) -> None:
+    import_problem(client)
+    made = client.post(f"/api/problems/{RENT_HASH}/decisions", json={"options": ["甲", "乙"]})
+    model = made.json()["model"]
+
+    # Straight from the problem it is not a decision yet: the cells are empty.
+    r = client.post("/api/solve", json={"model": model})
+    assert r.status_code == 422 and r.json()["code"] == "invalid"
+
+    model = filled(model)
+    waiting = [
+        "criteria.rent.bad",
+        "criteria.rent.good",
+        "criteria.commute.bad",
+        "criteria.commute.good",
+        "criteria.area.bad",
+        "criteria.area.good",
+        "criteria.light.level_order",
+        "criteria.noise.level_order",
+    ]
+    for path in ("/api/solve", "/api/whatif"):
+        ops = [{"target": "scores.o1.rent", "op": "scale", "value": 1.1}]
+        r = client.post(
+            path, json={"model": model, "ops": ops} if "whatif" in path else {"model": model}
+        )
+        assert r.status_code == 409
+        assert r.json()["code"] == "unconfirmed"
+        assert r.json()["message"] == zh.API_UNCONFIRMED_SUGGESTIONS
+        assert r.json()["targets"] == waiting
+
+    # 重点检查的情况第 10 条：一条准则的两个参照值，只确认了一个，另一个仍然要确认。
+    by_id = {c["id"]: c for c in model["criteria"]}
+    by_id["rent"]["anchors"]["bad"]["state"] = "confirmed"
+    r = client.post("/api/solve", json={"model": model})
+    assert r.status_code == 409 and r.json()["targets"] == waiting[1:]
+
+    for criterion in model["criteria"]:
+        for mark in (criterion["anchors"] or {}).values():
+            mark["state"] = "confirmed"
+        if criterion["level_order"] is not None:
+            criterion["level_order"]["state"] = "confirmed"
+    r = client.post("/api/solve", json={"model": model})
+    assert r.status_code == 200
+    assert len(r.json()["explanation"]["origins"]["items"]) == 8
+
+    # A mark that is taken out is not a confirmation: the file is no decision file then.
+    del by_id["rent"]["anchors"]
+    r = client.post("/api/solve", json={"model": model})
+    assert r.status_code == 422
+    assert any("anchors" in issue["message"] for issue in r.json()["issues"])
+
+
+def test_unconfirmed_cells_alone_keep_the_old_sentence(client: TestClient) -> None:
+    data = example()
+    data["scores"]["b"]["commute"]["confirmed"] = False
+    r = client.post("/api/solve", json={"model": data})
+    assert r.json()["message"] == "还有未确认的数值，引擎拒绝计算"
+
+
+def test_whatif_sets_a_cell_to_another_level(client: TestClient) -> None:
+    ops = [{"target": "scores.o1.noise", "op": "set", "level": "heard"}]
+    r = client.post("/api/whatif", json={"model": rooms(), "ops": ops})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["explanation"]["changes"] == ['樱台 的"安静程度"：关窗后安静 → 关窗后还听得到']
+    assert body["explanation"]["flipped"] == "结论翻转了。"
+    (change,) = body["result"]["changes"]
+    assert (change["before_level"], change["after_level"]) == ("calm", "heard")
+    assert (change["before"], change["after"]) == ([8.0], [4.0])
+
+
+@pytest.mark.parametrize(
+    ("op", "status", "said"),
+    [
+        ({"target": "scores.o1.noise", "op": "set", "value": 4}, 400, "只能设为另一档"),
+        ({"target": "scores.o1.noise", "op": "scale", "value": 0.5}, 400, "只能设为另一档"),
+        ({"target": "scores.o1.noise", "op": "shift", "level": "heard"}, 400, "只能设为另一档"),
+        ({"target": "scores.o1.noise", "op": "set", "level": "nope"}, 400, "没有档位 nope"),
+        # A cell of a levels criterion that was scored directly is an ordinary number.
+        ({"target": "scores.o3.light", "op": "set", "level": "fair"}, 400, "不是选了档位的格子"),
+        ({"target": "scores.o1.rent", "op": "set", "level": "fair"}, 400, "不是选了档位的格子"),
+        ({"target": "weights.rent", "op": "set", "level": "fair"}, 400, "请给一个数值"),
+        ({"target": "scores.o1.noise", "op": "set", "value": 4, "level": "heard"}, 422, ""),
+        ({"target": "scores.o1.noise", "op": "set"}, 422, ""),
+    ],
+)
+def test_whatif_refuses_what_makes_no_sense_for_a_level(
+    client: TestClient, op: dict[str, Any], status: int, said: str
+) -> None:
+    r = client.post("/api/whatif", json={"model": rooms(), "ops": [op]})
+    assert r.status_code == status
+    assert r.json()["code"] == ("patch" if status == 400 else "invalid")
+    if status == 400:
+        assert said in r.json()["message"]
+    else:
+        assert zh.PATCH_VALUE_OR_LEVEL in json.dumps(r.json(), ensure_ascii=False)
+
+
+def test_kit_is_the_authoring_kit_as_a_zip(client: TestClient) -> None:
+    r = client.get("/api/kit")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
+    assert r.headers["content-disposition"] == 'attachment; filename="quanheng-problem-kit.zip"'
+    assert r.headers["cache-control"] == "no-store"
+    with zipfile.ZipFile(io.BytesIO(r.content)) as archive:
+        assert archive.testzip() is None
+        unpacked = {name: archive.read(name) for name in archive.namelist()}
+    assert unpacked == {f"quanheng-problem-kit/{name}": data for name, data in kit_files().items()}
+    assert client.get("/api/kit").content == r.content  # the same bytes every time
+
+
+# ---- 每个接口都受三道检查保护 ----
+
+ROUTES = {
+    ("GET", "/api/health"),
+    ("POST", "/api/solve"),
+    ("POST", "/api/whatif"),
+    ("POST", "/api/weights/pairwise"),
+    ("POST", "/api/weights/rescale"),
+    ("POST", "/api/validate"),
+    ("GET", "/api/example"),
+    ("GET", "/api/decisions"),
+    ("POST", "/api/decisions"),
+    ("GET", "/api/decisions/{decision_id}"),
+    ("PUT", "/api/decisions/{decision_id}"),
+    ("DELETE", "/api/decisions/{decision_id}"),
+    ("POST", "/api/problems/check"),
+    ("GET", "/api/problems"),
+    ("POST", "/api/problems"),
+    ("GET", "/api/problems/{problem_hash}"),
+    ("DELETE", "/api/problems/{problem_hash}"),
+    ("POST", "/api/problems/{problem_hash}/decisions"),
+    ("GET", "/api/kit"),
+}
+
+
+def test_the_routes_are_the_ones_listed_here() -> None:
+    # A route added later has to be added to this list, and so to the checks below.
+    described = {
+        (method.upper(), path)
+        for path, methods in openapi.schema()["paths"].items()
+        for method in methods
+    }
+    assert described == ROUTES
+
+
+@pytest.mark.parametrize(("method", "template"), sorted(ROUTES))
+def test_every_route_is_behind_the_three_checks(
+    client: TestClient, tmp_path: Path, method: str, template: str
+) -> None:
+    import_problem(client)
+    did = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    path = template.format(decision_id=did, problem_hash=RENT_HASH)
+    refused = [
+        {"X-Quanheng-Token": "wrong"},
+        {"X-Quanheng-Token": ""},
+        {"Host": "evil.example:8765"},  # DNS rebinding
+        {"Origin": "https://evil.example"},
+        {"Origin": "http://localhost:9999"},
+        {"Sec-Fetch-Site": "cross-site"},
+    ]
+    for headers in refused:
+        r = client.request(method, path, headers=headers, content=RENT)
+        assert r.status_code == 403, headers
+        assert r.json()["code"] == "forbidden"
+    del client.headers["X-Quanheng-Token"]
+    assert client.request(method, path, content=RENT).status_code == 403
+    # Nothing a refused request asked for was done.
+    assert (tmp_path / "data" / "problems" / f"{RENT_HASH}.problem.json").is_file()
+    assert (tmp_path / "data" / "decisions" / f"{did}.json").is_file()
+    assert len(list((tmp_path / "data" / "decisions").glob("*.json"))) == 1
+    assert len(list((tmp_path / "data" / "problems").glob("*.json"))) == 1
+
+
+# ---- 接口描述 ----
+
+
+def test_schema_names_are_short_and_say_which_file_they_belong_to() -> None:
+    document = openapi.schema()
+    names = set(document["components"]["schemas"])
+    assert not [name for name in names if "__" in name]
+    # The decision file keeps the names it had; the problem file's parts say "Problem".
+    assert {"ChoiceModel", "Criterion", "Constraint", "Dependency", "Level", "Option"} <= names
+    assert {
+        "ProblemFile",
+        "ProblemCriterion",
+        "ProblemConstraint",
+        "ProblemDependency",
+        "ProblemLevel",
+        "ProblemNumberInput",
+        "ProblemLevelsInput",
+        "ProblemSource",
+        "ProblemAnchor",
+        "ProblemBasis",
+        "ProblemQuote",
+        "ProblemTypical",
+        "ProblemScope",
+        "ProblemOptions",
+        "ProblemAuthoring",
+        "ProblemExcluded",
+    } <= names
+    assert "definition" in document["components"]["schemas"]["ProblemCriterion"]["properties"]
+    assert "cap_at_good" in document["components"]["schemas"]["Criterion"]["properties"]
+
+    def references(node: Any) -> Iterator[str]:
+        if isinstance(node, dict):
+            for value in node.values():
+                yield from references(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from references(value)
+        elif isinstance(node, str) and node.startswith("#/components/schemas/"):
+            yield node.removeprefix("#/components/schemas/")
+
+    assert set(references(document)) <= names
+
+
+def test_the_checked_in_interface_description_is_current() -> None:
+    # `npm run gen:api` writes this file; the TypeScript types are generated from it.
+    checked_in = (ROOT / "web" / "src" / "api" / "openapi.json").read_text(encoding="utf-8")
+    assert checked_in == openapi.text()

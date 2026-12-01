@@ -8,7 +8,7 @@ import pytest
 
 from quanheng.cli import main
 from quanheng.problem import content, limits, reading, structure
-from quanheng.problem.check import check_bytes, check_path, load_bytes, render_text
+from quanheng.problem.check import check_bytes, check_path, load_bytes, render_text, shorten
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.rules import RULES, Finding, Report, finding
 
@@ -303,3 +303,31 @@ def test_load_bytes_gives_the_model_only_without_errors(problem_dict: dict[str, 
     assert problem is None and not report.ok
 
     assert load_bytes(b"{")[0] is None
+
+
+def test_a_report_can_be_cut_short_keeping_the_errors(problem_dict: dict[str, Any]) -> None:
+    problem_dict["summary"] = "最重要的一点。"  # a reminder besides the errors below
+    problem_dict["criteria"][0]["name"] = ""
+    problem_dict["criteria"][1]["name"] = ""
+    problem_dict["criteria"][1]["why"] = ""
+    report = check_bytes(json.dumps(problem_dict, ensure_ascii=False).encode("utf-8"))
+    assert [f.rule for f in report.findings] == ["P301", "P301", "P301", "P904"]
+    assert shorten(report, 4) is report
+    assert shorten(report, 9) is report
+    assert [f.loc for f in shorten(report, 2).findings] == ["criteria.0.name", "criteria.1.name"]
+    assert shorten(report, 0).findings == []
+
+    full = render_text(report)
+    assert render_text(report, limit=4) == full
+    cut = render_text(report, limit=2)
+    assert cut.count("改法：") == 2
+    assert "另有 2 条发现没有列出。先改上面这些，再校验一次。" in cut
+    assert cut.splitlines()[-1] == full.splitlines()[-1]  # the summary counts everything
+
+
+def test_cutting_a_report_keeps_errors_ahead_of_reminders(problem_dict: dict[str, Any]) -> None:
+    problem_dict["excluded"] = []  # P903, a reminder at the top of the file
+    problem_dict["sources"][0]["url"] = "ftp://example.org"  # P602, an error further down
+    report = check_bytes(json.dumps(problem_dict, ensure_ascii=False).encode("utf-8"))
+    assert [f.rule for f in report.findings] == ["P903", "P602"]
+    assert [f.rule for f in shorten(report, 1).findings] == ["P602"]
