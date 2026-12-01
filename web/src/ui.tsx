@@ -108,13 +108,22 @@ export function NumberField(props: {
 
 // ---------- switch ----------
 
-export function Switch(props: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
+export function Switch(props: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  /** The id of the text that says more about what is switched. */
+  describedBy?: string;
+  disabled?: boolean;
+}) {
   return (
     <input
       type="checkbox"
       role="switch"
       className="switch"
       aria-label={props.label}
+      aria-describedby={props.describedBy}
+      disabled={props.disabled}
       checked={props.checked}
       onChange={(e) => props.onChange(e.target.checked)}
     />

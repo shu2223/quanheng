@@ -117,6 +117,23 @@ export const zh = {
   createDecision: "新建决策",
   creating: "正在新建…",
   backToProblem: "问题文件",
+  // 沿用上次的
+  carryOverTitle: "沿用上次的",
+  carryOver: "沿用上次的参照值和权重",
+  carryOverFrom: (title: string, saved: string) => `来自“${title}”，${saved} 保存`,
+  carryOverOptions: (names: string[]) => `那一次比较的是：${names.join("、")}`,
+  carryOverOtherFile: (version: number) =>
+    `那一次用的是这个问题的另一份文件（第 ${version} 版），两份文件不一样的地方不会沿用。`,
+  carryOverFooter:
+    "只沿用你上次确认过或改过、而且这份文件的建议和依据都没变的参照值和档位，以及你设定过的权重。候选和数值要重新填。新建之后逐项列出沿用了什么、没沿用什么。",
+  madeTitle: "决策已建好",
+  madeLead: (title: string, saved: string) =>
+    `沿用自“${title}”（${saved} 保存）。下面逐项列出，沿用过来的在下一步都可以再改。候选的数值还没有填。`,
+  carriedTitle: (n: number) => `沿用了 ${n} 项`,
+  carriedNone: "没有沿用任何一项。",
+  notCarriedTitle: (n: number) => `没有沿用 ${n} 项`,
+  notCarriedFooter: "没有沿用的参照值和档位顺序仍然等你确认，就在下一步各条准则的卡片上。",
+  startFilling: "开始填写",
 
   // 模型页：由问题建出的决策
   fromProblemNote: (title: string, version: number) => `这份决策按问题文件“${title}”（第 ${version} 版）建立。`,

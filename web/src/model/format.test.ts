@@ -1,4 +1,4 @@
-import { fmtExact, fmtNumber, fmtPercent, inputText, parseNumber } from "./format";
+import { fmtDayTime, fmtExact, fmtNumber, fmtPercent, inputText, parseNumber } from "./format";
 
 // The same cases as tests/test_explain.py, so the interface and the engine format alike.
 test.each([
@@ -51,4 +51,10 @@ test("fmtExact shows every digit of a value that is to be judged", () => {
   expect(fmtExact(0.125)).toBe("0.125");
   expect(fmtExact(-1234.5)).toBe("-1,234.5");
   expect(fmtExact(10 / 3)).toBe("3.333333333333");
+});
+
+test("the day and the minute something was saved are written in full, in local time", () => {
+  expect(fmtDayTime(new Date(2026, 10, 30, 9, 5).toISOString())).toBe("2026年11月30日 09:05");
+  expect(fmtDayTime(new Date(2026, 11, 1, 0, 0).toISOString())).toBe("2026年12月1日 00:00");
+  expect(fmtDayTime(new Date(2026, 0, 2, 23, 59).toISOString())).toBe("2026年1月2日 23:59");
 });

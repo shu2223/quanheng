@@ -57,3 +57,11 @@ export function fmtWhen(iso: string, now: Date, justNow: string): string {
     ? t.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
     : t.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
 }
+
+/** The day and the minute something was saved, in full: it tells one saved decision from another. */
+export function fmtDayTime(iso: string): string {
+  const t = new Date(iso);
+  const day = t.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+  const time = t.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return `${day} ${time}`;
+}

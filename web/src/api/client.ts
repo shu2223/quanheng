@@ -85,8 +85,14 @@ export const api = {
   problems: () => call<S["ProblemSummary"][]>("GET", "/api/problems"),
   problem: (hash: string) => call<S["ProblemDetail"]>("GET", problemPath(hash)),
   removeProblem: (hash: string) => call<void>("DELETE", problemPath(hash)),
-  newFromProblem: (hash: string, options: string[]) =>
-    call<S["Decision"]>("POST", `${problemPath(hash)}/decisions`, { options }),
+  /** A new decision of a problem. `carryOver`: the id of the saved decision to carry over from, as
+   * the problem's page offered it; null carries nothing over. */
+  newFromProblem: (hash: string, options: string[], carryOver: string | null) =>
+    call<S["DecisionFromProblem"]>(
+      "POST",
+      `${problemPath(hash)}/decisions`,
+      carryOver === null ? { options } : { options, carry_over: carryOver },
+    ),
   /** The authoring kit as a zip archive. */
   kit: async () => (await send("GET", "/api/kit")).blob(),
 };
