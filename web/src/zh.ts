@@ -46,7 +46,7 @@ export const zh = {
   importAnyway: "仍然导入",
   copyFindings: "复制全部发现",
   copied: "已复制",
-  copyFailed: "复制失败，请手动选中下面的文字复制",
+  copyFailed: "浏览器不让复制。下面是全部发现的原文，点一下全选，再手动复制：",
   copyHint: "把这些发现原样贴回给写文件的 LLM，或者自己照着改，改完再导入。",
   shownOfTotal: (shown: number, total: number) => `这里列出 ${shown} 条，一共 ${total} 条。`,
   imported: "已导入",
@@ -160,7 +160,6 @@ export const zh = {
   unconfirmedItems: (n: number) => `还有 ${n} 项未确认，引擎拒绝计算。`,
 
   // 编辑页
-  back: "全部决策",
   steps: { model: "模型", weights: "权重", result: "结果" },
   saving: "正在保存…",
   saved: "已保存",
@@ -265,7 +264,7 @@ export const zh = {
   whatifOps: { set: "设为", scale: "乘以", shift: "加上" },
   whatifValue: "数值",
   whatifLevel: "设为哪一档",
-  whatifLevelOnly: "这一格选的是档位，只能设为另一档",
+  whatifLevelOnly: "这一格选的是档位，只能设为另一档；“乘以”和“加上”对档位没有意义。",
   levelScoresNotAnalysed:
     "档位分数的影响不在这些分析里：翻盘点、最值得补的信息和假设追问都不改各档的分数。想看它的影响，回到模型页改掉之后重新计算。",
   whatifAdd: "再改一项",

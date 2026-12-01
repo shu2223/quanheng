@@ -126,10 +126,14 @@ def test_ci_fails_when_the_checked_in_kit_is_stale() -> None:
 # ---- 规范文档 ----
 
 
-def test_the_spec_is_marked_as_a_draft() -> None:
+def test_the_spec_is_final() -> None:
+    # 规范 1.0 在第三部分（问题库和按问题填表）做完时定稿，不再标"草案"。
     first_lines = render_spec().split("\n")[:4]
-    assert first_lines[0] == f"# 权衡问题文件规范 {limits.SPEC_VERSION}（草案）"
-    assert any("草案" in line for line in first_lines[1:])
+    assert first_lines[0] == f"# 权衡问题文件规范 {limits.SPEC_VERSION}"
+    assert f"{limits.SPEC_VERSION} 已经定稿" in first_lines[2]
+    for name, data in kit_files().items():
+        if name.endswith(".md"):
+            assert "草案" not in data.decode("utf-8"), name
 
 
 def test_no_placeholder_is_left_in_the_spec() -> None:

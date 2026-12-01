@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { api, ApiFailure, failureText, type S } from "../api/client";
 import { reportSummary } from "../model/problem";
 import { go } from "../router";
-import { NavBar, Section, useToast } from "../ui";
+import { copyText, NavBar, Section, useToast } from "../ui";
 import { zh } from "../zh";
 import { Findings } from "./problemParts";
 
@@ -24,6 +24,7 @@ export function ImportProblem() {
   const [pasted, setPasted] = useState("");
   const [importing, setImporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const latest = useRef(0); // a newer check makes the answers to older ones void
 
@@ -44,6 +45,7 @@ export function ImportProblem() {
   async function check(bytes: Bytes, name: string) {
     const id = ++latest.current;
     setCopied(false);
+    setManual(false);
     setStage({ at: "checking", name });
     try {
       const report = await api.checkProblem(bytes);
@@ -59,13 +61,10 @@ export function ImportProblem() {
   }
 
   async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), COPIED_FOR_MS);
-    } catch {
-      toast(zh.copyFailed);
-    }
+    } else setManual(true); // the browser will not copy: show the text to copy by hand
   }
 
   const busy = stage.at === "checking" || importing;
@@ -197,6 +196,20 @@ export function ImportProblem() {
                   {copied ? zh.copied : zh.copyFindings}
                 </button>
               </div>
+              {manual && (
+                <div className="row-gap">
+                  <label className="caption caption-inset" htmlFor="report-text">
+                    {zh.copyFailed}
+                  </label>
+                  <textarea
+                    id="report-text"
+                    className="field field-boxed paste-area"
+                    readOnly
+                    value={report.text}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </div>
+              )}
             </Section>
           )}
         </div>

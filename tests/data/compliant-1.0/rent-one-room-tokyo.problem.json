@@ -1,0 +1,264 @@
+{
+  "kind": "problem",
+  "spec_version": "1.0",
+  "model": "choice",
+  "id": "rent-one-room-tokyo",
+  "version": 1,
+  "language": "zh-CN",
+  "title": "在东京租一居室，这几套房子选哪套？",
+  "summary": "比较几套已经看过的出租房。只比较房子本身，不讨论要不要搬家。\n资料是虚构的，这份文件只用来示范问题文件的写法。",
+  "scope": {
+    "applies_to": [
+      "已经有两套以上具体的候选房源",
+      "一个人住",
+      "工作日要去固定的地点上班或上学"
+    ],
+    "not_for": [
+      "合租",
+      "买房",
+      "还没开始看房，只想知道该去哪个区找"
+    ],
+    "assumptions": [
+      "租期按两年考虑",
+      "每套候选房都亲自去看过，或者近期能去看"
+    ]
+  },
+  "authoring": {
+    "author": "示例作者",
+    "created": "2026-11-30"
+  },
+  "sources": [
+    {
+      "id": "s1",
+      "title": "（虚构）东京 23 区一居室租金统计",
+      "url": "https://example.org/rent-2026",
+      "accessed": "2026-11-29"
+    },
+    {
+      "id": "s2",
+      "title": "（虚构）首都圈通勤时间调查",
+      "url": "https://example.org/commute-2025",
+      "publisher": "（虚构）都市生活研究所",
+      "accessed": "2026-11-29"
+    },
+    {
+      "id": "s3",
+      "title": "（虚构）单身住户居住面积调查",
+      "url": "https://example.org/floor-area-2025",
+      "accessed": "2026-11-28"
+    }
+  ],
+  "options": {
+    "noun": "房子",
+    "guidance": "每个候选是一套你能实际签约的房子，用小区名或你自己的代号命名。\n已经超出预算、或者你确定不会租的房子，不用列进来。"
+  },
+  "criteria": [
+    {
+      "id": "rent",
+      "name": "房租",
+      "definition": "每月固定付给房东的钱：租金加管理费，不含水电和网费。",
+      "why": "租期内每个月都要付。",
+      "how_to_get": "把房源页面上的租金和管理费两项相加。",
+      "input": {
+        "type": "number",
+        "unit": "日元/月",
+        "bad": {
+          "value": 110000,
+          "basis": {
+            "reason": "接近常见范围的上端。",
+            "quotes": [
+              {
+                "source": "s1",
+                "text": "一居室的月租金多在 7 万至 12 万日元之间。"
+              }
+            ]
+          }
+        },
+        "good": {
+          "value": 70000,
+          "basis": {
+            "reason": "常见范围的下端。"
+          }
+        },
+        "typical": {
+          "low": 70000,
+          "high": 120000,
+          "basis": {
+            "reason": "直接采用统计里的说法。",
+            "quotes": [
+              {
+                "source": "s1",
+                "text": "一居室的月租金多在 7 万至 12 万日元之间。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "commute",
+      "name": "通勤时间",
+      "definition": "工作日早高峰从家门口到工作地点门口的单程时间，含步行、等车和换乘。",
+      "why": "每个工作日来回各一次。",
+      "how_to_get": "用地图应用查工作日早上 8 点出发的路线，取它显示的总时间。\n有条件的话实际走一次。",
+      "input": {
+        "type": "number",
+        "unit": "分钟",
+        "bad": {
+          "value": 60,
+          "basis": {
+            "reason": "明显长于调查里的平均水平。",
+            "quotes": [
+              {
+                "source": "s2",
+                "text": "单程通勤时间的平均值为 48 分钟。"
+              }
+            ]
+          }
+        },
+        "good": {
+          "value": 20,
+          "basis": {
+            "reason": "步行加一趟不换乘的电车能到的距离。"
+          }
+        },
+        "typical": {
+          "low": 15,
+          "high": 75,
+          "basis": {
+            "reason": "调查里大多数人落在这个范围内。",
+            "quotes": [
+              {
+                "source": "s2",
+                "text": "九成受访者的单程通勤时间在 15 分钟到 75 分钟之间。"
+              }
+            ]
+          }
+        },
+        "usually_uncertain": true
+      }
+    },
+    {
+      "id": "area",
+      "name": "面积",
+      "definition": "合同上写的专有面积，不含阳台和公共部分。",
+      "why": "决定放得下多少东西，待在家里是否局促。",
+      "how_to_get": "看房源页面或合同上写的专有面积。",
+      "input": {
+        "type": "number",
+        "unit": "平方米",
+        "bad": {
+          "value": 18,
+          "basis": {
+            "reason": "放下床和一张小桌之后，几乎没有别的空间。"
+          }
+        },
+        "good": {
+          "value": 30,
+          "basis": {
+            "reason": "一个人住，起居和睡觉的地方已经能分开。",
+            "quotes": [
+              {
+                "source": "s3",
+                "text": "单身住户的居住面积多在 20 到 30 平方米之间。"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "light",
+      "name": "采光",
+      "definition": "白天不开灯时，主要房间的明亮程度。",
+      "why": "在家的时间里一直受它影响。",
+      "how_to_get": "白天去看房，关掉灯判断。",
+      "input": {
+        "type": "levels",
+        "levels": [
+          {
+            "id": "dark",
+            "label": "白天也要开灯"
+          },
+          {
+            "id": "fair",
+            "label": "阴天要开灯"
+          },
+          {
+            "id": "bright",
+            "label": "全天明亮"
+          }
+        ]
+      }
+    },
+    {
+      "id": "noise",
+      "name": "安静程度",
+      "definition": "在卧室里听到的外面的声音：车流、电车、邻居。",
+      "why": "影响睡眠，在家工作时也受影响。",
+      "how_to_get": "在晚上和早高峰各去一次，在卧室里关窗、开窗各听几分钟。",
+      "input": {
+        "type": "levels",
+        "levels": [
+          {
+            "id": "loud",
+            "label": "关窗也吵",
+            "description": "关着窗也听得清车声或人声，躺下后会被吵到。"
+          },
+          {
+            "id": "heard",
+            "label": "关窗后还听得到",
+            "description": "关着窗能听到外面的声音，但不影响说话和睡觉。"
+          },
+          {
+            "id": "calm",
+            "label": "关窗后安静",
+            "description": "开窗时有声音，关上窗基本听不到。"
+          },
+          {
+            "id": "silent",
+            "label": "开窗也安静"
+          }
+        ]
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "criterion": "rent",
+      "op": "<=",
+      "prompt": "你每月最多能付多少？",
+      "reason": "超出预算的房子再好也租不了。"
+    },
+    {
+      "criterion": "commute",
+      "op": "<=",
+      "prompt": "单程通勤你最多能接受多少分钟？",
+      "reason": "超过这个时间的房子，住进去之后每天都在消耗你。"
+    }
+  ],
+  "dependencies": [
+    {
+      "criteria": ["rent", "light"],
+      "note": "采光好的房子往往更贵，两项并不完全独立。"
+    },
+    {
+      "criteria": ["rent", "area"],
+      "note": "同一个地段里，面积越大房租越高。"
+    },
+    {
+      "criteria": ["rent", "commute"],
+      "note": "离市中心近、通勤短的房子通常更贵。"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "房东是否好沟通",
+      "reason": "签约前很难判断，写不出可靠的取数方法。"
+    },
+    {
+      "name": "押金、礼金等初期费用",
+      "reason": "只付一次。想计入的话，按租期摊进每月的房租里一起比，单列会和房租重复计算。"
+    }
+  ]
+}

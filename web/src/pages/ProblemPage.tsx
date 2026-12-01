@@ -279,7 +279,12 @@ function Detail(props: { detail: S["ProblemDetail"]; onDeleted: () => void }) {
 
       <Section footer={zh.deleteProblemNote(summary.decisions)}>
         <div className="btn-row">
-          <ConfirmButton label={zh.deleteProblem} confirmLabel={zh.confirmDelete} onConfirm={() => void remove()} />
+          <ConfirmButton
+            tone="destructive"
+            label={zh.deleteProblem}
+            confirmLabel={zh.confirmDelete}
+            onConfirm={() => void remove()}
+          />
         </div>
       </Section>
     </div>

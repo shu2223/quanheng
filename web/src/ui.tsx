@@ -228,23 +228,30 @@ export function Loading(props: { label: string }) {
 
 /**
  * For actions that take something away: the first press arms it and changes its label, the
- * second one acts. It disarms by itself after a moment, or when focus moves on.
+ * second one acts. It stays armed until focus moves on or Escape is pressed. There is no
+ * timer: someone who reads slowly, or uses a switch or a screen reader, gets as long as
+ * they need.
  */
-export function ConfirmButton(props: { label: string; confirmLabel: string; onConfirm: () => void }) {
+export function ConfirmButton(props: {
+  label: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  /** How it looks before it is armed: a quiet word in a list, or plainly destructive. */
+  tone?: "quiet" | "destructive";
+}) {
   const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = window.setTimeout(() => setArmed(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [armed]);
+  const idle = props.tone === "destructive" ? "btn-destructive" : "btn-quiet";
   return (
     <button
       type="button"
-      className={`btn ${armed ? "btn-danger" : "btn-quiet"}`}
+      className={`btn ${armed ? "btn-danger" : idle}`}
       onClick={(e) => {
         e.stopPropagation();
         if (armed) props.onConfirm();
         else setArmed(true);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setArmed(false);
       }}
       onBlur={() => setArmed(false)}
     >
@@ -262,4 +269,33 @@ export function saveBlob(blob: Blob, filename: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// ---------- copying text ----------
+
+/**
+ * Put text on the clipboard. The clipboard API first; where a browser refuses it, the older
+ * way of copying a selection. False when neither worked, so the caller can show the text.
+ */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // fall through to the selection
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
 }

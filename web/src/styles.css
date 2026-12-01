@@ -14,7 +14,7 @@
   --label: #1d1d1f;
   --label-2: rgba(60, 60, 67, 0.76); /* 5.0:1 on white, 4.8:1 on #f5f5f7 */
   --label-3: rgba(60, 60, 67, 0.38); /* decoration only, never text */
-  --placeholder: rgba(60, 60, 67, 0.6);
+  --placeholder: rgba(60, 60, 67, 0.72); /* 4.7:1 on white, 4.5:1 in a boxed field */
   --separator: rgba(60, 60, 67, 0.14);
   --fill: rgba(120, 120, 128, 0.12);
   --fill-2: rgba(120, 120, 128, 0.08);
@@ -27,7 +27,7 @@
   --accent-tint: rgba(0, 102, 204, 0.08);
   --on-accent: #ffffff;
   --danger-fill: #d70015; /* white on it 5.4:1 */
-  --green: #248a3d;
+  --green: #1d7a35; /* 5.4:1 on white, 4.8:1 on its tint */
   --green-fill: #34c759;
   --green-tint: rgba(52, 199, 89, 0.14);
   --orange: #b25000;
@@ -59,7 +59,7 @@
     --label: #f5f5f7;
     --label-2: rgba(235, 235, 245, 0.64);
     --label-3: rgba(235, 235, 245, 0.32);
-    --placeholder: rgba(235, 235, 245, 0.5);
+    --placeholder: rgba(235, 235, 245, 0.54); /* 5.1:1 on #1c1c1e, 4.6:1 in a boxed field */
     --separator: rgba(84, 84, 88, 0.55);
     --fill: rgba(118, 118, 128, 0.24);
     --fill-2: rgba(118, 118, 128, 0.16);
@@ -75,7 +75,7 @@
     --orange: #ff9f0a;
     --orange-fill: #ff9f0a;
     --orange-tint: rgba(255, 159, 10, 0.18);
-    --red: #ff453a;
+    --red: #ff6961; /* 6.0:1 on #1c1c1e, 4.9:1 on its tint */
     --red-fill: #ff453a;
     --red-tint: rgba(255, 69, 58, 0.18);
     --rival: #8e8e93;
@@ -324,6 +324,10 @@ a {
   margin-bottom: 0.125rem;
 }
 
+.caption-inset {
+  padding: 0 1rem;
+}
+
 .captioned + .captioned,
 .anchor-line + .basis {
   margin-top: 0.625rem;
@@ -412,6 +416,11 @@ textarea.paste-area {
 
 .field::placeholder {
   color: var(--placeholder);
+}
+
+/* A field in a row has no box. A line under it shows where the keyboard is. */
+.field:not(.field-boxed):focus-visible {
+  box-shadow: 0 2px 0 var(--accent-fill);
 }
 
 .field-boxed {
@@ -554,11 +563,33 @@ textarea.field {
   font-size: 0.8125rem;
 }
 
-/* A text button inside a sentence. */
+/* A text button inside a sentence. It keeps the height of the line; its hit region reaches
+   beyond it, so it is still easy to touch. */
 .btn-inline {
+  position: relative;
   min-height: 0;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+.btn-inline::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem -0.5rem;
+}
+
+/* An action that takes something away, before it is armed. */
+.btn-destructive {
+  background: none;
+  color: var(--red);
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-destructive:hover:not(:disabled) {
+    background: var(--red-tint);
+  }
 }
 
 .btn-row {
@@ -936,8 +967,9 @@ textarea.field {
   quotes: "“" "”";
 }
 
+/* A value an LLM inferred, not confirmed yet: marked like everything else that waits. */
 .cell-inferred {
-  background: var(--orange-tint);
+  box-shadow: inset 3px 0 0 var(--orange-fill);
 }
 
 /* ---------- quantity editor ---------- */
@@ -1005,9 +1037,11 @@ textarea.field {
 
 /* ---------- a decision made from a problem file ---------- */
 
-/* Something here waits for the person: a suggestion that is not confirmed yet. */
+/* Something here waits for the person: a suggestion that is not confirmed yet. It is marked
+   with a bar at the leading edge and says so in a badge. Not with a tinted background: the
+   badges, links and buttons inside would lose their contrast on it (3.6:1 to 4.4:1). */
 .waiting {
-  background: var(--orange-tint);
+  box-shadow: inset 3px 0 0 var(--orange-fill);
 }
 
 .suggested {
@@ -1120,6 +1154,12 @@ textarea.field {
 .inline-details > .basis {
   margin-top: 0.5rem;
   color: var(--label);
+}
+
+.op-note {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--label-2);
 }
 
 .suggested-constraint {
@@ -1504,6 +1544,18 @@ details.disclosure[open] > summary::after {
 }
 
 @media (max-width: 34rem) {
+  /* On a narrow screen a slider gets the full width, under the name of its level. */
+  .level-score {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 0.75rem;
+  }
+  .level-score .slider {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .level-score-fixed {
+    display: none;
+  }
   .op-row {
     grid-template-columns: 1fr auto;
   }
@@ -1635,8 +1687,14 @@ details.disclosure[open] > summary::after {
   .btn {
     min-height: 2.75rem;
   }
+  .btn-inline {
+    min-height: 0;
+  }
   .select {
     min-height: 2.25rem;
+  }
+  .inline-details > summary {
+    padding: 0.5rem 0;
   }
 }
 

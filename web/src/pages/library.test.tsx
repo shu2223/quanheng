@@ -107,6 +107,21 @@ test("a file with errors is not imported; its findings are listed and can be cop
   expect(window.location.hash).toBe("#/import");
 });
 
+test("when the browser will not copy, the report is shown as text to copy by hand", async () => {
+  vi.spyOn(api, "checkProblem").mockResolvedValue(report([finding("P601", "error", "a.b")]));
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+  document.execCommand = vi.fn(() => false);
+  show("#/import");
+  await user.type(screen.getByLabelText("问题文件的全文"), "x");
+  await user.click(screen.getByRole("button", { name: "校验" }));
+  await user.click(await screen.findByRole("button", { name: "复制全部发现" }));
+  const text = await screen.findByLabelText(/浏览器不让复制/);
+  expect(text).toHaveValue("P601\n\n校验器的总结。");
+  expect(text).toHaveAttribute("readonly");
+  expect(screen.queryByRole("button", { name: "已复制" })).not.toBeInTheDocument();
+});
+
 test("a file with reminders only shows them and is imported when the person says so", async () => {
   vi.spyOn(api, "checkProblem").mockResolvedValue(report([finding("P903", "warning", "excluded")]));
   const bring = vi
@@ -253,6 +268,27 @@ test("deleting a problem says how many decisions use it, and asks once more", as
   await userEvent.click(screen.getByRole("button", { name: "确认删除" }));
   expect(remove).toHaveBeenCalledWith(summary.hash);
   await waitFor(() => expect(window.location.hash).toBe("#/"));
+});
+
+test("the delete button stays armed until the person moves on: no timer, Escape disarms", async () => {
+  vi.spyOn(api, "problem").mockResolvedValue(detail);
+  const remove = vi.spyOn(api, "removeProblem").mockResolvedValue();
+  show(`#/p/${summary.hash}`);
+  const button = await screen.findByRole("button", { name: "删除这份问题文件" });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await userEvent.click(button);
+    vi.advanceTimersByTime(60_000); // someone reading the note below takes their time
+    expect(screen.getByRole("button", { name: "确认删除" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "删除这份问题文件" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "删除这份问题文件" }));
+    await userEvent.tab(); // focus moves on
+    expect(screen.getByRole("button", { name: "删除这份问题文件" })).toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a problem that is not in the library says so", async () => {

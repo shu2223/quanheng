@@ -33,7 +33,7 @@ import {
   type Num,
   type Side,
 } from "../model/draft";
-import { fmtExact, fmtNumber } from "../model/format";
+import { fmtExact } from "../model/format";
 import { valueFarOutside } from "../model/problem";
 import { NumberField, Switch, useToast } from "../ui";
 import { zh } from "../zh";
@@ -328,7 +328,8 @@ function LevelScores(props: { c: DraftCriterion; levels: DraftLevel[]; name: str
         <div className="level-scores">
           {levels.map((level, i) => {
             const fixed = i === 0 || i === levels.length - 1;
-            const score = zh.points(fmtNumber(level.score));
+            // One decimal is plenty for a preference: equal steps read "3.3", not "3.333".
+            const score = zh.points(String(Number(level.score.toFixed(1))));
             return (
               <div className="level-score" key={level.id}>
                 <span className="level-score-label">{level.label}</span>

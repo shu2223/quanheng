@@ -249,6 +249,7 @@ test("the scores of the levels in between are the person's, and cells follow the
   expect(state.draft.criteria.find((c) => c.id === "light")!.levels!.map((l) => l.score)).toEqual([0, 3, 10]);
   expect(state.draft.scores.o2!.light).toMatchObject({ level: "fair", value: { kind: "exact", value: 3 } });
   expect(within(light).getByText("3 分")).toBeInTheDocument();
+  expect(within(card("noise")).getByText("3.3 分")).toBeInTheDocument(); // equal steps, shown short
 });
 
 test("a criterion with two levels has no scores to set", () => {
@@ -327,4 +328,17 @@ test("the editor fetches the problem file by its hash, and works when it is gone
   render(<App />);
   expect(await screen.findByText(/问题库里已经没有这份文件/)).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "确认这两个参照值" })).toHaveLength(3);
+});
+
+test("going from one step to the next keeps the page alive", async () => {
+  // Found in the walkthrough: the editor handed scrollTo's promise to React as a cleanup,
+  // and the whole page went blank on the first change of step.
+  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", updated_at: "", model: rentDraft, valid: false, issues: [] });
+  vi.spyOn(api, "problem").mockResolvedValue(detail);
+  window.location.hash = "#/d/abcdef123456/model";
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "下一步：设定权重" }));
+  expect(await screen.findByRole("heading", { name: "这些准则对你有多重要" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "模型" }));
+  expect(await screen.findByRole("heading", { name: "硬约束" })).toBeInTheDocument();
 });

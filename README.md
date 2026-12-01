@@ -15,7 +15,7 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1b | Service layer and UI, manual form path | Complete a two-option decision in the browser | Done |
 | 1c-1 | Problem files: structure, rule table, checker, generated specification and schema, authoring kit | Have an LLM write a problem file and check it until it has no errors | Done |
 | 1c-2 | Decision file version 2 and the engine: confirmation gate, level criteria, drafts from a problem | Generate a draft from a problem file on the command line and solve the filled-in decision | Done |
-| 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Not started |
+| 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Done |
 | 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Not started |
 | 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting | Optional enhancement | Not started |
 | 2 | Timing model | Designed separately | Not started |
@@ -31,7 +31,7 @@ Early development. Milestones (from section 12 of the design document and sectio
 uv run quanheng serve
 ```
 
-This starts a local service on `127.0.0.1` and opens the interface in your browser: create a decision or open the bundled example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if". Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Deleted decisions go to the `trash` folder there. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
+This starts a local service on `127.0.0.1` and opens the interface in your browser. The first page has two groups, problems and decisions. Create a decision or open the bundled example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if"; or import a problem file first and make a decision from it (see "Using a problem file in the browser"). Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Imported problem files are kept as they are in the `problems` folder there. Deleted decisions and problem files go to the `trash` folder. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
 
 Running from a source checkout, build the interface once first (see Development).
 
@@ -95,7 +95,7 @@ Add `--json` for machine-readable output, and `--samples N` / `--seed S` to chan
 
 ## Problem files
 
-A problem file is a reusable template for one kind of decision: which criteria to compare, what each one measures, how to get the number, and suggested reference values with their reasons. An LLM (or a person) writes it outside the application against a specification; a checker validates it. It carries no weights, no scores and no recommendation: those stay with you. What works today: writing a file, checking it, and on the command line turning it into a decision draft and solving that (see "From a problem file to a result" below). Importing a problem file in the browser and filling in a form generated from it come with milestone 1c-3.
+A problem file is a reusable template for one kind of decision: which criteria to compare, what each one measures, how to get the number, and suggested reference values with their reasons. An LLM (or a person) writes it outside the application against a specification; a checker validates it. It carries no weights, no scores and no recommendation: those stay with you. A file that passes the checker can be imported in the browser and filled in there (see "Using a problem file in the browser"), or turned into a decision draft and solved on the command line (see "From a problem file to a result").
 
 Write the authoring kit to a folder: the specification, a JSON Schema, a guide for the author, and example files.
 
@@ -121,7 +121,17 @@ Every finding has a rule number, a place, a message and a fix. Exit code 0 means
 
 - The checker is the executable form of the specification: every rule in the specification is checked, and nothing is checked that the specification does not state. Conforming to the JSON Schema is not the same as complying; only the check command decides.
 - The checker judges form, not truth. A file that passes can still be wrong about the facts; the guide lists what the author has to vouch for.
-- The specification is a draft until the import path is built, so the format may still change.
+- Specification 1.0 is final. Within a major version a file that complies keeps complying: later minor versions only add optional fields, new kinds of input and reminder-level rules.
+
+### Using a problem file in the browser
+
+1. **Import.** "导入问题文件" on the first page: choose a file or paste its text. Quanheng checks it first. With errors nothing is imported; each finding is listed with its rule, place, what is wrong and how to fix it, and "复制全部发现" copies exactly what `quanheng problem check` prints, to paste back to the LLM that wrote the file. With reminders only, you can read them and import anyway. The library knows a file by its content: the same content laid out differently is the same file, and two files with the same `id` and version but different content are both kept and marked.
+2. **Read.** The problem page shows everything the file says: scope, each criterion's definition and how to get its value, the suggested reference values with their reasons, levels, constraints worth considering, dependencies between criteria, what the author left out, and the sources. All of it is the author's word and is marked as such; Quanheng has checked the format, not the facts or the quotes.
+3. **New decision.** "用它新建决策": name 2 to 20 options the way the file says to.
+4. **Fill in and confirm.** Each criterion's card shows the author's definition, why it is compared and how to get the value. The two suggested reference values stand side by side with their reasons and quotes (marked as unverified). Confirm them with that criterion's own button, or type your own value; a value you changed needs no confirmation. Nothing confirms several criteria at once. For a criterion with levels you confirm the order from worst to best, choose one level per option (or score a cell directly when unsure), and may move the scores of the levels in between, which are your preference and start at equal steps. Constraints the file suggests are all off until you switch one on and give it a threshold.
+5. **Weights and result.** As for any decision. A what-if on a cell that holds a level sets it to another level. The result page lists where each reference value came from: confirmed or changed, with the reason and quotes it came with.
+
+While anything is unconfirmed the interface will not compute, and neither will the engine when called directly (409, with the list of what is waiting). After a problem file is deleted, decisions made from it still open and compute; only the definitions are gone. The first page and the problem page offer the authoring kit as a download, the same files `quanheng problem kit` writes.
 
 ### From a problem file to a result
 

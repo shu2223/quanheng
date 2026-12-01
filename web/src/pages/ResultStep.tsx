@@ -371,7 +371,6 @@ function WhatIf(props: {
                 <select
                   className="select"
                   aria-label={zh.whatifLevel}
-                  title={zh.whatifLevelOnly}
                   value={o.level ?? ""}
                   onChange={(e) => change(i, { level: e.target.value })}
                 >
@@ -395,6 +394,7 @@ function WhatIf(props: {
                 <span />
               )}
             </div>
+            {levels && <div className="op-note">{zh.whatifLevelOnly}</div>}
           </div>
           );
         })}

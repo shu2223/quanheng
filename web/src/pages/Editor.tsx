@@ -93,7 +93,11 @@ export function Editor(props: { id: string; step: Step }) {
     [flush],
   );
 
-  useEffect(() => window.scrollTo({ top: 0 }), [props.step]);
+  useEffect(() => {
+    // In braces: newer browsers return a promise from scrollTo, and whatever an effect
+    // returns is called as its cleanup.
+    window.scrollTo({ top: 0 });
+  }, [props.step]);
 
   useEffect(() => {
     const beforeUnload = () => {
@@ -107,7 +111,7 @@ export function Editor(props: { id: string; step: Step }) {
   }, [flush]);
 
   const back = {
-    label: zh.back,
+    label: zh.home,
     onClick: () => {
       void flush();
       go({ page: "home" });

@@ -96,6 +96,7 @@ test("the result page shows the engine's sentences, and trying a level fills in 
   expect(within(section).getByRole("button", { name: "设为" })).toHaveAttribute("aria-pressed", "true");
   expect(within(section).getByRole("button", { name: "乘以" })).toBeDisabled();
   expect(within(section).getByRole("button", { name: "加上" })).toBeDisabled();
+  expect(within(section).getByText(/只能设为另一档；“乘以”和“加上”对档位没有意义/)).toBeInTheDocument();
 
   await userEvent.click(within(section).getByRole("button", { name: "对比" }));
   expect(asked.mock.calls[0]![1]).toEqual([{ target: "scores.o1.noise", op: "set", level: "heard" }]);
