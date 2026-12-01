@@ -44,15 +44,29 @@ class Stored:
     model: dict[str, Any]
 
 
-def _iso(mtime: float) -> str:
-    return datetime.fromtimestamp(mtime, UTC).isoformat(timespec="milliseconds")
-
-
 def _encode(model: dict[str, Any]) -> bytes:
     data = (json.dumps(model, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(data) > MAX_BYTES:
         raise TooLarge
     return data
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    """Write a file so that a crash never leaves half of it: a temporary file, then a rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def iso_time(mtime: float) -> str:
+    """A file's modification time as ISO 8601, UTC, to the millisecond."""
+    return datetime.fromtimestamp(mtime, UTC).isoformat(timespec="milliseconds")
 
 
 class DecisionStore:
@@ -73,18 +87,7 @@ class DecisionStore:
             raise NotFound from exc
         if not isinstance(data, dict):
             raise NotFound
-        return Stored(id=path.stem, updated_at=_iso(mtime), model=data)
-
-    def _write(self, path: Path, data: bytes) -> None:
-        self.dir.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=self.dir, prefix=".tmp-", suffix=".json")
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(data)
-            os.replace(tmp, path)  # atomic: a crash never leaves half a file
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        return Stored(id=path.stem, updated_at=iso_time(mtime), model=data)
 
     def list_all(self) -> list[Stored]:
         """Every readable decision, most recently saved first; unreadable files are skipped."""
@@ -111,14 +114,14 @@ class DecisionStore:
             path = self._path(decision_id)
             if not path.exists():
                 break
-        self._write(path, data)
+        write_atomic(path, data)
         return self.get(decision_id)
 
     def save(self, decision_id: str, model: dict[str, Any]) -> Stored:
         path = self._path(decision_id)
         if not path.is_file():
             raise NotFound
-        self._write(path, _encode(model))
+        write_atomic(path, _encode(model))
         return self.get(decision_id)
 
     def delete(self, decision_id: str) -> None:
