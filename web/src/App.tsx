@@ -1,13 +1,22 @@
 import { Editor } from "./pages/Editor";
 import { Home } from "./pages/Home";
-import { useRoute } from "./router";
+import { ImportProblem } from "./pages/ImportProblem";
+import { ProblemPage } from "./pages/ProblemPage";
+import { useRoute, type Route } from "./router";
 import { ToastProvider } from "./ui";
 
+function Page(props: { route: Route }) {
+  const { route } = props;
+  if (route.page === "decision") return <Editor key={route.id} id={route.id} step={route.step} />;
+  if (route.page === "problem") return <ProblemPage key={route.hash} hash={route.hash} />;
+  if (route.page === "import") return <ImportProblem />;
+  return <Home />;
+}
+
 export function App() {
-  const route = useRoute();
   return (
     <ToastProvider>
-      {route.page === "home" ? <Home /> : <Editor key={route.id} id={route.id} step={route.step} />}
+      <Page route={useRoute()} />
     </ToastProvider>
   );
 }

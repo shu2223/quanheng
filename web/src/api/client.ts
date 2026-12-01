@@ -1,8 +1,11 @@
 // Typed calls to the local service. Types come from src/api/schema.d.ts (npm run gen:api).
+import { zh } from "../zh";
 import type { components } from "./schema";
 
 export type S = components["schemas"];
 export type ChoiceModel = S["ChoiceModel"];
+export type ProblemFile = S["ProblemFile"];
+export type Finding = S["Finding"];
 
 const TOKEN_HEADER = "X-Quanheng-Token";
 
@@ -23,25 +26,42 @@ export class ApiFailure extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** What to tell the person when a call failed: the service's reason, or that it is gone. */
+export function failureText(e: unknown): string {
+  return e instanceof ApiFailure ? e.message : zh.networkError;
+}
+
+async function send(method: string, path: string, body?: BodyInit, type?: string): Promise<Response> {
   const headers: Record<string, string> = { [TOKEN_HEADER]: token() };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (response.status === 204) return undefined as T;
-  const data: unknown = await response.json().catch(() => null);
+  if (type !== undefined) headers["Content-Type"] = type;
+  const response = await fetch(path, { method, headers, body });
   if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null);
     const error =
       data && typeof data === "object" && "message" in data
         ? (data as S["ApiError"])
         : { code: "network", message: `HTTP ${response.status}` };
     throw new ApiFailure(response.status, error);
   }
-  return data as T;
+  return response;
 }
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response =
+    body === undefined
+      ? await send(method, path)
+      : await send(method, path, JSON.stringify(body), "application/json");
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+/** Send a file as it is: its own bytes, not JSON and not decoded text. */
+async function upload<T>(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<T> {
+  const response = await send("POST", path, bytes, "application/octet-stream");
+  return (await response.json()) as T;
+}
+
+const problemPath = (hash: string) => `/api/problems/${encodeURIComponent(hash)}`;
 
 export const api = {
   solve: (model: ChoiceModel, samples: number, seed: number) =>
@@ -59,4 +79,14 @@ export const api = {
   save: (id: string, model: unknown) =>
     call<S["Decision"]>("PUT", `/api/decisions/${encodeURIComponent(id)}`, { model }),
   remove: (id: string) => call<void>("DELETE", `/api/decisions/${encodeURIComponent(id)}`),
+
+  checkProblem: (bytes: Uint8Array<ArrayBuffer>) => upload<S["ProblemCheck"]>("/api/problems/check", bytes),
+  importProblem: (bytes: Uint8Array<ArrayBuffer>) => upload<S["ProblemImported"]>("/api/problems", bytes),
+  problems: () => call<S["ProblemSummary"][]>("GET", "/api/problems"),
+  problem: (hash: string) => call<S["ProblemDetail"]>("GET", problemPath(hash)),
+  removeProblem: (hash: string) => call<void>("DELETE", problemPath(hash)),
+  newFromProblem: (hash: string, options: string[]) =>
+    call<S["Decision"]>("POST", `${problemPath(hash)}/decisions`, { options }),
+  /** The authoring kit as a zip archive. */
+  kit: async () => (await send("GET", "/api/kit")).blob(),
 };

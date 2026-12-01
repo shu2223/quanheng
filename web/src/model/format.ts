@@ -39,3 +39,21 @@ export function inputText(n: number | null): string {
   if (n === null) return "";
   return String(Number(n.toPrecision(12)));
 }
+
+/**
+ * A number in full, with thousands separators: for values the person is asked to judge, such
+ * as a suggested reference value. Rounding it to four digits would show another number than
+ * the one that is confirmed.
+ */
+export function fmtExact(x: number): string {
+  return x.toLocaleString("en-US", { maximumFractionDigits: 12 });
+}
+
+/** When something was saved, for a list: "刚刚", the time today, the date before that. */
+export function fmtWhen(iso: string, now: Date, justNow: string): string {
+  const t = new Date(iso);
+  if ((now.getTime() - t.getTime()) / 60000 < 1) return justNow;
+  return now.toDateString() === t.toDateString()
+    ? t.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
+    : t.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+}

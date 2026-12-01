@@ -1,4 +1,5 @@
 import { normalize } from "../model/draft";
+import { href, parse, type Route } from "../router";
 import { pastTippingPoint, splitVerdict } from "./ResultStep";
 import { positionOf, RATIOS, reconcile } from "./WeightsStep";
 
@@ -29,4 +30,20 @@ test("reconcile keeps existing judgments and fills new pairs with 'equal'", () =
     { a: "x", b: "z", ratio: 1 },
     { a: "y", b: "z", ratio: 1 },
   ]);
+});
+
+test("routes are read from the hash and written back the same", () => {
+  const hash = "a".repeat(64);
+  const routes: Route[] = [
+    { page: "home" },
+    { page: "import" },
+    { page: "problem", hash, view: "page" },
+    { page: "problem", hash, view: "new" },
+    { page: "decision", id: "abcdef123456", step: "weights" },
+  ];
+  for (const route of routes) expect(parse(href(route))).toEqual(route);
+  expect(parse("#/p/")).toEqual({ page: "home" });
+  expect(parse("#/nowhere")).toEqual({ page: "home" });
+  expect(parse(`#/p/${hash}/else`)).toEqual({ page: "problem", hash, view: "page" });
+  expect(parse("#/d/abcdef123456/else")).toEqual({ page: "decision", id: "abcdef123456", step: "model" });
 });

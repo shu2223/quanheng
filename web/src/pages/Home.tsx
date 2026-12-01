@@ -1,55 +1,60 @@
 import { useEffect, useRef, useState } from "react";
 
-import { api, ApiFailure, type S } from "../api/client";
+import { api, failureText, type S } from "../api/client";
 import { blankDraft, SCHEMA_VERSION, tooNew } from "../model/draft";
+import { fmtWhen } from "../model/format";
+import { sourcesAreOld } from "../model/problem";
 import { go } from "../router";
-import { Loading, NavBar, Section, useToast } from "../ui";
+import { ConfirmButton, Loading, NavBar, Section, useToast } from "../ui";
 import { zh } from "../zh";
+import { downloadKit } from "./problemParts";
 
-function when(iso: string): string {
-  const t = new Date(iso);
-  const minutes = (Date.now() - t.getTime()) / 60000;
-  if (minutes < 1) return zh.justNow;
-  const sameDay = new Date().toDateString() === t.toDateString();
-  return sameDay
-    ? t.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
-    : t.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+interface Loaded {
+  problems: S["ProblemSummary"][];
+  decisions: S["DecisionSummary"][];
 }
 
-function DeleteButton(props: { onDelete: () => void }) {
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = window.setTimeout(() => setArmed(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [armed]);
+function ProblemRow(props: { problem: S["ProblemSummary"]; today: Date }) {
+  const p = props.problem;
+  const old = sourcesAreOld(p.earliest_accessed, props.today);
   return (
-    <button
-      type="button"
-      className={`btn ${armed ? "btn-danger" : "btn-quiet"}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (armed) props.onDelete();
-        else setArmed(true);
-      }}
-      onBlur={() => setArmed(false)}
-    >
-      {armed ? zh.confirmDelete : zh.delete}
-    </button>
+    <li className="row row-flush">
+      <button
+        type="button"
+        className="row row-link row-grow"
+        onClick={() => go({ page: "problem", hash: p.hash, view: "page" })}
+      >
+        <span className="row-grow">
+          <span className="row-title">{p.title}</span>
+          <span className="row-secondary">
+            {zh.problemMeta(p.author, p.version)}
+            {p.decisions > 0 && ` · ${zh.decisionsCount(p.decisions)}`}
+          </span>
+          {(old || p.same_version_other) && (
+            <span className="badge-line">
+              {p.same_version_other && <span className="badge badge-orange">{zh.badgeSameVersion}</span>}
+              {old && <span className="badge">{zh.badgeOldSources}</span>}
+            </span>
+          )}
+        </span>
+        <span className="chevron" aria-hidden />
+      </button>
+    </li>
   );
 }
 
 export function Home() {
   const toast = useToast();
-  const [items, setItems] = useState<S["DecisionSummary"][] | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const now = new Date();
 
   useEffect(() => {
-    api
-      .list()
-      .then(setItems)
-      .catch((e: unknown) => setError(e instanceof ApiFailure ? e.message : zh.networkError));
+    Promise.all([api.problems(), api.list()]).then(
+      ([problems, decisions]) => setLoaded({ problems, decisions }),
+      (e: unknown) => setError(failureText(e)),
+    );
   }, []);
 
   async function open(model: unknown) {
@@ -57,7 +62,7 @@ export function Home() {
       const created = await api.create(model);
       go({ page: "decision", id: created.id, step: "model" });
     } catch (e) {
-      toast(e instanceof ApiFailure ? e.message : zh.networkError);
+      toast(failureText(e));
     }
   }
 
@@ -80,41 +85,12 @@ export function Home() {
   async function remove(id: string) {
     try {
       await api.remove(id);
-      setItems((list) => list?.filter((d) => d.id !== id) ?? null);
+      setLoaded((all) => all && { ...all, decisions: all.decisions.filter((d) => d.id !== id) });
       toast(zh.deleted);
     } catch (e) {
-      toast(e instanceof ApiFailure ? e.message : zh.networkError);
+      toast(failureText(e));
     }
   }
-
-  const actions = (
-    <div className="btn-row">
-      <button type="button" className="btn" onClick={() => open(blankDraft())}>
-        {zh.newDecision}
-      </button>
-      <button
-        type="button"
-        className="btn btn-tinted"
-        onClick={() => api.example().then(open, () => toast(zh.networkError))}
-      >
-        {zh.openExample}
-      </button>
-      <button type="button" className="btn btn-plain" onClick={() => fileInput.current?.click()}>
-        {zh.importFile}
-      </button>
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) void importFile(file);
-        }}
-      />
-    </div>
-  );
 
   return (
     <>
@@ -122,45 +98,96 @@ export function Home() {
       <main className="page">
         <h1 className="large-title">{zh.appName}</h1>
         <p className="lead">{zh.tagline}</p>
-        <div className="section">{actions}</div>
         {error && <div className="banner banner-red">{error}</div>}
-        {!items && !error && <Loading label="" />}
-        {items && items.length === 0 && (
-          <div className="group fade-in">
-            <div className="row-block">
-              <strong>{zh.emptyTitle}</strong>
-              <div className="row-secondary" style={{ marginTop: 4 }}>
-                {zh.emptyBody}
+        {!loaded && !error && <Loading label="" />}
+        {loaded && (
+          <div className="fade-in">
+            <Section title={zh.problemsTitle} lead={zh.problemsLead}>
+              <div className="btn-row section-actions">
+                <button type="button" className="btn btn-tinted" onClick={() => go({ page: "import" })}>
+                  {zh.importProblem}
+                </button>
+                <button type="button" className="btn btn-plain" onClick={() => void downloadKit(toast)}>
+                  {zh.downloadKit}
+                </button>
               </div>
-            </div>
-          </div>
-        )}
-        {items && items.length > 0 && (
-          <Section>
-            <ul className="group lines fade-in">
-              {items.map((d) => (
-                <li key={d.id} className="row" style={{ padding: 0 }}>
-                  <button
-                    type="button"
-                    className="row row-link row-grow"
-                    onClick={() => go({ page: "decision", id: d.id, step: d.valid ? "result" : "model" })}
-                  >
-                    <span className="row-grow">
-                      <span style={{ display: "block" }}>{d.title || zh.untitled}</span>
-                      <span className="row-secondary">
-                        {when(d.updated_at)}
-                        {!d.valid && ` · ${zh.unfinished}`}
-                      </span>
-                    </span>
-                    <span className="chevron" aria-hidden />
-                  </button>
-                  <div style={{ paddingRight: "0.75rem" }}>
-                    <DeleteButton onDelete={() => remove(d.id)} />
+              {loaded.problems.length === 0 ? (
+                <div className="group">
+                  <div className="row-block">
+                    <strong>{zh.noProblemsTitle}</strong>
+                    <div className="row-secondary row-gap">{zh.noProblemsBody}</div>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </Section>
+                </div>
+              ) : (
+                <ul className="group lines">
+                  {loaded.problems.map((p) => (
+                    <ProblemRow key={p.hash} problem={p} today={now} />
+                  ))}
+                </ul>
+              )}
+            </Section>
+
+            <Section title={zh.decisionsTitle}>
+              <div className="btn-row section-actions">
+                <button type="button" className="btn" onClick={() => open(blankDraft())}>
+                  {zh.newDecision}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-tinted"
+                  onClick={() => api.example().then(open, () => toast(zh.networkError))}
+                >
+                  {zh.openExample}
+                </button>
+                <button type="button" className="btn btn-plain" onClick={() => fileInput.current?.click()}>
+                  {zh.importFile}
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void importFile(file);
+                  }}
+                />
+              </div>
+              {loaded.decisions.length === 0 ? (
+                <div className="group">
+                  <div className="row-block">
+                    <strong>{zh.emptyTitle}</strong>
+                    <div className="row-secondary row-gap">{zh.emptyBody}</div>
+                  </div>
+                </div>
+              ) : (
+                <ul className="group lines">
+                  {loaded.decisions.map((d) => (
+                    <li key={d.id} className="row row-flush">
+                      <button
+                        type="button"
+                        className="row row-link row-grow"
+                        onClick={() => go({ page: "decision", id: d.id, step: d.valid ? "result" : "model" })}
+                      >
+                        <span className="row-grow">
+                          <span className="row-title">{d.title || zh.untitled}</span>
+                          <span className="row-secondary">
+                            {fmtWhen(d.updated_at, now, zh.justNow)}
+                            {!d.valid && ` · ${zh.unfinished}`}
+                          </span>
+                        </span>
+                        <span className="chevron" aria-hidden />
+                      </button>
+                      <div className="row-trailing">
+                        <ConfirmButton label={zh.delete} confirmLabel={zh.confirmDelete} onConfirm={() => remove(d.id)} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </div>
         )}
       </main>
     </>

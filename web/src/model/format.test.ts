@@ -1,4 +1,4 @@
-import { fmtNumber, fmtPercent, inputText, parseNumber } from "./format";
+import { fmtExact, fmtNumber, fmtPercent, inputText, parseNumber } from "./format";
 
 // The same cases as tests/test_explain.py, so the interface and the engine format alike.
 test.each([
@@ -43,4 +43,12 @@ test("inputText hides float noise", () => {
   expect(inputText(0.1 + 0.2)).toBe("0.3");
   expect(inputText(null)).toBe("");
   expect(inputText(78000)).toBe("78000");
+});
+
+test("fmtExact shows every digit of a value that is to be judged", () => {
+  expect(fmtExact(110000)).toBe("110,000");
+  expect(fmtExact(123456)).toBe("123,456"); // fmtNumber would say 123,500
+  expect(fmtExact(0.125)).toBe("0.125");
+  expect(fmtExact(-1234.5)).toBe("-1,234.5");
+  expect(fmtExact(10 / 3)).toBe("3.333333333333");
 });

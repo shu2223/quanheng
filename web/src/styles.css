@@ -6,6 +6,7 @@
     "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
   --bg: #f5f5f7;
   --surface: #ffffff;
@@ -257,6 +258,145 @@ textarea {
   border-bottom: 2px solid var(--label-3);
   transform: rotate(-45deg);
   margin-right: 0.25rem;
+}
+
+.row-flush {
+  padding: 0;
+}
+
+.row-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.row-trailing {
+  padding-right: 0.75rem;
+}
+
+.row-gap {
+  margin-top: 0.375rem;
+}
+
+.badge-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+
+.section-actions {
+  padding: 0 0 0.75rem;
+}
+
+.section-header + .section-actions {
+  padding-top: 0.25rem;
+}
+
+.section-actions-after {
+  padding: 0.875rem 0 0;
+}
+
+.card-gap {
+  margin-bottom: 1rem;
+}
+
+.card-title {
+  font: 600 1.0625rem/1.4 var(--font);
+}
+
+/* ---------- text an author wrote ---------- */
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+.prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.caption {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--label-2);
+  margin-bottom: 0.125rem;
+}
+
+.captioned + .captioned,
+.anchor-line + .basis {
+  margin-top: 0.625rem;
+}
+
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain-list li + li {
+  margin-top: 0.25rem;
+}
+
+.anchor-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.quote {
+  margin: 0;
+  padding: 0.125rem 0 0.125rem 0.75rem;
+  border-left: 2px solid var(--fill-3);
+}
+
+.quote footer {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.id-code,
+.finding-loc {
+  font: 0.8125rem/1.4 var(--font-mono);
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.id-code {
+  display: block;
+  margin-top: 0.125rem;
+}
+
+/* ---------- what the checker found ---------- */
+
+.finding {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 0.625rem;
+}
+
+textarea.paste-area {
+  display: block;
+  min-height: 9rem;
+  margin-top: 0.25rem;
+  font: 0.8125rem/1.5 var(--font-mono);
+  resize: vertical;
+}
+
+.banner-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--label-2);
 }
 
 /* ---------- text fields ---------- */

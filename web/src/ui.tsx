@@ -223,3 +223,43 @@ export function Loading(props: { label: string }) {
     </div>
   );
 }
+
+// ---------- a button that asks once more ----------
+
+/**
+ * For actions that take something away: the first press arms it and changes its label, the
+ * second one acts. It disarms by itself after a moment, or when focus moves on.
+ */
+export function ConfirmButton(props: { label: string; confirmLabel: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+  return (
+    <button
+      type="button"
+      className={`btn ${armed ? "btn-danger" : "btn-quiet"}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (armed) props.onConfirm();
+        else setArmed(true);
+      }}
+      onBlur={() => setArmed(false)}
+    >
+      {armed ? props.confirmLabel : props.label}
+    </button>
+  );
+}
+
+// ---------- saving a file ----------
+
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

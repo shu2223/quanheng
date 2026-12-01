@@ -1,0 +1,206 @@
+import { useRef, useState } from "react";
+
+import { api, ApiFailure, failureText, type S } from "../api/client";
+import { reportSummary } from "../model/problem";
+import { go } from "../router";
+import { NavBar, Section, useToast } from "../ui";
+import { zh } from "../zh";
+import { Findings } from "./problemParts";
+
+type Bytes = Uint8Array<ArrayBuffer>;
+
+type Stage =
+  | { at: "idle" }
+  | { at: "checking"; name: string }
+  | { at: "checked"; name: string; bytes: Bytes; report: S["ProblemCheck"] }
+  | { at: "failed"; message: string; findings: S["Finding"][] };
+
+const COPIED_FOR_MS = 2000;
+
+/** Check a problem file, show what the checker says, and import it when it complies. */
+export function ImportProblem() {
+  const toast = useToast();
+  const [stage, setStage] = useState<Stage>({ at: "idle" });
+  const [pasted, setPasted] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const latest = useRef(0); // a newer check makes the answers to older ones void
+
+  async function bring(bytes: Bytes) {
+    setImporting(true);
+    try {
+      const imported = await api.importProblem(bytes);
+      toast(imported.already ? zh.alreadyImported : zh.imported);
+      go({ page: "problem", hash: imported.problem.hash, view: "page" });
+    } catch (e) {
+      const findings = e instanceof ApiFailure ? (e.error.findings ?? []) : [];
+      setStage({ at: "failed", message: failureText(e), findings });
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function check(bytes: Bytes, name: string) {
+    const id = ++latest.current;
+    setCopied(false);
+    setStage({ at: "checking", name });
+    try {
+      const report = await api.checkProblem(bytes);
+      if (id !== latest.current) return;
+      // Nothing to read and nothing to decide: import it straight away.
+      if (report.ok && report.total === 0) {
+        setStage({ at: "checked", name, bytes, report });
+        await bring(bytes);
+      } else setStage({ at: "checked", name, bytes, report });
+    } catch (e) {
+      if (id === latest.current) setStage({ at: "failed", message: failureText(e), findings: [] });
+    }
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), COPIED_FOR_MS);
+    } catch {
+      toast(zh.copyFailed);
+    }
+  }
+
+  const busy = stage.at === "checking" || importing;
+  const report = stage.at === "checked" ? stage.report : null;
+  const clean = report !== null && report.ok && report.total === 0;
+
+  return (
+    <>
+      <NavBar back={{ label: zh.home, onClick: () => go({ page: "home" }) }} />
+      <main className="page fade-in">
+        <h1 className="large-title">{zh.importTitle}</h1>
+        <p className="lead">{zh.importLead}</p>
+
+        <Section>
+          <div className="group">
+            <div className="row">
+              {/* The one filled button is the next step: choosing a file, until a report is up. */}
+              <button
+                type="button"
+                className={`btn ${report !== null ? "btn-tinted" : ""}`}
+                disabled={busy}
+                onClick={() => fileInput.current?.click()}
+              >
+                {zh.chooseFile}
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  // The bytes as they are on disk: a file in the wrong encoding is the
+                  // checker's to report, not something to decode around.
+                  if (file) await check(new Uint8Array(await file.arrayBuffer()), file.name);
+                }}
+              />
+            </div>
+            <div className="row-block">
+              <label className="caption" htmlFor="pasted-problem">
+                {zh.orPaste}
+              </label>
+              <textarea
+                id="pasted-problem"
+                className="field field-boxed paste-area"
+                aria-label={zh.pasteLabel}
+                spellCheck={false}
+                autoComplete="off"
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+              />
+              <div className="btn-row row-gap">
+                <button
+                  type="button"
+                  className="btn btn-tinted"
+                  disabled={busy || pasted.trim() === ""}
+                  onClick={() => void check(new TextEncoder().encode(pasted), zh.pastedText)}
+                >
+                  {zh.check}
+                </button>
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        <div aria-live="polite">
+          {stage.at === "checking" && (
+            <div className="banner banner-neutral">
+              <span className="banner-busy">
+                <span className="spinner spinner-small" aria-hidden />
+                {zh.checking}
+              </span>
+            </div>
+          )}
+
+          {stage.at === "failed" && (
+            <>
+              <div className="banner banner-red" role="alert">
+                <div>
+                  <strong>{zh.importBlocked}</strong>
+                  <div>{stage.message}</div>
+                </div>
+              </div>
+              {stage.findings.length > 0 && <Findings findings={stage.findings} />}
+            </>
+          )}
+
+          {report !== null && clean && importing && (
+            <div className="banner banner-neutral">
+              <span className="banner-busy">
+                <span className="spinner spinner-small" aria-hidden />
+                {zh.importing}
+              </span>
+            </div>
+          )}
+
+          {report !== null && !clean && stage.at === "checked" && (
+            <Section>
+              <div className={`banner ${report.ok ? "" : "banner-red"}`} role={report.ok ? "status" : "alert"}>
+                <div>
+                  <strong>{report.ok ? zh.importReady : zh.importBlocked}</strong>
+                  <div>{reportSummary(report.text)}</div>
+                  <div className="row-secondary row-gap">
+                    {zh.checkedWhat(stage.name)}
+                    {report.title !== null && ` · ${report.title}`}
+                  </div>
+                </div>
+              </div>
+              <Findings findings={report.findings} />
+              <div className="section-footer">
+                {report.total > report.findings.length && (
+                  <div>{zh.shownOfTotal(report.findings.length, report.total)}</div>
+                )}
+                {!report.ok && <div>{zh.copyHint}</div>}
+              </div>
+              <div className="btn-row section-actions section-actions-after">
+                {report.ok && (
+                  <button type="button" className="btn" disabled={importing} onClick={() => void bring(stage.bytes)}>
+                    {importing && <span className="spinner spinner-small" aria-hidden />}
+                    {importing ? zh.importing : zh.importAnyway}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn ${report.ok ? "btn-plain" : ""}`}
+                  onClick={() => void copy(report.text)}
+                >
+                  {copied ? zh.copied : zh.copyFindings}
+                </button>
+              </div>
+            </Section>
+          )}
+        </div>
+      </main>
+    </>
+  );
+}

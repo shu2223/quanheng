@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiFailure } from "../api/client";
 import { normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
 import { go, type Step } from "../router";
-import { Loading, NavBar, Segmented } from "../ui";
+import { Loading, NavBar, saveBlob, Segmented } from "../ui";
 import { zh } from "../zh";
 import { ModelStep } from "./ModelStep";
 import { ResultStep } from "./ResultStep";
@@ -17,12 +17,8 @@ export type Update = (change: (d: Draft) => Draft) => void;
 
 function download(draft: Draft) {
   const text = JSON.stringify(draft, null, 2) + "\n";
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${(draft.title || zh.untitled).replace(/[\\/:*?"<>|]/g, "_")}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const name = `${(draft.title || zh.untitled).replace(/[\\/:*?"<>|]/g, "_")}.json`;
+  saveBlob(new Blob([text], { type: "application/json" }), name);
 }
 
 export function Editor(props: { id: string; step: Step }) {

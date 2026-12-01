@@ -5,6 +5,9 @@ examples. This module writes those files (``pytest --update-golden``) and fails 
 out of date; the interface's tests read them and show that it opens and saves them without
 losing anything.
 
+``*.problem-detail.json`` is what the service answers when the interface asks for a problem
+file, written and checked the same way; the interface's tests draw the problem page from it.
+
 ``*.model.json`` and ``*.saved.json`` go the other way. The interface's tests write them
 (``npx vitest run -u`` in ``web/``): the first is what it sends to the engine after the draft
 is filled in and confirmed, the second is the file it saves. This module shows that the
@@ -16,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from quanheng.choice.explain import explain_choice
 from quanheng.choice.model import ChoiceModel, SuggestedAnchor, SuggestedOrder
@@ -24,6 +28,7 @@ from quanheng.io import dump_text, load_model
 from quanheng.problem.check import load_bytes
 from quanheng.problem.identity import content_hash
 from quanheng.problem.instantiate import instantiate
+from quanheng.server.app import Settings, create_app
 
 ROOT = Path(__file__).parent.parent
 FILES = Path(__file__).parent / "data" / "interface"
@@ -116,3 +121,26 @@ def test_a_version_1_decision_comes_back_from_the_interface_computing_the_same()
     assert explain_choice(sent, solve_choice(sent)) == explain_choice(
         original, solve_choice(original)
     )
+
+
+def test_the_problem_page_data_is_what_the_service_answers(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    base = "http://127.0.0.1:8765"
+    settings = Settings(
+        data_dir=tmp_path, token="t", allowed_origins=frozenset({base}), static_dir=tmp_path / "x"
+    )
+    client = TestClient(create_app(settings), base_url=base, headers={"X-Quanheng-Token": "t"})
+    data = (VALID / "rent-one-room-tokyo.problem.json").read_bytes()
+    imported = client.post("/api/problems", content=data).json()["problem"]
+    made = client.post(f"/api/problems/{imported['hash']}/decisions", json={"options": NAMES})
+    detail = client.get(f"/api/problems/{imported['hash']}").json()
+    # What differs from run to run is pinned, so the file can be compared.
+    detail["summary"]["imported_at"] = "2026-12-01T00:00:00.000+00:00"
+    assert [d["id"] for d in detail["decisions"]] == [made.json()["id"]]
+    detail["decisions"][0].update(id="abcdef123456", updated_at="2026-12-01T00:00:00.000+00:00")
+    text = json.dumps(detail, ensure_ascii=False, indent=2) + "\n"
+    path = FILES / "rent-one-room-tokyo.problem-detail.json"
+    if request.config.getoption("--update-golden"):
+        path.write_bytes(text.encode("utf-8"))
+    assert path.read_text(encoding="utf-8") == text
