@@ -13,6 +13,13 @@ solve the repository's example of a decision made from a problem file: the resul
 as the benchmark files are) and every sentence of the explanation. The interface's tests
 draw the result page from it.
 
+``*.carried.json`` and ``*.carried-partly.json`` are what the service answers when a new
+decision is made from the rent example with "carry over from the last one", the last one
+being the file the interface saved (``rent-one-room-tokyo.saved.json``, so that one has to be
+current first). In the first the problem file is the same and everything comes along; in the
+second the file was revised and some things wait. The interface's tests open the drafts in
+them, save them without loss, and draw the list of what was carried from them.
+
 ``*.model.json`` and ``*.saved.json`` go the other way. The interface's tests write them
 (``npx vitest run -u`` in ``web/``): the first is what it sends to the engine after the draft
 is filled in and confirmed, the second is the file it saves. This module shows that the
@@ -27,6 +34,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_golden import rounded_view
 
+from quanheng.choice.draft import DecisionDraft, missing
 from quanheng.choice.explain import Line, explain_choice, explain_sections
 from quanheng.choice.model import ChoiceModel, SuggestedAnchor, SuggestedOrder
 from quanheng.choice.solve import solve_choice
@@ -147,6 +155,68 @@ def test_the_problem_page_data_is_what_the_service_answers(
     detail["decisions"][0].update(id="abcdef123456", updated_at="2026-12-01T00:00:00.000+00:00")
     text = json.dumps(detail, ensure_ascii=False, indent=2) + "\n"
     path = FILES / "rent-one-room-tokyo.problem-detail.json"
+    if request.config.getoption("--update-golden"):
+        path.write_bytes(text.encode("utf-8"))
+    assert path.read_text(encoding="utf-8") == text
+
+
+def revise(problem: dict[str, Any]) -> None:
+    """A second version of the rent example: one number, one reason and one level name differ."""
+    problem["version"] = 2
+    by_id = {c["id"]: c for c in problem["criteria"]}
+    by_id["rent"]["input"]["bad"]["value"] = 120000
+    by_id["commute"]["input"]["good"]["basis"]["reason"] += "（措辞改了）"
+    by_id["noise"]["input"]["levels"][0]["label"] = "很吵"
+
+
+@pytest.mark.parametrize("partly", [False, True], ids=["carried", "carried-partly"])
+def test_the_answer_to_carrying_over_is_what_the_service_gives(
+    tmp_path: Path, request: pytest.FixtureRequest, partly: bool
+) -> None:
+    base = "http://127.0.0.1:8765"
+    settings = Settings(
+        data_dir=tmp_path, token="t", allowed_origins=frozenset({base}), static_dir=tmp_path / "x"
+    )
+    client = TestClient(create_app(settings), base_url=base, headers={"X-Quanheng-Token": "t"})
+    problem = json.loads((VALID / "rent-one-room-tokyo.problem.json").read_text(encoding="utf-8"))
+    if partly:
+        revise(problem)
+    data = json.dumps(problem, ensure_ascii=False).encode("utf-8")
+    imported = client.post("/api/problems", content=data).json()["problem"]
+    # The last decision is the file the interface saved: one reference value changed, one
+    # order of levels moved, one level rescored, the weights set.
+    last = client.post("/api/decisions", json={"model": read("rent-one-room-tokyo.saved.json")})
+    answer = client.post(
+        f"/api/problems/{imported['hash']}/decisions",
+        json={"options": NAMES, "carry_over": last.json()["id"]},
+    ).json()
+    assert answer["carried_from"]["id"] == last.json()["id"]
+    assert answer["carried_from"]["same_file"] is not partly
+
+    draft = DecisionDraft.model_validate(answer["model"])
+    assert len(missing(draft)) == 15  # every cell is still to be filled in
+    waiting = {item["target"]: item["reason"] for item in answer["carried"] if not item["carried"]}
+    carried = {item["target"]: item["reason"] for item in answer["carried"] if item["carried"]}
+    if partly:
+        assert waiting == {
+            "criteria.rent.bad": "suggestion_differs",
+            "criteria.commute.good": "basis_differs",
+            "criteria.noise.level_order": "level_names_differ",
+            "weights": "scales_differ",
+        }
+        assert draft.weights.set_by_user is False
+    else:
+        assert waiting == {}
+        assert draft.weights.set_by_user is True
+        assert carried["criteria.noise.level_order"] == "changed"
+    assert carried["criteria.area.good"] == "changed"
+    assert carried["criteria.light.level_order"] == "confirmed"
+
+    # What differs from run to run is pinned, so the file can be compared.
+    answer.update(id="abcdef123456", updated_at="2026-12-01T00:00:00.000+00:00")
+    answer["carried_from"].update(id="fedcba654321", updated_at="2026-11-30T00:00:00.000+00:00")
+    text = json.dumps(answer, ensure_ascii=False, indent=2) + "\n"
+    path = FILES / f"rent-one-room-tokyo.{'carried-partly' if partly else 'carried'}.json"
     if request.config.getoption("--update-golden"):
         path.write_bytes(text.encode("utf-8"))
     assert path.read_text(encoding="utf-8") == text

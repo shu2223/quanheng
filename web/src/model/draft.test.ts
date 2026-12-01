@@ -2,6 +2,8 @@ import example from "../../../examples/rent-a-or-b.json";
 import rooms from "../../../examples/rent-three-rooms.json";
 import laptopDraft from "../../../tests/data/interface/buy-a-laptop.draft.json";
 import phoneDraft from "../../../tests/data/interface/buy-a-used-phone.draft.json";
+import rentCarried from "../../../tests/data/interface/rent-one-room-tokyo.carried.json";
+import rentCarriedPartly from "../../../tests/data/interface/rent-one-room-tokyo.carried-partly.json";
 import rentDraft from "../../../tests/data/interface/rent-one-room-tokyo.draft.json";
 import rentModel from "../../../tests/data/interface/rent-one-room-tokyo.model.json";
 import rentSaved from "../../../tests/data/interface/rent-one-room-tokyo.saved.json";
@@ -126,6 +128,41 @@ test.each([
   expect(unconfirmed(d).length).toBeGreaterThan(0);
   expect(unconfirmed(d).every((path) => path.startsWith("criteria."))).toBe(true);
   expect(toModel(d)).toBeNull();
+});
+
+test.each([
+  ["everything carried over", rentCarried],
+  ["some of it carried over", rentCarriedPartly],
+])("a draft with %s from the last decision comes back unchanged", (_, answer) => {
+  // What the service writes when a new decision carries over from the last one: marks that
+  // say "confirmed" and "changed" next to cells that are all still empty.
+  const file = answer.model;
+  const d = normalize(file);
+  expect(saved(d)).toEqual(file);
+  expect(saved(normalize(saved(d)))).toEqual(file);
+  // What the service says it did not carry is exactly what still waits here...
+  const said = answer.carried.filter((item) => !item.carried && item.target !== "weights").map((item) => item.target);
+  expect(unconfirmed(d)).toEqual(said);
+  // ...and what it carried reads as the person's own doing, with the suggestion kept beside it.
+  expect(anchor(d, "area", "good")).toMatchObject({ state: "changed", suggested: 30 });
+  expect(criterion(d, "area").good).toBe(35);
+  expect(order(d, "light").state).toBe("confirmed");
+  expect(criterion(d, "light").levels!.map((l) => l.score)).toEqual([0, 3, 10]);
+  // Carried or not, there are no numbers yet: this is not a decision the engine would take.
+  expect(issues(d).length).toBeGreaterThan(0);
+  expect(toModel(d)).toBeNull();
+});
+
+test("carrying over everything leaves nothing to confirm, and carrying over some leaves the rest", () => {
+  expect(unconfirmed(normalize(rentCarried.model))).toEqual([]);
+  expect(normalize(rentCarried.model).weights.set_by_user).toBe(true);
+  expect(levelIds(normalize(rentCarried.model), "noise")).toEqual(["loud", "calm", "heard", "silent"]);
+  const partly = normalize(rentCarriedPartly.model);
+  expect(unconfirmed(partly)).toEqual(["criteria.rent.bad", "criteria.commute.good", "criteria.noise.level_order"]);
+  expect(anchorWaiting(criterion(partly, "rent"), "bad")).toBe(true);
+  expect(anchorWaiting(criterion(partly, "rent"), "good")).toBe(false);
+  expect(orderWaiting(criterion(partly, "noise"))).toBe(true);
+  expect(partly.weights.set_by_user).toBe(false);
 });
 
 test("a finished decision made from a problem comes back unchanged, as a draft and as a model", () => {
@@ -597,7 +634,18 @@ test("normalize survives junk", () => {
 type Loose = Record<string, any>;
 
 test("nothing the interface or the service writes counts as unreadable", () => {
-  const drafts = [example, rooms, laptopDraft, phoneDraft, rentDraft, rentSaved, rentModel, exampleModel];
+  const drafts = [
+    example,
+    rooms,
+    laptopDraft,
+    phoneDraft,
+    rentDraft,
+    rentSaved,
+    rentModel,
+    exampleModel,
+    rentCarried.model,
+    rentCarriedPartly.model,
+  ];
   for (const file of drafts) {
     expect(damage(file)).toEqual([]);
     // ...and neither does the same file once this interface has read it and written it back.

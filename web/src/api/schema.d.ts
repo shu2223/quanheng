@@ -175,6 +175,12 @@ export interface paths {
          *
          *     Its cells are empty, and every reference value and order of levels the file suggested
          *     waits for the user's confirmation; the engine computes nothing before that.
+         *
+         *     With `carry_over`, what the user settled in the decision it names is brought along, as
+         *     far as the file suggests exactly what that decision recorded; the answer lists it item
+         *     by item. The decision named must be the one this problem's page offers at this moment.
+         *     When it no longer is (it was edited, deleted, or a newer one was finished meanwhile),
+         *     nothing is made: the user agreed to carry over from that one, not from another.
          */
         post: operations["new_from_problem_api_problems__problem_hash__decisions_post"];
         delete?: never;
@@ -331,6 +337,41 @@ export interface components {
              * @enum {string}
              */
             origin: "user";
+        };
+        /**
+         * Carried
+         * @description One thing that was, or was not, carried over, and why.
+         */
+        Carried: {
+            /** Carried */
+            carried: boolean;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "confirmed" | "changed" | "weights" | "absent" | "ambiguous" | "kind_differs" | "text_differs" | "no_record" | "was_unconfirmed" | "suggestion_differs" | "basis_differs" | "would_flip" | "levels_differ" | "level_names_differ" | "weights_default" | "criteria_differ" | "scales_differ";
+            /** Target */
+            target: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * CarrySource
+         * @description The saved decision a new one can carry over from: the last complete one of the problem.
+         */
+        CarrySource: {
+            /** Id */
+            id: string;
+            /** Options */
+            options: string[];
+            /** Problem Version */
+            problem_version: number;
+            /** Same File */
+            same_file: boolean;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
         };
         /** Change */
         Change: {
@@ -529,6 +570,27 @@ export interface components {
             /** Valid */
             valid: boolean;
         };
+        /**
+         * DecisionFromProblem
+         * @description A decision just made from a problem file, and what it brought from the last one.
+         */
+        DecisionFromProblem: {
+            /** Carried */
+            carried: components["schemas"]["Carried"][];
+            carried_from: components["schemas"]["CarrySource"] | null;
+            /** Id */
+            id: string;
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
+            /** Model */
+            model: {
+                [key: string]: unknown;
+            };
+            /** Updated At */
+            updated_at: string;
+            /** Valid */
+            valid: boolean;
+        };
         /** DecisionSummary */
         DecisionSummary: {
             /** Id */
@@ -681,6 +743,8 @@ export interface components {
         };
         /** NewFromProblem */
         NewFromProblem: {
+            /** Carry Over */
+            carry_over?: string | null;
             /** Options */
             options: string[];
         };
@@ -839,6 +903,7 @@ export interface components {
         };
         /** ProblemDetail */
         ProblemDetail: {
+            carry_over: components["schemas"]["CarrySource"] | null;
             /** Decisions */
             decisions: components["schemas"]["DecisionSummary"][];
             problem: components["schemas"]["ProblemFile"];
@@ -2368,7 +2433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Decision"];
+                    "application/json": components["schemas"]["DecisionFromProblem"];
                 };
             };
             /** @description Bad Request */

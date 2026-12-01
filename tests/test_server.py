@@ -24,6 +24,7 @@ from quanheng.problem.check import render_text as render_report
 from quanheng.problem.identity import content_hash
 from quanheng.problem.instantiate import instantiate
 from quanheng.problem.kit import kit_files
+from quanheng.problem.reuse import carry_over
 from quanheng.server import openapi
 from quanheng.server.api import MAX_FINDINGS
 from quanheng.server.app import Settings, create_app
@@ -923,6 +924,224 @@ def test_a_decision_made_from_a_problem_is_refused_until_everything_is_confirmed
     r = client.post("/api/solve", json={"model": model})
     assert r.status_code == 422
     assert any("anchors" in issue["message"] for issue in r.json()["issues"])
+
+
+# ---- 沿用上次的 ----
+
+ROOMS_SOURCE = {
+    "title": "在东京租一居室，这几套房子选哪套？",
+    "options": ["樱台", "站前", "河畔"],
+    "problem_version": 1,
+    "same_file": True,
+}
+
+
+def rent_with(edit: Callable[[dict[str, Any]], None]) -> bytes:
+    """The rent example with something changed: another file of the same `id`."""
+    data = json.loads(RENT)
+    edit(data)
+    return json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+
+def test_the_problem_page_names_the_decision_to_carry_over_from(client: TestClient) -> None:
+    import_problem(client)
+    url = f"/api/problems/{RENT_HASH}"
+    assert client.get(url).json()["carry_over"] is None
+
+    # A decision that is not filled in is not one to carry over from, however recent.
+    client.post(f"{url}/decisions", json={"options": ["甲", "乙"]})
+    client.post("/api/decisions", json={"model": example()})  # not made from a problem
+    assert client.get(url).json()["carry_over"] is None
+
+    first = client.post("/api/decisions", json={"model": rooms()}).json()
+    assert client.get(url).json()["carry_over"] == {
+        "id": first["id"],
+        "updated_at": first["updated_at"],
+        **ROOMS_SOURCE,
+    }
+
+    # The most recently saved one is offered; an unfinished one after it changes nothing.
+    time.sleep(0.01)
+    renamed = rooms()
+    renamed["title"] = "第二次找房"
+    second = client.post("/api/decisions", json={"model": renamed}).json()
+    client.post(f"{url}/decisions", json={"options": ["丙", "丁"]})
+    offered = client.get(url).json()["carry_over"]
+    assert (offered["id"], offered["title"]) == (second["id"], "第二次找房")
+
+    # Another file of the same `id` is offered the same decision, and told it is not its own.
+    def raise_version(data: dict[str, Any]) -> None:
+        data["version"] = 2
+
+    newer = import_problem(client, rent_with(raise_version))["problem"]
+    offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
+    assert (offered["id"], offered["problem_version"], offered["same_file"]) == (
+        second["id"],
+        1,
+        False,
+    )
+
+    # Once the file is gone from the library, its decisions can still be carried over from.
+    client.delete(url)
+    assert client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]["id"] == second["id"]
+
+
+def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
+    client: TestClient, tmp_path: Path
+) -> None:
+    import_problem(client)
+    previous = client.post("/api/decisions", json={"model": rooms()}).json()
+    url = f"/api/problems/{RENT_HASH}/decisions"
+    names = ["南向", "北向"]
+    problem, _ = load_bytes(RENT)
+    assert problem is not None
+    fresh = instantiate(problem, RENT_HASH, names)
+
+    # Not asked for: nothing is carried, though there is a decision to carry over from.
+    for body in ({"options": names}, {"options": names, "carry_over": None}):
+        plain = client.post(url, json=body).json()
+        assert plain["model"] == fresh.model_dump(mode="json")
+        assert plain["carried_from"] is None and plain["carried"] == []
+
+    r = client.post(url, json={"options": names, "carry_over": previous["id"]})
+    assert r.status_code == 201
+    made = r.json()
+    draft, carried = carry_over(fresh, ChoiceModel.model_validate(rooms()))
+    assert made["model"] == draft.model_dump(mode="json")
+    assert made["carried"] == [item.model_dump() for item in carried]
+    assert made["carried_from"] == {
+        "id": previous["id"],
+        "updated_at": previous["updated_at"],
+        **ROOMS_SOURCE,
+    }
+    assert [(item["target"], item["carried"], item["reason"]) for item in made["carried"]] == [
+        ("criteria.rent.bad", True, "confirmed"),
+        ("criteria.rent.good", True, "confirmed"),
+        ("criteria.commute.bad", True, "confirmed"),
+        ("criteria.commute.good", True, "confirmed"),
+        ("criteria.area.bad", True, "confirmed"),
+        ("criteria.area.good", True, "changed"),
+        ("criteria.light.level_order", True, "confirmed"),
+        ("criteria.noise.level_order", True, "confirmed"),
+        ("weights", True, "weights"),
+    ]
+    assert made["carried"][5]["text"] == (
+        '"面积"的"好"：沿用上次你改成的 35 平方米（问题文件建议的是 30 平方米）'
+    )
+    path = tmp_path / "data" / "decisions" / f"{made['id']}.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == made["model"]
+
+    # What was not carried: the candidates, their numbers, the constraint, the direct score.
+    model = made["model"]
+    assert [o["name"] for o in model["options"]] == names
+    assert model["constraints"] == [] and made["valid"] is False
+    assert model["scores"] == fresh.model_dump(mode="json")["scores"]  # every cell is empty
+    assert client.post("/api/solve", json={"model": model}).status_code == 422
+
+    # With the numbers filled in, nothing waits: the user settled all of it last time.
+    assert client.post("/api/solve", json={"model": filled(model)}).status_code == 200
+
+
+def test_what_the_file_changed_is_not_carried_and_still_stops_the_engine(
+    client: TestClient,
+) -> None:
+    import_problem(client)
+    previous = client.post("/api/decisions", json={"model": rooms()}).json()
+
+    def revise(data: dict[str, Any]) -> None:
+        data["version"] = 2
+        by_id = {c["id"]: c for c in data["criteria"]}
+        by_id["rent"]["input"]["bad"]["value"] = 120000
+        by_id["commute"]["input"]["good"]["basis"]["reason"] += "（措辞改了）"
+        by_id["noise"]["input"]["levels"][0]["label"] = "很吵"
+
+    newer = import_problem(client, rent_with(revise))["problem"]
+    r = client.post(
+        f"/api/problems/{newer['hash']}/decisions",
+        json={"options": ["甲", "乙"], "carry_over": previous["id"]},
+    )
+    assert r.status_code == 201
+    made = r.json()
+    assert made["carried_from"]["same_file"] is False
+    not_carried = [
+        (item["target"], item["reason"]) for item in made["carried"] if not item["carried"]
+    ]
+    assert not_carried == [
+        ("criteria.rent.bad", "suggestion_differs"),
+        ("criteria.commute.good", "basis_differs"),
+        ("criteria.noise.level_order", "level_names_differ"),
+        ("weights", "scales_differ"),
+    ]
+    r = client.post("/api/solve", json={"model": filled(made["model"])})
+    assert r.status_code == 409
+    assert r.json()["targets"] == [target for target, _ in not_carried[:3]]
+    assert made["model"]["weights"]["set_by_user"] is False
+
+
+def test_carrying_over_from_another_decision_than_the_one_offered_makes_nothing(
+    client: TestClient,
+) -> None:
+    import_problem(client)
+    url = f"/api/problems/{RENT_HASH}/decisions"
+    names = ["甲", "乙"]
+
+    def refused(named: Any) -> None:
+        before = client.get("/api/decisions").json()
+        r = client.post(url, json={"options": names, "carry_over": named})
+        assert r.status_code == 409, named
+        assert r.json()["code"] == "carry_over_changed"
+        assert r.json()["message"] == zh.API_CARRY_OVER_CHANGED
+        assert client.get("/api/decisions").json() == before
+
+    refused("abcdefabcdef")  # nothing to carry over from at all
+    unfinished = client.post(url, json={"options": names}).json()
+    refused(unfinished["id"])
+    older = client.post("/api/decisions", json={"model": rooms()}).json()
+    time.sleep(0.01)
+    newer = client.post("/api/decisions", json={"model": rooms()}).json()
+    refused(older["id"])  # a newer one was finished meanwhile
+    for odd in ("", "../" + newer["id"], newer["id"].upper(), newer["id"] + " "):
+        refused(odd)
+
+    # The one offered was edited meanwhile and is no longer whole.
+    broken = rooms()
+    broken["criteria"][0]["anchors"]["bad"]["state"] = "unconfirmed"
+    client.put(f"/api/decisions/{newer['id']}", json={"model": broken})
+    refused(newer["id"])
+    assert client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"]["id"] == older["id"]
+
+    # It was deleted meanwhile.
+    client.delete(f"/api/decisions/{older['id']}")
+    refused(older["id"])
+    assert client.get(f"/api/problems/{RENT_HASH}").json()["carry_over"] is None
+
+    # A name that is no id of a decision is refused as a wrong request, and option names
+    # are still checked first.
+    for odd_type in (True, 1, ["x"], {"id": "x"}):
+        r = client.post(url, json={"options": names, "carry_over": odd_type})
+        assert r.status_code == 422
+    r = client.post(url, json={"options": ["甲"], "carry_over": "abcdefabcdef"})
+    assert r.status_code == 400
+
+
+def test_carrying_over_is_behind_the_three_checks(client: TestClient, tmp_path: Path) -> None:
+    import_problem(client)
+    previous = client.post("/api/decisions", json={"model": rooms()}).json()
+    body = {"options": ["甲", "乙"], "carry_over": previous["id"]}
+    refused = [
+        {"X-Quanheng-Token": "wrong"},
+        {"X-Quanheng-Token": ""},
+        {"Host": "evil.example:8765"},
+        {"Origin": "https://evil.example"},
+        {"Sec-Fetch-Site": "cross-site"},
+    ]
+    for headers in refused:
+        r = client.post(f"/api/problems/{RENT_HASH}/decisions", json=body, headers=headers)
+        assert r.status_code == 403 and r.json()["code"] == "forbidden"
+        # Which decision could be carried over from is told to nobody else either.
+        r = client.get(f"/api/problems/{RENT_HASH}", headers=headers)
+        assert r.status_code == 403 and previous["id"] not in r.text
+    assert len(list((tmp_path / "data" / "decisions").glob("*.json"))) == 1
 
 
 def test_unconfirmed_cells_alone_keep_the_old_sentence(client: TestClient) -> None:

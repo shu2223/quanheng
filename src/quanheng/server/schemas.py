@@ -10,6 +10,7 @@ from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult
 from quanheng.problem.model import ProblemFile
+from quanheng.problem.reuse import Carried
 from quanheng.problem.rules import Finding
 from quanheng.weights import PairwiseJudgment
 from quanheng.whatif import PatchOp, WhatIfResult
@@ -25,7 +26,7 @@ class Issue(Model):
 
 class ApiError(Model):
     # "forbidden" | "not_found" | "too_large" | "invalid" | "unconfirmed" | "patch"
-    # | "problem_invalid" | "storage"
+    # | "problem_invalid" | "storage" | "carry_over_changed"
     code: str
     message: str
     issues: list[Issue] = Field(default_factory=list)
@@ -138,12 +139,34 @@ class ProblemImported(Model):
     already: bool  # this content was in the library before
 
 
+class CarrySource(Model):
+    """The saved decision a new one can carry over from: the last complete one of the problem."""
+
+    id: str
+    title: str
+    updated_at: str  # ISO 8601, UTC
+    options: list[str]  # the names of its candidates: decisions of one problem share a title
+    problem_version: int  # the version of the problem file it was made from
+    same_file: bool  # made from this very file, not from another file of the same `id`
+
+
 class ProblemDetail(Model):
     summary: ProblemSummary
     problem: ProblemFile
     warnings: list[Finding]
     decisions: list[DecisionSummary]
+    carry_over: CarrySource | None  # None: no decision of this problem is filled in whole
 
 
 class NewFromProblem(Model):
     options: list[str]  # the names of the candidates
+    # The id of the saved decision to carry over from: the one `ProblemDetail.carry_over`
+    # named when the user asked for it. Left out or null, nothing is carried over.
+    carry_over: str | None = None
+
+
+class DecisionFromProblem(Decision):
+    """A decision just made from a problem file, and what it brought from the last one."""
+
+    carried_from: CarrySource | None  # None: carrying over was not asked for
+    carried: list[Carried]  # what was carried and what was not, each with its reason

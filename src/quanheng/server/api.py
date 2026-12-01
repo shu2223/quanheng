@@ -20,6 +20,7 @@ from quanheng.problem import limits
 from quanheng.problem.check import load_bytes, render_text, shorten
 from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, instantiate
 from quanheng.problem.kit import kit_files
+from quanheng.problem.reuse import Carried, carry_over, complete, pick_previous
 from quanheng.problem.rules import Report
 from quanheng.server.problems import (
     NotCompliant,
@@ -29,7 +30,9 @@ from quanheng.server.problems import (
 )
 from quanheng.server.schemas import (
     ApiError,
+    CarrySource,
     Decision,
+    DecisionFromProblem,
     DecisionSummary,
     DraftBody,
     Health,
@@ -253,6 +256,22 @@ def _made_from(decisions: list[Stored], problem_hash: str) -> list[Stored]:
     return made
 
 
+def _carry_source(decisions: list[Stored], problem: StoredProblem) -> CarrySource | None:
+    """The saved decision a new decision of this problem would carry over from, if any."""
+    picked = pick_previous(decisions, problem.problem.id)
+    decision = complete(picked.model) if picked is not None else None
+    if picked is None or decision is None or decision.problem is None:
+        return None
+    return CarrySource(
+        id=picked.id,
+        title=decision.title,
+        updated_at=picked.updated_at,
+        options=[option.name for option in decision.options],
+        problem_version=decision.problem.version,
+        same_file=decision.problem.hash == problem.hash,
+    )
+
+
 def _summary(stored: StoredProblem, *, decisions: int, twin: bool) -> ProblemSummary:
     problem = stored.problem
     return ProblemSummary(
@@ -337,13 +356,15 @@ def list_problems(request: Request) -> list[ProblemSummary]:
 @router.get("/problems/{problem_hash}")
 def get_problem(request: Request, problem_hash: str) -> ProblemDetail:
     stored = _problems(request).get(problem_hash)
-    made = _made_from(_store(request).list_all(), stored.hash)
+    decisions = _store(request).list_all()
+    made = _made_from(decisions, stored.hash)
     twins = same_version_twins(_problems(request).list_all())
     return ProblemDetail(
         summary=_summary(stored, decisions=len(made), twin=stored.hash in twins),
         problem=stored.problem,
         warnings=_shown(Report(findings=stored.warnings)).findings,
         decisions=[_summary_of_decision(d) for d in made],
+        carry_over=_carry_source(decisions, stored),
     )
 
 
@@ -355,11 +376,19 @@ def delete_problem(request: Request, problem_hash: str) -> Response:
 
 
 @router.post("/problems/{problem_hash}/decisions", status_code=201)
-def new_from_problem(request: Request, problem_hash: str, body: NewFromProblem) -> Decision:
+def new_from_problem(
+    request: Request, problem_hash: str, body: NewFromProblem
+) -> DecisionFromProblem:
     """A new decision about these candidates: the draft built from the problem file, saved.
 
     Its cells are empty, and every reference value and order of levels the file suggested
     waits for the user's confirmation; the engine computes nothing before that.
+
+    With `carry_over`, what the user settled in the decision it names is brought along, as
+    far as the file suggests exactly what that decision recorded; the answer lists it item
+    by item. The decision named must be the one this problem's page offers at this moment.
+    When it no longer is (it was edited, deleted, or a newer one was finished meanwhile),
+    nothing is made: the user agreed to carry over from that one, not from another.
     """
     stored = _problems(request).get(problem_hash)
     if not MIN_OPTIONS <= len(body.options) <= MAX_OPTIONS:
@@ -370,7 +399,19 @@ def new_from_problem(request: Request, problem_hash: str, body: NewFromProblem) 
         draft = instantiate(stored.problem, stored.hash, body.options)
     except InstantiateError as exc:
         raise invalid(str(exc)) from exc
-    return _decision(_store(request).create(draft.model_dump(mode="json")))
+    source: CarrySource | None = None
+    carried: list[Carried] = []
+    if body.carry_over is not None:
+        decisions = _store(request).list_all()
+        source = _carry_source(decisions, stored)
+        previous = next((d for d in decisions if source is not None and d.id == source.id), None)
+        decision = complete(previous.model) if previous is not None else None
+        if source is None or decision is None or source.id != body.carry_over:
+            error = ApiError(code="carry_over_changed", message=zh.API_CARRY_OVER_CHANGED)
+            raise Refused(409, error)
+        draft, carried = carry_over(draft, decision)
+    made = _decision(_store(request).create(draft.model_dump(mode="json")))
+    return DecisionFromProblem(**made.model_dump(), carried_from=source, carried=carried)
 
 
 @router.get(

@@ -215,6 +215,50 @@ DRAFT_WRITTEN = (
 )
 KIT_WRITTEN = "编写套件已写入 {directory}，共 {count} 个文件。从 AUTHORING.md 读起。"
 
+# ---- 沿用上次的（设计 9.7）----
+CARRY_ANCHOR = {
+    "confirmed": '"{criterion}"的"{side}"：沿用上次确认的 {value}{unit}',
+    "changed": (
+        '"{criterion}"的"{side}"：沿用上次你改成的 {value}{unit}'
+        "（问题文件建议的是 {suggested}{unit}）"
+    ),
+}
+CARRY_ORDER = {
+    "confirmed": '"{criterion}"的档位：沿用上次确认的顺序（{order}）和各档的分数（{scores}）',
+    "changed": '"{criterion}"的档位：沿用上次你调整过的顺序（{order}）和各档的分数（{scores}）',
+}
+CARRY_SCORES_COMMA = "、"
+CARRY_NAMES_COMMA = "、"
+CARRY_WEIGHTS = "权重：沿用上次你设定的权重和把握程度"
+NOT_CARRIED_CRITERION = '"{criterion}"没有沿用，要重新确认：{why}'
+NOT_CARRIED_ANCHOR = '"{criterion}"的"{side}"没有沿用，要重新确认：{why}'
+NOT_CARRIED_ORDER = '"{criterion}"的档位顺序没有沿用，要重新确认：{why}'
+NOT_CARRIED_WEIGHTS = "权重没有沿用，从默认值开始：{why}"
+CARRY_THEN_UNIT = "，单位是 {unit}"
+CARRY_WHY = {
+    "absent": (
+        "上次的决策里没有这条出自问题文件的准则（它是这次新加的，或者上次被删掉了、改过名称或单位）"
+    ),
+    "ambiguous": "上次的决策里有不止一条准则对应它，分不清该沿用哪一条",
+    "kind_differs": "它的填法和上次不同（一次是填数值，一次是选档位）",
+    "text_differs": '它的名称或单位和上次不同（上次叫"{then_name}"{unit}）',
+    "no_record": "上次的决策没有记下问题文件当时的建议，没法比较",
+    "was_unconfirmed": "上次并没有确认它",
+    "suggestion_differs": "问题文件这次建议的是 {this}{unit}，上次建议的是 {then}{unit}",
+    "basis_differs": "问题文件这次给的依据和上次不同",
+    "would_flip": (
+        "上次你把它改成了 {value}{unit}，这次另一个参照值是 {other}{unit}，"
+        "两个放在一起，好坏的方向就和问题文件说的不一样了"
+    ),
+    "levels_differ": "档位和上次不同（上次是 {then}）",
+    "level_names_differ": "有档位的名称和上次不同",
+    "weights_default": "上次的权重没有设定过，用的是默认值",
+    "criteria_differ": "两次的准则不一样",
+    "scales_differ": (
+        "{criteria}和上次不完全一样（参照值、档位、名称或单位有不同），而权重是照上次的设的"
+    ),
+}
+
 # ---- 本地服务 ----
 SERVE_STARTED = "权衡已启动：{url}\n按 Ctrl+C 停止。"
 SERVE_DEV_STARTED = "权衡接口已启动（开发模式）：{url}\n前端开发服务器的地址：{origins}"
@@ -244,6 +288,10 @@ API_PROBLEM_INVALID_CUT = (
     "这份文件不是合规的问题文件，没有导入。校验一共有 {total} 条发现，这里只列出其中 {shown} 条"
 )
 API_OPTION_COUNT = "候选要有 {low} 到 {high} 个，现在是 {count} 个"
+API_CARRY_OVER_CHANGED = (
+    "可以沿用的那份决策变了：它被改过或删掉了，或者有了更新的一份。"
+    "这次没有新建决策，请重新看一下要不要沿用"
+)
 UI_NOT_BUILT_TITLE = "界面还没有构建"
 UI_NOT_BUILT_BODY = (
     "从源码运行时，需要先构建界面：在 web 目录里运行 npm ci 和 npm run build，然后刷新本页。"
