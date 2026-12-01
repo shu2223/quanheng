@@ -57,6 +57,10 @@ class _Target:
     lo: float
     hi: float
     stated: tuple[float, float]
+    # For a cell that holds a level: its criterion's levels as (id, score), worst first, and
+    # the position of the level it holds.
+    levels: tuple[tuple[str, float], ...] = ()
+    held: int = 0
 
 
 def _targets(model: ChoiceModel) -> list[_Target]:
@@ -64,6 +68,11 @@ def _targets(model: ChoiceModel) -> list[_Target]:
     for o in model.options:
         for c in model.criteria:
             q = model.scores[o.id][c.id]
+            levels: tuple[tuple[str, float], ...] = ()
+            held = 0
+            if q.level is not None and c.levels is not None:
+                levels = tuple((level.id, level.score) for level in c.levels)
+                held = [level.id for level in c.levels].index(q.level)
             out.append(
                 _Target(
                     f"scores.{o.id}.{c.id}",
@@ -71,6 +80,8 @@ def _targets(model: ChoiceModel) -> list[_Target]:
                     min(c.bad, c.good),
                     max(c.bad, c.good),
                     q.bounds,
+                    levels,
+                    held,
                 )
             )
     if len(model.criteria) > 1:
@@ -116,11 +127,39 @@ def _solve_target(
     return (good + bad) / 2, lead(bad)
 
 
+def _solve_level_cell(
+    model: ChoiceModel, draws: Draws, winner: str, t: _Target
+) -> tuple[float | None, str | None, str | None]:
+    """For a cell that holds a level: the nearest level that changes the leader.
+
+    There is nothing between two levels, so no line is searched: the cell is pinned at each
+    level's score in turn. Of the levels that change the leader, the one fewest steps from
+    the level held is reported; of two equally near, the worse. Returns that level's score,
+    the new leader and the level's id, or three times None when no level changes the leader.
+    """
+    flips: list[tuple[int, int, str | None]] = []  # (steps away, position, the new leader)
+    for position, (_, score) in enumerate(t.levels):
+        if position == t.held:
+            continue
+        lead = leader_with_pinned(model, draws, t.name, score)
+        if lead != winner:
+            flips.append((abs(position - t.held), position, lead))
+    if not flips:
+        return None, None, None
+    _, position, lead = min(flips, key=lambda flip: flip[:2])
+    level_id, score = t.levels[position]
+    return score, lead, level_id
+
+
 def tipping_points(model: ChoiceModel, draws: Draws, winner: str) -> list[TippingPoint]:
     """For each input, where the leader would change (same criterion as the verdict)."""
     found: list[tuple[TippingPoint, float]] = []
     for t in _targets(model):
-        flips_at, new_leader = _solve_target(model, draws, winner, t)
+        level: str | None = None
+        if t.levels:
+            flips_at, new_leader, level = _solve_level_cell(model, draws, winner, t)
+        else:
+            flips_at, new_leader = _solve_target(model, draws, winner, t)
         within = flips_at is not None and t.stated[0] <= flips_at <= t.stated[1]
         distance = math.inf if flips_at is None else abs(flips_at - t.current) / (t.hi - t.lo)
         found.append(
@@ -131,6 +170,7 @@ def tipping_points(model: ChoiceModel, draws: Draws, winner: str) -> list[Tippin
                     flips_at=flips_at,
                     new_leader=new_leader,
                     within_stated_range=within,
+                    level=level,
                 ),
                 distance,
             )
