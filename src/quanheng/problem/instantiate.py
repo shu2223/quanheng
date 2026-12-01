@@ -19,7 +19,7 @@ from quanheng.choice.model import (
     LEVEL_BAD,
     LEVEL_GOOD,
     SCHEMA_VERSION,
-    Anchors,
+    AnchorOrigins,
     BasisQuote,
     BasisSnapshot,
     Criterion,
@@ -85,7 +85,7 @@ def _criterion(source: pf.Criterion, sources: dict[str, pf.Source]) -> Criterion
             bad=given.bad.value,
             good=given.good.value,
             from_problem=source.id,
-            anchors=Anchors(
+            anchors=AnchorOrigins(
                 bad=_suggested(given.bad, sources), good=_suggested(given.good, sources)
             ),
         )

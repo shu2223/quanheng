@@ -31,6 +31,8 @@ from quanheng.server.store import MAX_BYTES
 ROOT = Path(__file__).parent.parent
 VALID = ROOT / "src" / "quanheng" / "problem" / "kit" / "examples" / "valid"
 EXAMPLES = sorted(VALID.glob("*.problem.json"))
+# 只有提醒的示例也是合规的文件
+COMPLIANT = [*EXAMPLES, *sorted((VALID.parent / "warnings").glob("*.problem.json"))]
 
 
 def load(data: bytes) -> ProblemFile:
@@ -177,8 +179,8 @@ COMPUTED = {
 # 决定引擎肯不肯计算的标记。
 GATES = {
     "Criterion.anchors",
-    "Anchors.bad",
-    "Anchors.good",
+    "AnchorOrigins.bad",
+    "AnchorOrigins.good",
     "ByUser.origin",
     "SuggestedAnchor.origin",
     "SuggestedAnchor.state",
@@ -328,7 +330,12 @@ def confirm(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.name)
+def test_the_compliant_examples_include_those_with_reminders() -> None:
+    assert len(COMPLIANT) > len(EXAMPLES)
+    assert max(len(load(p.read_bytes()).criteria) for p in COMPLIANT) == 10
+
+
+@pytest.mark.parametrize("path", COMPLIANT, ids=lambda p: p.name)
 def test_from_draft_to_result(path: Path) -> None:
     problem, draft = draft_of(path)
 

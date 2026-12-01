@@ -75,7 +75,9 @@ AnchorOrigin = Annotated[ByUser | SuggestedAnchor, Field(discriminator="origin")
 OrderOrigin = Annotated[ByUser | SuggestedOrder, Field(discriminator="origin")]
 
 
-class Anchors(Model):
+class AnchorOrigins(Model):
+    """Where the two reference values of a number criterion came from."""
+
     bad: AnchorOrigin
     good: AnchorOrigin
 
@@ -120,7 +122,7 @@ class Criterion(Model):
     good: float
     cap_at_good: bool = False
     from_problem: str | None = None  # this criterion's id in the problem file
-    anchors: Anchors | None = None  # a number criterion has these and no levels
+    anchors: AnchorOrigins | None = None  # a number criterion has these and no levels
     levels: list[Level] | None = None  # a levels criterion has these, worst first
     level_order: OrderOrigin | None = None
 
