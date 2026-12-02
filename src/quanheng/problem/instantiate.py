@@ -44,31 +44,50 @@ OPTION_NAME = limits.TEXTS["Excluded.name"]
 DEFAULT_WEIGHT = 50.0
 
 
+def _name_fault(name: str, n: int) -> str | None:
+    """What is wrong with the name of the n-th option, already stripped; None if nothing is.
+
+    What is left of a name after stripping is held to the rules of a single-line text of a
+    problem file.
+    """
+    if not name:
+        return zh.DRAFT_OPTION_BLANK.format(n=n)
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:  # a lone surrogate, as a mis-encoded argument leaves it
+        return zh.DRAFT_OPTION_UNREADABLE.format(n=n)
+    if "\n" in name or "\r" in name:  # P304
+        return zh.DRAFT_OPTION_NEWLINE.format(n=n)
+    bad = listed_bad_chars(name)  # P303
+    if bad is not None:
+        return zh.DRAFT_OPTION_BAD_CHARS.format(n=n, chars=bad)
+    if len(name) > OPTION_NAME.max_len:  # P302
+        return zh.DRAFT_OPTION_TOO_LONG.format(n=n, length=len(name), limit=OPTION_NAME.max_len)
+    return None
+
+
+def option_name_problem(name: str) -> str | None:
+    """What is wrong with this as the name of one option, in words; None if it will do.
+
+    The same rules a new decision holds every name to. Whether two names are the same is
+    not judged here: that takes the other names.
+    """
+    return _name_fault(name.strip(), 1)
+
+
 def _options(names: list[str]) -> list[Option]:
     if not MIN_OPTIONS <= len(names) <= MAX_OPTIONS:
         raise InstantiateError(
             zh.DRAFT_OPTION_COUNT.format(low=MIN_OPTIONS, high=MAX_OPTIONS, count=len(names))
         )
     # What surrounds a name is dropped, as the checker does before it compares two names
-    # (P205); what is left is held to the rules of a single-line text of a problem file.
+    # (P205).
     cleaned = [name.strip() for name in names]
     for i, name in enumerate(cleaned):
         n = i + 1
-        if not name:
-            raise InstantiateError(zh.DRAFT_OPTION_BLANK.format(n=n))
-        try:
-            name.encode("utf-8")
-        except UnicodeEncodeError:  # a lone surrogate, as a mis-encoded argument leaves it
-            raise InstantiateError(zh.DRAFT_OPTION_UNREADABLE.format(n=n)) from None
-        if "\n" in name or "\r" in name:  # P304
-            raise InstantiateError(zh.DRAFT_OPTION_NEWLINE.format(n=n))
-        bad = listed_bad_chars(name)  # P303
-        if bad is not None:
-            raise InstantiateError(zh.DRAFT_OPTION_BAD_CHARS.format(n=n, chars=bad))
-        if len(name) > OPTION_NAME.max_len:  # P302
-            raise InstantiateError(
-                zh.DRAFT_OPTION_TOO_LONG.format(n=n, length=len(name), limit=OPTION_NAME.max_len)
-            )
+        fault = _name_fault(name, n)
+        if fault is not None:
+            raise InstantiateError(fault)
         if name in cleaned[:i]:
             first = cleaned.index(name) + 1
             raise InstantiateError(zh.DRAFT_OPTION_DUPLICATE.format(n=n, first=first, name=name))

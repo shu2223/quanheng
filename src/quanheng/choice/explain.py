@@ -1,5 +1,6 @@
 import math
 import re
+from collections.abc import Sequence
 
 from pydantic import Field
 
@@ -48,7 +49,7 @@ def fmt_percent(p: float) -> str:
     return f"{max(_whole_percent(p), 1)}%"
 
 
-def _verdict_percent(p: float, thresholds: Thresholds) -> str:
+def verdict_percent(p: float, thresholds: Thresholds) -> str:
     """The verdict's win rate; never rounded up onto a level threshold that p is below."""
     shown = _whole_percent(p)
     for threshold in (thresholds.clear, thresholds.leaning):
@@ -177,7 +178,7 @@ def _verdict_line(model: ChoiceModel, result: ChoiceResult) -> str:
     return template.format(
         level=zh.LEVEL_NAMES[v.level],
         winner=_option_name(model, v.winner),
-        p=_verdict_percent(v.win_rate, result.meta.thresholds),
+        p=verdict_percent(v.win_rate, result.meta.thresholds),
         err=err,
     )
 
@@ -504,6 +505,11 @@ def _change_line(model: ChoiceModel, change: Change) -> str:
         else:
             b, a = _numbers_text(before), _numbers_text(after)
     return zh.WHATIF_CHANGE.format(target=name, before=b, after=a)
+
+
+def explain_changes(model: ChoiceModel, changes: Sequence[Change]) -> list[str]:
+    """Each change as the sentence a what-if shows for it: what, before, after. No solving."""
+    return [_change_line(model, c) for c in changes]
 
 
 def explain_whatif_sections(model: ChoiceModel, whatif: WhatIfResult) -> WhatIfExplanation:
