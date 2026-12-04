@@ -42,6 +42,7 @@ from quanheng.server.schemas import (
     CarrySource,
     Decision,
     DecisionFromProblem,
+    DecisionKind,
     DecisionSummary,
     DraftBody,
     Health,
@@ -56,11 +57,19 @@ from quanheng.server.schemas import (
     RescaleResponse,
     SolveRequest,
     SolveResponse,
+    TimingSolveRequest,
+    TimingSolveResponse,
+    TimingWhatIfRequest,
+    TimingWhatIfResponse,
     ValidateResponse,
     WhatIfRequest,
     WhatIfResponse,
 )
 from quanheng.server.store import DecisionStore, Stored
+from quanheng.timing.explain import explain_timing_sections, explain_timing_whatif_sections
+from quanheng.timing.model import TimingModel
+from quanheng.timing.solve import solve_timing
+from quanheng.timing.whatif import compare_timing
 from quanheng.weights import PairwiseResult, rescale_for_anchor_change, weights_from_pairwise
 from quanheng.whatif import compare
 
@@ -154,8 +163,28 @@ def check_model(model: dict[str, Any]) -> list[Issue]:
     return []
 
 
+def check_timing(model: dict[str, Any]) -> list[Issue]:
+    try:
+        TimingModel.model_validate(model)
+    except ValidationError as exc:
+        return [Issue(loc=loc, message=msg) for loc, msg in validation_issues(exc)]
+    return []
+
+
+def decision_kind(model: dict[str, Any]) -> DecisionKind:
+    """What a saved file is: a timing decision when it says so, a choice otherwise."""
+    return "timing" if model.get("kind") == "timing" else "choice"
+
+
+def check_decision(model: dict[str, Any]) -> list[Issue]:
+    """What is wrong with a saved decision, by the rules of its own kind."""
+    return check_timing(model) if decision_kind(model) == "timing" else check_model(model)
+
+
 def _problem_named(model: dict[str, Any]) -> tuple[str | None, int | None]:
     """The title and version of the problem file a saved decision names, as far as it does."""
+    if decision_kind(model) != "choice":  # only choices are made from problem files
+        return None, None
     reference = model.get("problem")
     if not isinstance(reference, dict):
         return None, None
@@ -169,18 +198,20 @@ def _summary_of_decision(stored: Stored) -> DecisionSummary:
     problem_title, problem_version = _problem_named(stored.model)
     return DecisionSummary(
         id=stored.id,
+        kind=decision_kind(stored.model),
         title=title if isinstance(title, str) else "",
         updated_at=stored.updated_at,
-        valid=not stored.garbled and not check_model(stored.model),
+        valid=not stored.garbled and not check_decision(stored.model),
         problem_title=problem_title,
         problem_version=problem_version,
     )
 
 
 def _decision(stored: Stored) -> Decision:
-    issues = check_model(stored.model)
+    issues = check_decision(stored.model)
     return Decision(
         id=stored.id,
+        kind=decision_kind(stored.model),
         updated_at=stored.updated_at,
         model=stored.model,
         valid=not issues,
@@ -204,6 +235,43 @@ def whatif(body: WhatIfRequest) -> WhatIfResponse:
     # The comparison shows verdicts and win rates only, so the slow analyses are skipped.
     result = compare(body.model, body.ops, samples=body.samples, seed=body.seed, analyses=False)
     return WhatIfResponse(result=result, explanation=explain_whatif_sections(body.model, result))
+
+
+@router.post("/timing/solve")
+def timing_solve(body: TimingSolveRequest) -> TimingSolveResponse:
+    result = solve_timing(body.model, samples=body.samples, seed=body.seed)
+    return TimingSolveResponse(
+        result=result, explanation=explain_timing_sections(body.model, result)
+    )
+
+
+@router.post("/timing/whatif")
+def timing_whatif(body: TimingWhatIfRequest) -> TimingWhatIfResponse:
+    # Like the choice model's: verdicts and shares only, so the slow analyses are skipped.
+    result = compare_timing(
+        body.model, body.ops, samples=body.samples, seed=body.seed, analyses=False
+    )
+    return TimingWhatIfResponse(
+        result=result, explanation=explain_timing_whatif_sections(body.model, result)
+    )
+
+
+@router.post("/timing/validate")
+def timing_validate(body: DraftBody) -> ValidateResponse:
+    issues = check_timing(body.model)
+    return ValidateResponse(valid=not issues, issues=issues)
+
+
+@router.get("/timing/example")
+def timing_example() -> dict[str, Any]:
+    """The bundled timing example, as a starting point."""
+    text = (
+        resources.files("quanheng.server")
+        .joinpath("examples/flight-now-or-wait.json")
+        .read_text("utf-8")
+    )
+    data: dict[str, Any] = json.loads(text)
+    return data
 
 
 @router.post("/weights/pairwise")
@@ -287,6 +355,8 @@ def _made_from(decisions: list[Stored], problem_hash: str) -> list[Stored]:
     """The saved decisions that say they were built from this problem file."""
     made: list[Stored] = []
     for stored in decisions:
+        if decision_kind(stored.model) != "choice":  # a timing decision has no problem file
+            continue
         reference = stored.model.get("problem")
         if isinstance(reference, dict) and reference.get("hash") == problem_hash:
             made.append(stored)

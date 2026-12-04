@@ -858,6 +858,14 @@
             "title": "Issues",
             "type": "array"
           },
+          "kind": {
+            "enum": [
+              "choice",
+              "timing"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "model": {
             "additionalProperties": true,
             "title": "Model",
@@ -874,6 +882,7 @@
         },
         "required": [
           "id",
+          "kind",
           "updated_at",
           "model",
           "valid",
@@ -914,6 +923,14 @@
             "title": "Issues",
             "type": "array"
           },
+          "kind": {
+            "enum": [
+              "choice",
+              "timing"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "model": {
             "additionalProperties": true,
             "title": "Model",
@@ -930,6 +947,7 @@
         },
         "required": [
           "id",
+          "kind",
           "updated_at",
           "model",
           "valid",
@@ -945,6 +963,14 @@
         "properties": {
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "timing"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "problem_title": {
@@ -984,6 +1010,7 @@
         },
         "required": [
           "id",
+          "kind",
           "title",
           "updated_at",
           "valid",
@@ -1712,6 +1739,24 @@
         "title": "NewFromProblem",
         "type": "object"
       },
+      "NowOption": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "default": "现在买",
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        },
+        "required": [
+          "price"
+        ],
+        "title": "NowOption",
+        "type": "object"
+      },
       "Option": {
         "additionalProperties": false,
         "properties": {
@@ -1937,6 +1982,51 @@
           "op"
         ],
         "title": "PatchOp",
+        "type": "object"
+      },
+      "PlanChange": {
+        "additionalProperties": false,
+        "properties": {
+          "loss": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "probability": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "relative": {
+            "default": false,
+            "title": "Relative",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "probability",
+          "loss"
+        ],
+        "title": "PlanChange",
+        "type": "object"
+      },
+      "PriceChange": {
+        "additionalProperties": false,
+        "description": "The price drops, or rises, when the time comes: how likely and by how much.",
+        "properties": {
+          "probability": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "relative": {
+            "default": false,
+            "title": "Relative",
+            "type": "boolean"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        },
+        "required": [
+          "probability",
+          "size"
+        ],
+        "title": "PriceChange",
         "type": "object"
       },
       "ProblemAnchor": {
@@ -3229,6 +3319,951 @@
         "title": "Thresholds",
         "type": "object"
       },
+      "TimingExplanation": {
+        "additionalProperties": false,
+        "description": "Every sentence the engine says about a result, in display order.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Section"
+          },
+          "caveats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Caveats",
+            "type": "array"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/Section"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/TimingInputInfo"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "meta": {
+            "title": "Meta",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/TimingOutcomesSection"
+          },
+          "reminder": {
+            "title": "Reminder",
+            "type": "string"
+          },
+          "tipping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimingWhySection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "verdict",
+          "reminder",
+          "caveats",
+          "costs",
+          "outcomes",
+          "why",
+          "tipping",
+          "info",
+          "notes",
+          "assumptions",
+          "inputs",
+          "meta"
+        ],
+        "title": "TimingExplanation",
+        "type": "object"
+      },
+      "TimingInputInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "probability",
+              "ratio",
+              "money"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stated": {
+            "title": "Stated",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "name",
+          "kind",
+          "stated"
+        ],
+        "title": "TimingInputInfo",
+        "type": "object"
+      },
+      "TimingModel": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "drop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "timing",
+            "default": "timing",
+            "title": "Kind",
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/NowOption"
+          },
+          "plan_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unavailable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "title",
+          "now"
+        ],
+        "title": "TimingModel",
+        "type": "object"
+      },
+      "TimingOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "title": "Now",
+            "type": "number"
+          },
+          "now_high": {
+            "title": "Now High",
+            "type": "number"
+          },
+          "now_low": {
+            "title": "Now Low",
+            "type": "number"
+          },
+          "outcome": {
+            "enum": [
+              "drop",
+              "rise",
+              "unavailable",
+              "unchanged",
+              "plan_change"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          },
+          "probability_high": {
+            "title": "Probability High",
+            "type": "number"
+          },
+          "probability_low": {
+            "title": "Probability Low",
+            "type": "number"
+          },
+          "wait": {
+            "title": "Wait",
+            "type": "number"
+          },
+          "wait_high": {
+            "title": "Wait High",
+            "type": "number"
+          },
+          "wait_low": {
+            "title": "Wait Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "outcome",
+          "probability",
+          "probability_low",
+          "probability_high",
+          "now",
+          "now_low",
+          "now_high",
+          "wait",
+          "wait_low",
+          "wait_high"
+        ],
+        "title": "TimingOutcome",
+        "type": "object"
+      },
+      "TimingOutcomeRow": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "now": {
+            "title": "Now",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "wait": {
+            "title": "Wait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "label",
+          "probability",
+          "now",
+          "wait",
+          "text"
+        ],
+        "title": "TimingOutcomeRow",
+        "type": "object"
+      },
+      "TimingOutcomesSection": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TimingOutcomeRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "note",
+          "rows"
+        ],
+        "title": "TimingOutcomesSection",
+        "type": "object"
+      },
+      "TimingResult": {
+        "additionalProperties": false,
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "costs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TimingSpread"
+            },
+            "title": "Costs",
+            "type": "object"
+          },
+          "info_values": {
+            "items": {
+              "$ref": "#/components/schemas/InfoValue"
+            },
+            "title": "Info Values",
+            "type": "array"
+          },
+          "kind": {
+            "const": "timing_result",
+            "default": "timing_result",
+            "title": "Kind",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/TimingOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "savings": {
+            "$ref": "#/components/schemas/TimingSavings"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/TimingTerm"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "tipping_points": {
+            "items": {
+              "$ref": "#/components/schemas/TimingTippingPoint"
+            },
+            "title": "Tipping Points",
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/TimingVerdict"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/TimingWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "win_rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Win Rates",
+            "type": "object"
+          }
+        },
+        "required": [
+          "meta",
+          "verdict",
+          "win_rates",
+          "costs",
+          "savings",
+          "outcomes",
+          "terms",
+          "warnings",
+          "assumptions"
+        ],
+        "title": "TimingResult",
+        "type": "object"
+      },
+      "TimingSavings": {
+        "additionalProperties": false,
+        "description": "What waiting saves: positive means waiting is cheaper.",
+        "properties": {
+          "bin_edges": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Bin Edges",
+            "type": "array"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "p5": {
+            "title": "P5",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "p95": {
+            "title": "P95",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mean",
+          "p5",
+          "p50",
+          "p95",
+          "bin_edges",
+          "counts"
+        ],
+        "title": "TimingSavings",
+        "type": "object"
+      },
+      "TimingSolveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/TimingModel"
+          },
+          "samples": {
+            "default": 10000,
+            "maximum": 1000000.0,
+            "minimum": 100.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "TimingSolveRequest",
+        "type": "object"
+      },
+      "TimingSolveResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "explanation": {
+            "$ref": "#/components/schemas/TimingExplanation"
+          },
+          "result": {
+            "$ref": "#/components/schemas/TimingResult"
+          }
+        },
+        "required": [
+          "result",
+          "explanation"
+        ],
+        "title": "TimingSolveResponse",
+        "type": "object"
+      },
+      "TimingSpread": {
+        "additionalProperties": false,
+        "description": "`mean` is the exact value at the averages of the inputs; the others come from the draws.",
+        "properties": {
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "p5": {
+            "title": "P5",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "p95": {
+            "title": "P95",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mean",
+          "p5",
+          "p50",
+          "p95"
+        ],
+        "title": "TimingSpread",
+        "type": "object"
+      },
+      "TimingTerm": {
+        "additionalProperties": false,
+        "properties": {
+          "term": {
+            "enum": [
+              "drop",
+              "rise",
+              "unavailable",
+              "plan_change",
+              "wait_cost"
+            ],
+            "title": "Term",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "term",
+          "value"
+        ],
+        "title": "TimingTerm",
+        "type": "object"
+      },
+      "TimingTermLine": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "term",
+          "name",
+          "value",
+          "text"
+        ],
+        "title": "TimingTermLine",
+        "type": "object"
+      },
+      "TimingTippingPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "number"
+          },
+          "flips_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flips At"
+          },
+          "new_leader": {
+            "anyOf": [
+              {
+                "enum": [
+                  "now",
+                  "wait"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Leader"
+          },
+          "search_high": {
+            "title": "Search High",
+            "type": "number"
+          },
+          "search_low": {
+            "title": "Search Low",
+            "type": "number"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "within_stated_range": {
+            "title": "Within Stated Range",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "target",
+          "current",
+          "flips_at",
+          "until",
+          "new_leader",
+          "within_stated_range",
+          "search_low",
+          "search_high"
+        ],
+        "title": "TimingTippingPoint",
+        "type": "object"
+      },
+      "TimingVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "enum": [
+              "clear",
+              "leaning",
+              "toss_up",
+              "fixed"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "runner_up": {
+            "anyOf": [
+              {
+                "enum": [
+                  "now",
+                  "wait"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Up"
+          },
+          "std_error": {
+            "title": "Std Error",
+            "type": "number"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "now",
+                  "wait"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "level",
+          "winner",
+          "runner_up",
+          "win_rate",
+          "std_error"
+        ],
+        "title": "TimingVerdict",
+        "type": "object"
+      },
+      "TimingWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "no_uncertainty",
+              "point_estimate",
+              "mean_disagrees",
+              "loss_above_price",
+              "unavailable_below_price",
+              "rebook_cheaper",
+              "rise_above_alternative"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "TimingWarning",
+        "type": "object"
+      },
+      "TimingWhatIfExplanation": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "flipped": {
+            "title": "Flipped",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes",
+          "before",
+          "after",
+          "flipped",
+          "notes"
+        ],
+        "title": "TimingWhatIfExplanation",
+        "type": "object"
+      },
+      "TimingWhatIfRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/TimingModel"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOp"
+            },
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          },
+          "samples": {
+            "default": 10000,
+            "maximum": 1000000.0,
+            "minimum": 100.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "ops"
+        ],
+        "title": "TimingWhatIfRequest",
+        "type": "object"
+      },
+      "TimingWhatIfResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "explanation": {
+            "$ref": "#/components/schemas/TimingWhatIfExplanation"
+          },
+          "result": {
+            "$ref": "#/components/schemas/TimingWhatIfResult"
+          }
+        },
+        "required": [
+          "result",
+          "explanation"
+        ],
+        "title": "TimingWhatIfResponse",
+        "type": "object"
+      },
+      "TimingWhatIfResult": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/TimingResult"
+          },
+          "before": {
+            "$ref": "#/components/schemas/TimingResult"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "level_changed": {
+            "title": "Level Changed",
+            "type": "boolean"
+          },
+          "win_rate_delta": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Win Rate Delta",
+            "type": "object"
+          },
+          "winner_changed": {
+            "title": "Winner Changed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "before",
+          "after",
+          "win_rate_delta",
+          "winner_changed",
+          "level_changed"
+        ],
+        "title": "TimingWhatIfResult",
+        "type": "object"
+      },
+      "TimingWhySection": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TimingTermLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "lines"
+        ],
+        "title": "TimingWhySection",
+        "type": "object"
+      },
       "TippingPoint": {
         "additionalProperties": false,
         "properties": {
@@ -3323,6 +4358,23 @@
         "title": "Translated",
         "type": "object"
       },
+      "Unavailable": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "probability": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        },
+        "required": [
+          "probability",
+          "cost"
+        ],
+        "title": "Unavailable",
+        "type": "object"
+      },
       "UserInput": {
         "additionalProperties": false,
         "properties": {
@@ -3410,6 +4462,28 @@
           "std_error"
         ],
         "title": "Verdict",
+        "type": "object"
+      },
+      "WaitOption": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "default": "等一等",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "WaitOption",
         "type": "object"
       },
       "WeightSpec": {
@@ -5825,6 +6899,391 @@
           }
         },
         "summary": "Solve"
+      }
+    },
+    "/api/timing/example": {
+      "get": {
+        "description": "The bundled timing example, as a starting point.",
+        "operationId": "timing_example_api_timing_example_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Timing Example Api Timing Example Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Timing Example"
+      }
+    },
+    "/api/timing/solve": {
+      "post": {
+        "operationId": "timing_solve_api_timing_solve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimingSolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimingSolveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Timing Solve"
+      }
+    },
+    "/api/timing/validate": {
+      "post": {
+        "operationId": "timing_validate_api_timing_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Timing Validate"
+      }
+    },
+    "/api/timing/whatif": {
+      "post": {
+        "operationId": "timing_whatif_api_timing_whatif_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimingWhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimingWhatIfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Timing Whatif"
       }
     },
     "/api/validate": {

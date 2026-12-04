@@ -46,7 +46,7 @@ test("the first page has a group of problems and a group of decisions", async ()
     { ...summary, hash: "b".repeat(64), title: "买哪台二手手机？", author: "某个模型", version: 3, decisions: 0 },
   ]);
   vi.spyOn(api, "list").mockResolvedValue([
-    { id: "abcdef123456", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
+    { id: "abcdef123456", kind: "choice", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
   ]);
   show("#/");
   const problems = (await screen.findByRole("heading", { name: "问题" })).closest("section")!;
@@ -389,7 +389,7 @@ test("deleting a decision brings the counts on the problem rows up to date", asy
     .mockResolvedValueOnce([{ ...summary, decisions: 1 }])
     .mockResolvedValue([{ ...summary, decisions: 0 }]);
   vi.spyOn(api, "list").mockResolvedValue([
-    { id: "abcdef123456", title: "租哪套", updated_at: "2026-11-01T00:00:00.000+00:00", valid: false, problem_title: null, problem_version: null },
+    { id: "abcdef123456", kind: "choice", title: "租哪套", updated_at: "2026-11-01T00:00:00.000+00:00", valid: false, problem_title: null, problem_version: null },
   ]);
   vi.spyOn(api, "remove").mockResolvedValue();
   show("#/");
@@ -458,9 +458,9 @@ test("the message about a name typed twice is tied to the fields it is about", a
 
 test("a decision row says which problem it came from, without repeating a title it shares", async () => {
   vi.spyOn(api, "list").mockResolvedValue([
-    { id: "abcdef123456", title: summary.title, updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: summary.title, problem_version: 1 },
-    { id: "bcdefa123456", title: "我们家的房子", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: summary.title, problem_version: 2 },
-    { id: "cdefab123456", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
+    { id: "abcdef123456", kind: "choice", title: summary.title, updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: summary.title, problem_version: 1 },
+    { id: "bcdefa123456", kind: "choice", title: "我们家的房子", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: summary.title, problem_version: 2 },
+    { id: "cdefab123456", kind: "choice", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
   ]);
   show("#/");
   expect(await screen.findByText(/出自同名问题文件，第 1 版/)).toBeInTheDocument();

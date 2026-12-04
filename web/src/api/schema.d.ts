@@ -311,6 +311,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/timing/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Timing Example
+         * @description The bundled timing example, as a starting point.
+         */
+        get: operations["timing_example_api_timing_example_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timing/solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timing Solve */
+        post: operations["timing_solve_api_timing_solve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timing/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timing Validate */
+        post: operations["timing_validate_api_timing_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timing/whatif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timing Whatif */
+        post: operations["timing_whatif_api_timing_whatif_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/validate": {
         parameters: {
             query?: never;
@@ -680,6 +751,11 @@ export interface components {
             id: string;
             /** Issues */
             issues: components["schemas"]["Issue"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "timing";
             /** Model */
             model: {
                 [key: string]: unknown;
@@ -701,6 +777,11 @@ export interface components {
             id: string;
             /** Issues */
             issues: components["schemas"]["Issue"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "timing";
             /** Model */
             model: {
                 [key: string]: unknown;
@@ -714,6 +795,11 @@ export interface components {
         DecisionSummary: {
             /** Id */
             id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "timing";
             /** Problem Title */
             problem_title: string | null;
             /** Problem Version */
@@ -980,6 +1066,15 @@ export interface components {
             /** Options */
             options: string[];
         };
+        /** NowOption */
+        NowOption: {
+            /**
+             * Name
+             * @default 现在买
+             */
+            name: string;
+            price: components["schemas"]["Quantity"];
+        };
         /** Option */
         Option: {
             /** Id */
@@ -1060,6 +1155,29 @@ export interface components {
             target: string;
             /** Value */
             value?: number | null;
+        };
+        /** PlanChange */
+        PlanChange: {
+            loss: components["schemas"]["Quantity"];
+            probability: components["schemas"]["Quantity"];
+            /**
+             * Relative
+             * @default false
+             */
+            relative: boolean;
+        };
+        /**
+         * PriceChange
+         * @description The price drops, or rises, when the time comes: how likely and by how much.
+         */
+        PriceChange: {
+            probability: components["schemas"]["Quantity"];
+            /**
+             * Relative
+             * @default false
+             */
+            relative: boolean;
+            size: components["schemas"]["Quantity"];
         };
         /** Anchor */
         ProblemAnchor: {
@@ -1561,6 +1679,333 @@ export interface components {
              */
             leaning: number;
         };
+        /**
+         * TimingExplanation
+         * @description Every sentence the engine says about a result, in display order.
+         */
+        TimingExplanation: {
+            assumptions: components["schemas"]["Section"];
+            /** Caveats */
+            caveats: string[];
+            costs: components["schemas"]["Section"];
+            info: components["schemas"]["Section"] | null;
+            /** Inputs */
+            inputs: components["schemas"]["TimingInputInfo"][];
+            /** Meta */
+            meta: string;
+            /** Notes */
+            notes: string[];
+            outcomes: components["schemas"]["TimingOutcomesSection"];
+            /** Reminder */
+            reminder: string;
+            tipping: components["schemas"]["Section"] | null;
+            /** Title */
+            title: string;
+            /** Verdict */
+            verdict: string;
+            why: components["schemas"]["TimingWhySection"] | null;
+        };
+        /** TimingInputInfo */
+        TimingInputInfo: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "probability" | "ratio" | "money";
+            /** Name */
+            name: string;
+            /** Stated */
+            stated: string;
+            /** Target */
+            target: string;
+        };
+        /** TimingModel */
+        TimingModel: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            drop?: components["schemas"]["PriceChange"] | null;
+            /**
+             * Kind
+             * @default timing
+             * @constant
+             */
+            kind: "timing";
+            now: components["schemas"]["NowOption"];
+            plan_change?: components["schemas"]["PlanChange"] | null;
+            rise?: components["schemas"]["PriceChange"] | null;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Title */
+            title: string;
+            unavailable?: components["schemas"]["Unavailable"] | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            wait?: components["schemas"]["WaitOption"] | null;
+        };
+        /** TimingOutcome */
+        TimingOutcome: {
+            /** Now */
+            now: number;
+            /** Now High */
+            now_high: number;
+            /** Now Low */
+            now_low: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "drop" | "rise" | "unavailable" | "unchanged" | "plan_change";
+            /** Probability */
+            probability: number;
+            /** Probability High */
+            probability_high: number;
+            /** Probability Low */
+            probability_low: number;
+            /** Wait */
+            wait: number;
+            /** Wait High */
+            wait_high: number;
+            /** Wait Low */
+            wait_low: number;
+        };
+        /** TimingOutcomeRow */
+        TimingOutcomeRow: {
+            /** Label */
+            label: string;
+            /** Now */
+            now: string;
+            /** Outcome */
+            outcome: string;
+            /** Probability */
+            probability: string;
+            /** Text */
+            text: string;
+            /** Wait */
+            wait: string;
+        };
+        /** TimingOutcomesSection */
+        TimingOutcomesSection: {
+            /** Note */
+            note: string;
+            /** Rows */
+            rows: components["schemas"]["TimingOutcomeRow"][];
+            /** Title */
+            title: string;
+        };
+        /** TimingResult */
+        TimingResult: {
+            /** Assumptions */
+            assumptions: string[];
+            /** Costs */
+            costs: {
+                [key: string]: components["schemas"]["TimingSpread"];
+            };
+            /** Info Values */
+            info_values?: components["schemas"]["InfoValue"][];
+            /**
+             * Kind
+             * @default timing_result
+             * @constant
+             */
+            kind: "timing_result";
+            meta: components["schemas"]["Meta"];
+            /** Outcomes */
+            outcomes: components["schemas"]["TimingOutcome"][];
+            savings: components["schemas"]["TimingSavings"];
+            /** Terms */
+            terms: components["schemas"]["TimingTerm"][];
+            /** Tipping Points */
+            tipping_points?: components["schemas"]["TimingTippingPoint"][];
+            verdict: components["schemas"]["TimingVerdict"];
+            /** Warnings */
+            warnings: components["schemas"]["TimingWarning"][];
+            /** Win Rates */
+            win_rates: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * TimingSavings
+         * @description What waiting saves: positive means waiting is cheaper.
+         */
+        TimingSavings: {
+            /** Bin Edges */
+            bin_edges: number[];
+            /** Counts */
+            counts: number[];
+            /** Mean */
+            mean: number;
+            /** P5 */
+            p5: number;
+            /** P50 */
+            p50: number;
+            /** P95 */
+            p95: number;
+        };
+        /** TimingSolveRequest */
+        TimingSolveRequest: {
+            model: components["schemas"]["TimingModel"];
+            /**
+             * Samples
+             * @default 10000
+             */
+            samples: number;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+        };
+        /** TimingSolveResponse */
+        TimingSolveResponse: {
+            explanation: components["schemas"]["TimingExplanation"];
+            result: components["schemas"]["TimingResult"];
+        };
+        /**
+         * TimingSpread
+         * @description `mean` is the exact value at the averages of the inputs; the others come from the draws.
+         */
+        TimingSpread: {
+            /** Mean */
+            mean: number;
+            /** P5 */
+            p5: number;
+            /** P50 */
+            p50: number;
+            /** P95 */
+            p95: number;
+        };
+        /** TimingTerm */
+        TimingTerm: {
+            /**
+             * Term
+             * @enum {string}
+             */
+            term: "drop" | "rise" | "unavailable" | "plan_change" | "wait_cost";
+            /** Value */
+            value: number;
+        };
+        /** TimingTermLine */
+        TimingTermLine: {
+            /** Name */
+            name: string;
+            /** Term */
+            term: string;
+            /** Text */
+            text: string;
+            /** Value */
+            value: number;
+        };
+        /** TimingTippingPoint */
+        TimingTippingPoint: {
+            /** Current */
+            current: number;
+            /** Flips At */
+            flips_at: number | null;
+            /** New Leader */
+            new_leader: ("now" | "wait") | null;
+            /** Search High */
+            search_high: number;
+            /** Search Low */
+            search_low: number;
+            /** Target */
+            target: string;
+            /** Until */
+            until: number | null;
+            /** Within Stated Range */
+            within_stated_range: boolean;
+        };
+        /** TimingVerdict */
+        TimingVerdict: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "clear" | "leaning" | "toss_up" | "fixed";
+            /** Runner Up */
+            runner_up: ("now" | "wait") | null;
+            /** Std Error */
+            std_error: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Winner */
+            winner: ("now" | "wait") | null;
+        };
+        /** TimingWarning */
+        TimingWarning: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "no_uncertainty" | "point_estimate" | "mean_disagrees" | "loss_above_price" | "unavailable_below_price" | "rebook_cheaper" | "rise_above_alternative";
+            /** Target */
+            target?: string | null;
+        };
+        /** TimingWhatIfExplanation */
+        TimingWhatIfExplanation: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Changes */
+            changes: string[];
+            /** Flipped */
+            flipped: string;
+            /** Notes */
+            notes: string[];
+        };
+        /** TimingWhatIfRequest */
+        TimingWhatIfRequest: {
+            model: components["schemas"]["TimingModel"];
+            /** Ops */
+            ops: components["schemas"]["PatchOp"][];
+            /**
+             * Samples
+             * @default 10000
+             */
+            samples: number;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+        };
+        /** TimingWhatIfResponse */
+        TimingWhatIfResponse: {
+            explanation: components["schemas"]["TimingWhatIfExplanation"];
+            result: components["schemas"]["TimingWhatIfResult"];
+        };
+        /** TimingWhatIfResult */
+        TimingWhatIfResult: {
+            after: components["schemas"]["TimingResult"];
+            before: components["schemas"]["TimingResult"];
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            /** Level Changed */
+            level_changed: boolean;
+            /** Win Rate Delta */
+            win_rate_delta: {
+                [key: string]: number;
+            };
+            /** Winner Changed */
+            winner_changed: boolean;
+        };
+        /** TimingWhySection */
+        TimingWhySection: {
+            /** Lines */
+            lines: components["schemas"]["TimingTermLine"][];
+            /** Title */
+            title: string;
+        };
         /** TippingPoint */
         TippingPoint: {
             /** And Beyond */
@@ -1588,6 +2033,11 @@ export interface components {
             quote: string;
             /** Text */
             text: string;
+        };
+        /** Unavailable */
+        Unavailable: {
+            cost: components["schemas"]["Quantity"];
+            probability: components["schemas"]["Quantity"];
         };
         /** UserInput */
         UserInput: {
@@ -1619,6 +2069,15 @@ export interface components {
             win_rate: number;
             /** Winner */
             winner: string | null;
+        };
+        /** WaitOption */
+        WaitOption: {
+            cost?: components["schemas"]["Quantity"] | null;
+            /**
+             * Name
+             * @default 等一等
+             */
+            name: string;
         };
         /** WeightSpec */
         WeightSpec: {
@@ -3610,6 +4069,352 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SolveResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    timing_example_api_timing_example_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    timing_solve_api_timing_solve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimingSolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimingSolveResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    timing_validate_api_timing_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    timing_whatif_api_timing_whatif_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimingWhatIfRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimingWhatIfResponse"];
                 };
             };
             /** @description Bad Request */

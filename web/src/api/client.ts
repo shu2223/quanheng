@@ -4,6 +4,7 @@ import type { components } from "./schema";
 
 export type S = components["schemas"];
 export type ChoiceModel = S["ChoiceModel"];
+export type TimingModel = S["TimingModel"];
 export type ProblemFile = S["ProblemFile"];
 export type Finding = S["Finding"];
 
@@ -85,6 +86,13 @@ export const api = {
   rescale: (body: S["RescaleRequest"]) =>
     call<S["RescaleResponse"]>("POST", "/api/weights/rescale", body),
   example: () => call<Record<string, unknown>>("GET", "/api/example"),
+  timingSolve: (model: TimingModel, samples: number, seed: number) =>
+    call<S["TimingSolveResponse"]>("POST", "/api/timing/solve", { model, samples, seed }),
+  timingWhatIf: (model: TimingModel, ops: S["PatchOp"][], samples: number, seed: number) =>
+    call<S["TimingWhatIfResponse"]>("POST", "/api/timing/whatif", { model, ops, samples, seed }),
+  timingValidate: (model: unknown) =>
+    call<S["ValidateResponse"]>("POST", "/api/timing/validate", { model }),
+  timingExample: () => call<Record<string, unknown>>("GET", "/api/timing/example"),
   list: () => call<S["DecisionSummary"][]>("GET", "/api/decisions"),
   create: (model: unknown) => call<S["Decision"]>("POST", "/api/decisions", { model }),
   get: (id: string) => call<S["Decision"]>("GET", `/api/decisions/${encodeURIComponent(id)}`),

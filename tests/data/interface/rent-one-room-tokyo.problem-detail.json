@@ -301,6 +301,7 @@
   "decisions": [
     {
       "id": "abcdef123456",
+      "kind": "choice",
       "title": "在东京租一居室，这几套房子选哪套？",
       "updated_at": "2026-12-01T00:00:00.000+00:00",
       "valid": false,

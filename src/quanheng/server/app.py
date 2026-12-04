@@ -143,7 +143,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def _unconfirmed(_: Request, exc: UnconfirmedInputError) -> JSONResponse:
         # Cells alone keep the sentence they always had; a reference value or an order of
         # levels that a problem file suggested is not a "value" and is named as what it is.
-        only_cells = all(target.startswith("scores.") for target in exc.targets)
+        only_cells = not any(target.startswith("criteria.") for target in exc.targets)
         message = zh.API_UNCONFIRMED if only_cells else zh.API_UNCONFIRMED_SUGGESTIONS
         return _error(409, ApiError(code="unconfirmed", message=message, targets=exc.targets))
 

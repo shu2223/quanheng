@@ -306,6 +306,7 @@ test("fill maps remaining cells to right candidate after deleting first candidat
   });
   const made = vi.spyOn(api, "newFromProblem").mockResolvedValue({
     id: "abcdef123456",
+    kind: "choice",
     updated_at: "",
     model: detail.problem,
     valid: false,
@@ -315,6 +316,7 @@ test("fill maps remaining cells to right candidate after deleting first candidat
   });
   vi.spyOn(api, "get").mockResolvedValue({
     id: "abcdef123456",
+    kind: "choice",
     updated_at: "",
     model: detail.problem,
     valid: false,

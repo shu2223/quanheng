@@ -66,6 +66,7 @@ test("a new decision starts with naming the candidates as the file says to", asy
   vi.spyOn(api, "problem").mockResolvedValue(detail);
   const made = vi.spyOn(api, "newFromProblem").mockResolvedValue({
     id: "abcdef123456",
+    kind: "choice",
     updated_at: "",
     model: rentDraft,
     valid: false,
@@ -73,7 +74,7 @@ test("a new decision starts with naming the candidates as the file says to", asy
     carried_from: null,
     carried: [],
   });
-  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", updated_at: "", model: rentDraft, valid: false, issues: [] });
+  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", kind: "choice", updated_at: "", model: rentDraft, valid: false, issues: [] });
   window.location.hash = `#/p/${HASH}`;
   render(<App />);
   await userEvent.click(await screen.findByRole("button", { name: "用它新建决策" }));
@@ -600,7 +601,7 @@ test("a constraint of one's own can only stand on a number criterion", async () 
 // ---------- the editor ----------
 
 test("the editor fetches the problem file by its hash, and works when it is gone", async () => {
-  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", updated_at: "", model: rentDraft, valid: false, issues: [] });
+  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", kind: "choice", updated_at: "", model: rentDraft, valid: false, issues: [] });
   const fetched = vi.spyOn(api, "problem").mockResolvedValue(detail);
   window.location.hash = "#/d/abcdef123456/model";
   const first = render(<App />);
@@ -617,7 +618,7 @@ test("the editor fetches the problem file by its hash, and works when it is gone
 test("going from one step to the next keeps the page alive", async () => {
   // Found in the walkthrough: the editor handed scrollTo's promise to React as a cleanup,
   // and the whole page went blank on the first change of step.
-  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", updated_at: "", model: rentDraft, valid: false, issues: [] });
+  vi.spyOn(api, "get").mockResolvedValue({ id: "abcdef123456", kind: "choice", updated_at: "", model: rentDraft, valid: false, issues: [] });
   vi.spyOn(api, "problem").mockResolvedValue(detail);
   window.location.hash = "#/d/abcdef123456/model";
   render(<App />);
@@ -663,7 +664,7 @@ test("after the unit is changed, the suggested number is no longer shown in the 
 });
 
 function decision(model: unknown): S["Decision"] {
-  return { id: "abcdef123456", updated_at: "", model: model as S["Decision"]["model"], valid: false, issues: [] };
+  return { id: "abcdef123456", kind: "choice", updated_at: "", model: model as S["Decision"]["model"], valid: false, issues: [] };
 }
 
 test("a decision file that cannot be read faithfully is not opened, and nothing is saved over it", async () => {

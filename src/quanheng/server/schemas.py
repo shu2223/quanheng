@@ -16,11 +16,17 @@ from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried
 from quanheng.problem.rules import Finding
 from quanheng.robustness import MAX_SAMPLES, MIN_SAMPLES
+from quanheng.timing.explain import TimingExplanation, TimingWhatIfExplanation
+from quanheng.timing.model import TimingModel
+from quanheng.timing.result import TimingResult
+from quanheng.timing.whatif import TimingWhatIfResult
 from quanheng.weights import PairwiseJudgment
 from quanheng.whatif import PatchOp, WhatIfResult
 
 Samples = Annotated[int, Field(ge=MIN_SAMPLES, le=MAX_SAMPLES)]
 Seed = Annotated[int, Field(ge=0)]
+# What a saved decision is: the file's own `kind`; a file that says none is a choice.
+DecisionKind = Literal["choice", "timing"]
 
 
 class Issue(Model):
@@ -64,6 +70,29 @@ class WhatIfResponse(Model):
     explanation: WhatIfExplanation
 
 
+class TimingSolveRequest(Model):
+    model: TimingModel
+    samples: Samples = 10_000
+    seed: Seed = 0
+
+
+class TimingSolveResponse(Model):
+    result: TimingResult
+    explanation: TimingExplanation
+
+
+class TimingWhatIfRequest(Model):
+    model: TimingModel
+    ops: Annotated[list[PatchOp], Field(min_length=1)]
+    samples: Samples = 10_000
+    seed: Seed = 0
+
+
+class TimingWhatIfResponse(Model):
+    result: TimingWhatIfResult
+    explanation: TimingWhatIfExplanation
+
+
 class PairwiseRequest(Model):
     criteria: list[str]
     judgments: list[PairwiseJudgment]
@@ -98,6 +127,7 @@ class DraftBody(Model):
 
 class DecisionSummary(Model):
     id: str
+    kind: DecisionKind
     # What the file says, mis-encoded characters shown as U+FFFD; such a file is not valid.
     title: str
     updated_at: str  # ISO 8601, UTC
@@ -111,6 +141,7 @@ class DecisionSummary(Model):
 
 class Decision(Model):
     id: str
+    kind: DecisionKind
     updated_at: str
     model: dict[str, Any]
     valid: bool
