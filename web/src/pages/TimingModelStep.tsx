@@ -242,7 +242,7 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
             <span className="row-label">{zh.descriptionLabel}</span>
             <textarea
               className="field row-grow"
-              rows={1}
+              rows={2}
               aria-label={zh.descriptionLabel}
               placeholder={zh.descriptionPlaceholder}
               value={draft.description}

@@ -2135,3 +2135,36 @@ details.disclosure[open] > summary::after {
   align-items: center;
   gap: 0.25rem 0.5rem;
 }
+
+/* A narrow screen: the table of what may happen has to fit the card, so its headings and its
+   cells wrap, and the room round them is smaller. A table that still cannot fit scrolls inside
+   its card, never out of it. */
+.outcome-table thead th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.outcome-table td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 36rem) {
+  .outcome-table {
+    font-size: 0.8125rem;
+  }
+
+  .outcome-table th,
+  .outcome-table td {
+    padding: 0.5rem 0.375rem;
+  }
+}
+
+/* A number and its unit under a mark of the histogram stay in one piece. */
+.histogram-marks > span {
+  white-space: nowrap;
+}
+
+/* Some engines draw their own arrow unless the prefixed name is given too. */
+.select {
+  -webkit-appearance: none;
+}
