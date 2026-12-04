@@ -370,6 +370,40 @@ export function timingQuantityAt(d: TimingDraft, target: TimingTarget): TimingQu
   }
 }
 
+/** The draft with the number at a place changed; the draft itself when that thing is not written. */
+export function withTimingQuantity(
+  d: TimingDraft,
+  target: TimingTarget,
+  change: (q: TimingQuantity) => TimingQuantity,
+): TimingDraft {
+  switch (target) {
+    case "now.price":
+      return { ...d, now: { ...d.now, price: change(d.now.price) } };
+    case "wait.cost":
+      return d.wait.cost === null ? d : { ...d, wait: { ...d.wait, cost: change(d.wait.cost) } };
+    case "drop.probability":
+      return d.drop === null ? d : { ...d, drop: { ...d.drop, probability: change(d.drop.probability) } };
+    case "drop.size":
+      return d.drop === null ? d : { ...d, drop: { ...d.drop, size: change(d.drop.size) } };
+    case "rise.probability":
+      return d.rise === null ? d : { ...d, rise: { ...d.rise, probability: change(d.rise.probability) } };
+    case "rise.size":
+      return d.rise === null ? d : { ...d, rise: { ...d.rise, size: change(d.rise.size) } };
+    case "unavailable.probability":
+      return d.unavailable === null
+        ? d
+        : { ...d, unavailable: { ...d.unavailable, probability: change(d.unavailable.probability) } };
+    case "unavailable.cost":
+      return d.unavailable === null ? d : { ...d, unavailable: { ...d.unavailable, cost: change(d.unavailable.cost) } };
+    case "plan_change.probability":
+      return d.plan_change === null
+        ? d
+        : { ...d, plan_change: { ...d.plan_change, probability: change(d.plan_change.probability) } };
+    case "plan_change.loss":
+      return d.plan_change === null ? d : { ...d, plan_change: { ...d.plan_change, loss: change(d.plan_change.loss) } };
+  }
+}
+
 function valueIssue(path: string, q: TimingQuantity): Issue[] {
   const v = q.value;
   const missing = (x: Num) => x === null;

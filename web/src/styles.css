@@ -2005,3 +2005,41 @@ details.disclosure[open] > summary::after {
     border-color: var(--accent);
   }
 }
+
+
+/* ---------- timing: the page where a decision about when is filled in ---------- */
+
+/* One number with its name: the name above, its hint or its way of being written beside it,
+   then the input. Never a label around a whole row: a click on the row would reach the input. */
+.timing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.timing-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+}
+
+.timing-field-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What lies under a switch that is on. */
+.timing-event-body {
+  border-top: 0.5px solid var(--separator);
+}
+
+.timing-event-body > .row-block + .row-block::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  right: 0;
+  border-top: 0.5px solid var(--separator);
+}
