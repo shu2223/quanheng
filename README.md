@@ -18,7 +18,8 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Done |
 | 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Done |
 | 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting, value extraction | Optional enhancement | Done |
-| 2 | Timing model | Designed separately | Not started |
+| 2a | Timing model: engine and command line (buy now or wait) | Solve a hand-written timing decision and ask "what if" | Done |
+| 2b | Timing model: service and interface | Decide between now and later in the browser | Done |
 | 3 | Allocation model | Designed separately | Not started |
 | 4 | File import | Designed separately | Not started |
 | 5 | Desktop shell | Later | Not started |
@@ -92,6 +93,26 @@ A 的"房租"：78,000 → 93,600
 ```
 
 Add `--json` for machine-readable output, and `--samples N` / `--seed S` to change the sampling. Exit codes: 0 success, 2 bad file or arguments, 3 something unconfirmed (a value, or a reference value or an order of levels that a problem file suggested).
+
+### A decision about timing
+
+A timing decision compares buying now with waiting until a later date, given what may happen by then: the price drops, rises, the item is gone, or your plan changes. You give each chance and amount as a value or a range. Nothing is invented for you, and the share in the verdict says how robust it is to your ranges, not how likely you are to be better off afterwards.
+
+```bash
+uv run quanheng solve examples/flight-now-or-wait.json
+```
+
+```text
+去大阪的机票，现在买还是等到 12 月 20 日？
+倾向 现在买　从你填的范围里取 10,000 组数，现在买 在 78% 的组里期望成本更低（±0.8%）
+...
+两种做法的期望成本
+  · 现在买：按你填的数平均 38,600 日元；中间 90% 的组在 37,068–40,134 日元之间
+  · 等到 12 月 20 日：按你填的数平均 39,375 日元；中间 90% 的组在 36,841–41,964 日元之间
+  · 等到 12 月 20 日 比 现在买：平均多花 775 日元；中间 90% 的组从多花 2,401 日元到省 780.9 日元
+```
+
+`whatif` works as it does for a choice (`--set`, `--scale` and `--shift` on the numbers of the file). In the browser, the first page has a card for each kind of decision.
 
 ## Problem files
 
@@ -247,7 +268,7 @@ Written in Chinese.
 - Overall design: [docs/superpowers/specs/2026-11-26-quanheng-design.md](docs/superpowers/specs/2026-11-26-quanheng-design.md)
 - Problem files: [docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
 - In-app LLM: [docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
-- Timing model (design): [docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
+- Timing model: [docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
 - Allocation model (design): [docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 
 ## License

@@ -5,6 +5,13 @@ import { blankDraft, damage, SCHEMA_VERSION, tooNew, type Issue } from "../model
 import { fmtWhen } from "../model/format";
 import { useLlmSettings } from "../model/llm";
 import { sourcesAreOld } from "../model/problem";
+import {
+  blankTimingDraft,
+  TIMING_SCHEMA_VERSION,
+  timingDamage,
+  timingTooNew,
+  writeTiming,
+} from "../model/timing";
 import { go } from "../router";
 import { ConfirmButton, Loading, NavBar, PageTitle, Section, useToast } from "../ui";
 import { zh } from "../zh";
@@ -81,22 +88,29 @@ export function Home() {
 
   async function importFile(file: File) {
     let data: unknown;
+    let kind: unknown;
     try {
       data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
       const ok = typeof data === "object" && data !== null && !Array.isArray(data);
-      const kind = ok ? (data as Record<string, unknown>).kind : undefined;
-      if (!ok || (kind !== undefined && kind !== "choice")) throw new Error("not a decision");
+      if (!ok) throw new Error("not a decision");
+      kind = (data as Record<string, unknown>).kind;
     } catch {
       toast(zh.importFailed);
       return;
     }
-    const newer = tooNew(data);
+    // What the file says it is decides which checks it must pass: each kind of decision has its
+    // own version and its own places that cannot be read faithfully.
+    if (kind !== undefined && kind !== "choice" && kind !== "timing") {
+      toast(zh.unknownKind(String(kind)));
+      return;
+    }
+    const newer = kind === "timing" ? timingTooNew(data) : tooNew(data);
     if (newer !== null) {
-      toast(zh.tooNew(newer, SCHEMA_VERSION));
+      toast(zh.tooNew(newer, kind === "timing" ? TIMING_SCHEMA_VERSION : SCHEMA_VERSION));
       return;
     }
     // A file this interface cannot read faithfully is not taken in: it could not be opened.
-    const unreadable = damage(data);
+    const unreadable = kind === "timing" ? timingDamage(data) : damage(data);
     setRefused(unreadable.length > 0 ? unreadable : null);
     if (unreadable.length === 0) await open(data);
   }
@@ -162,17 +176,49 @@ export function Home() {
             </Section>
 
             <Section title={zh.decisionsTitle}>
+              <div className="home-cards">
+                <section className="home-card" aria-labelledby="card-choice">
+                  <div>
+                    <h3 className="home-card-title" id="card-choice">
+                      {zh.timing.choiceCardTitle}
+                    </h3>
+                    <p className="home-card-lead">{zh.timing.choiceCardLead}</p>
+                  </div>
+                  <div className="btn-row">
+                    <button type="button" className="btn" onClick={() => open(blankDraft())}>
+                      {zh.timing.newChoice}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-tinted"
+                      onClick={() => api.example().then(open, () => toast(zh.networkError))}
+                    >
+                      {zh.timing.choiceExample}
+                    </button>
+                  </div>
+                </section>
+                <section className="home-card" aria-labelledby="card-timing">
+                  <div>
+                    <h3 className="home-card-title" id="card-timing">
+                      {zh.timing.timingCardTitle}
+                    </h3>
+                    <p className="home-card-lead">{zh.timing.timingCardLead}</p>
+                  </div>
+                  <div className="btn-row">
+                    <button type="button" className="btn" onClick={() => open(writeTiming(blankTimingDraft()))}>
+                      {zh.timing.newTiming}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-tinted"
+                      onClick={() => api.timingExample().then(open, () => toast(zh.networkError))}
+                    >
+                      {zh.timing.timingExample}
+                    </button>
+                  </div>
+                </section>
+              </div>
               <div className="btn-row section-actions">
-                <button type="button" className="btn" onClick={() => open(blankDraft())}>
-                  {zh.newDecision}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-tinted"
-                  onClick={() => api.example().then(open, () => toast(zh.networkError))}
-                >
-                  {zh.openExample}
-                </button>
                 <button type="button" className="btn btn-plain" onClick={() => fileInput.current?.click()}>
                   {zh.importFile}
                 </button>
@@ -219,7 +265,10 @@ export function Home() {
                         onClick={() => go({ page: "decision", id: d.id, step: d.valid ? "result" : "model" })}
                       >
                         <span className="row-grow">
-                          <span className="row-title">{d.title || zh.untitled}</span>
+                          <span className="row-title-line">
+                            <span className="row-title">{d.title || zh.untitled}</span>
+                            {d.kind === "timing" && <span className="badge">{zh.timing.badge}</span>}
+                          </span>
                           <span className="row-secondary">
                             {fmtWhen(d.updated_at, now, zh.justNow)}
                             {d.problem_title !== null && ` · ${fromProblem(d)}`}

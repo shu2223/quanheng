@@ -3,13 +3,16 @@ import { useEffect, useState } from "react";
 import { api, ApiFailure, type ProblemFile } from "../api/client";
 import { forget, reasonInDraft, recall } from "../model/carried";
 import { damage, normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
-import { go, type Step } from "../router";
+import { normalizeTiming, TIMING_SCHEMA_VERSION, timingDamage, timingTooNew, writeTiming, type TimingDraft } from "../model/timing";
+import { go, replace, type Step } from "../router";
 import { Loading, NavBar, Segmented } from "../ui";
 import { zh } from "../zh";
 import { CarriedReport } from "./CarriedReport";
 import { DecisionShell, useShell, type EditorCodec } from "./DecisionShell";
 import { ModelStep } from "./ModelStep";
 import { ResultStep } from "./ResultStep";
+import { TimingModelStep } from "./TimingModelStep";
+import { TimingResultStep } from "./TimingResultStep";
 import { WeightsStep } from "./WeightsStep";
 
 export type Update = (change: (d: Draft) => Draft) => void;
@@ -29,6 +32,23 @@ const CHOICE: EditorCodec<Draft> = {
   write: (draft) => draft,
   titleOf: (draft) => draft.title,
 };
+
+/** What a timing decision says about its own file: the same two refusals as a choice has. */
+const TIMING: EditorCodec<TimingDraft> = {
+  tooNew: (raw) => {
+    const newer = timingTooNew(raw);
+    return newer === null ? null : zh.tooNew(newer, TIMING_SCHEMA_VERSION);
+  },
+  damage: timingDamage,
+  read: normalizeTiming,
+  write: writeTiming,
+  titleOf: (draft) => draft.title,
+};
+
+/** The kind a saved file says it is. A file that says none is a choice, as always. */
+function kindOf(raw: unknown): unknown {
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>).kind : undefined;
+}
 
 /** A decision: fetched, then handed to the page of its kind. */
 export function Editor(props: { id: string; step: Step }) {
@@ -65,10 +85,60 @@ export function Editor(props: { id: string; step: Step }) {
       </>
     );
   }
+  const kind = kindOf(raw);
+  if (kind === "timing") {
+    return (
+      <DecisionShell id={props.id} stepKey={props.step === "result" ? "result" : "model"} raw={raw} codec={TIMING}>
+        <TimingEditor id={props.id} step={props.step} />
+      </DecisionShell>
+    );
+  }
+  if (kind !== undefined && kind !== "choice") {
+    // A kind this interface does not know is not opened as a choice and saved back as one.
+    return (
+      <>
+        <NavBar back={back} />
+        <main className="page">
+          <div className="center-state">{zh.unknownKind(String(kind))}</div>
+        </main>
+      </>
+    );
+  }
   return (
     <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={CHOICE}>
       <ChoiceEditor id={props.id} step={props.step} />
     </DecisionShell>
+  );
+}
+
+/** A timing decision has two steps, filling in and the result; there is no page of weights. */
+function TimingEditor(props: { id: string; step: Step }) {
+  const { draft, update, back, status } = useShell<TimingDraft>();
+  const step: "model" | "result" = props.step === "result" ? "result" : "model";
+  useEffect(() => {
+    // An address for a step this kind does not have is replaced, not kept in the list of places.
+    if (props.step === "weights") replace({ page: "decision", id: props.id, step: "model" });
+  }, [props.id, props.step]);
+  const goto = (s: "model" | "result") => go({ page: "decision", id: props.id, step: s });
+  const steps = (
+    <Segmented<"model" | "result">
+      label={zh.timing.steps.model}
+      value={step}
+      onChange={goto}
+      options={[
+        { value: "model", label: zh.timing.steps.model },
+        { value: "result", label: zh.timing.steps.result },
+      ]}
+    />
+  );
+  return (
+    <>
+      <NavBar back={back} center={steps} end={status} />
+      <main className="page" key={step}>
+        {step === "model" && <TimingModelStep draft={draft} update={update} next={() => goto("result")} />}
+        {step === "result" && <TimingResultStep draft={draft} edit={() => goto("model")} />}
+      </main>
+    </>
   );
 }
 

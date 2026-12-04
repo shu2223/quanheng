@@ -18,7 +18,8 @@
 | 1c-3 | 服务层和界面：问题库、导入、按问题填表 | 在浏览器里从导入走到结果 | 已完成 |
 | 1c-4 | 复用：沿用上次的，资料过时提醒 | 第二次用同一个问题更省事 | 已完成 |
 | 1d | 应用内的 LLM：讲解、自然语言假设追问、应用内起草、从文字提取数值 | 可选的增强 | 已完成 |
-| 2 | 时机模型 | 单独设计 | 未开始 |
+| 2a | 时机模型：引擎、命令行（现在办，还是等一等） | 对手写的时机决策文件求解、做假设追问 | 已完成 |
+| 2b | 时机模型：服务层和界面 | 在浏览器里完成一次“现在办还是等” | 已完成 |
 | 3 | 分配模型 | 单独设计 | 未开始 |
 | 4 | 文件导入 | 单独设计 | 未开始 |
 | 5 | 桌面壳 | 以后 | 未开始 |
@@ -92,6 +93,26 @@ A 的"房租"：78,000 → 93,600
 ```
 
 加 `--json` 得到机器可读的输出，`--samples N` 和 `--seed S` 调整抽样。退出码：0 成功，2 文件或参数有错，3 有未确认的内容（数值，或者问题文件建议的参照值和档位顺序）。
+
+### 时机决策
+
+时机决策比较“现在就买”和“等到以后某个时点再买”：到时候价格可能降、可能涨、可能买不到，计划也可能变。每个概率和金额你填成一个值或者一个范围，工具不替你编数；结论里的比例说的是结论对你填的范围有多稳，不是事后更省的概率。
+
+```bash
+uv run quanheng solve examples/flight-now-or-wait.json
+```
+
+```text
+去大阪的机票，现在买还是等到 12 月 20 日？
+倾向 现在买　从你填的范围里取 10,000 组数，现在买 在 78% 的组里期望成本更低（±0.8%）
+...
+两种做法的期望成本
+  · 现在买：按你填的数平均 38,600 日元；中间 90% 的组在 37,068–40,134 日元之间
+  · 等到 12 月 20 日：按你填的数平均 39,375 日元；中间 90% 的组在 36,841–41,964 日元之间
+  · 等到 12 月 20 日 比 现在买：平均多花 775 日元；中间 90% 的组从多花 2,401 日元到省 780.9 日元
+```
+
+`whatif` 的用法和选择决策一样（对文件里的数字用 `--set`、`--scale`、`--shift`）。在浏览器里，首页为每一类决策各放了一张卡片。
 
 ## 问题文件
 
@@ -245,7 +266,7 @@ uv run quanheng problem kit docs/problem-kit --force
 - 总体设计：[docs/superpowers/specs/2026-11-26-quanheng-design.md](docs/superpowers/specs/2026-11-26-quanheng-design.md)
 - 问题文件：[docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
 - 应用内的语言模型：[docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
-- 时机模型（设计中）：[docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
+- 时机模型：[docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
 - 分配模型（设计中）：[docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 
 ## 许可证

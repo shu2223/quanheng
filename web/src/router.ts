@@ -79,6 +79,14 @@ export function go(route: Route): void {
   window.location.hash = href(route);
 }
 
+/** Move to another page without keeping the old address in the browser's list of places. */
+export function replace(route: Route): void {
+  const next = href(route);
+  if (window.location.hash === next) return;
+  window.history.replaceState(null, "", next);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
