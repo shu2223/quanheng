@@ -9,6 +9,13 @@ from quanheng.choice.model import ChoiceModel
 from quanheng.problem import limits
 
 
+@pytest.fixture(autouse=True)
+def _clear_llm_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep developer LLM environment variables out of every test."""
+    for name in ("QUANHENG_LLM_BASE_URL", "QUANHENG_LLM_MODEL", "QUANHENG_LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--update-golden",

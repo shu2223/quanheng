@@ -17,7 +17,7 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1c-2 | Decision file version 2 and the engine: confirmation gate, level criteria, drafts from a problem | Generate a draft from a problem file on the command line and solve the filled-in decision | Done |
 | 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Done |
 | 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Done |
-| 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting | Optional enhancement | Not started |
+| 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting, value extraction | Optional enhancement | Done |
 | 2 | Timing model | Designed separately | Not started |
 | 3 | Allocation model | Designed separately | Not started |
 | 4 | File import | Designed separately | Not started |
@@ -227,12 +227,28 @@ uv run pytest tests/test_problem_corpus.py --update-corpus   # the invalid and w
 uv run quanheng problem kit docs/problem-kit --force
 ```
 
+## Optional in-app LLM
+
+Without any language-model configuration, all manual forms, the problem library, and every deterministic calculation remain complete. Opening "语言模型（可选）" (`#/settings`) from the bottom of the home page — or setting `QUANHENG_LLM_BASE_URL`, `QUANHENG_LLM_MODEL`, and `QUANHENG_LLM_API_KEY` in the environment — enables four click-triggered helpers:
+
+- **Explanation**: adds up to three connecting paragraphs below the engine's deterministic output using placeholders only; prose outside placeholders is restricted by a Chinese character/punctuation whitelist with no numerals or verdict/ranking words, and code fills subject-bearing facts.
+- **Natural-language what-if**: translates a question into form patches whose quotes appear verbatim in your question and whose magnitudes derive from numbers stated there; populates the form and stops until you click compare.
+- **In-app problem drafting**: drafts a problem file from a short description, stamps identity (`id`, `version`, `authoring`) and strips `sources`/`quotes` in code, and runs the same problem-file checker (up to 3 page-driven attempts) before manual import.
+- **Candidate and value extraction**: extracts candidate names and numeric criterion values from text; entries become `quoted` only when verbatim option name, quote, and unsigned numeric match hold, otherwise downgrading to `llm_inferred` with fixed code-written reasons — all entering unconfirmed.
+
+**Connection and key boundaries**: calls OpenAI-compatible `/chat/completions` only. Remote endpoints require `https://`; `http://` is restricted to loopback hosts (verified on connect, bypassing proxies). API keys are never returned by the service, logged, or stored in decision files or browser storage; choosing "remember on this machine" stores plain text in `llm.json` in the user data directory (leave unchecked for memory-only, or use environment variables).
+
+**Limitations**: deterministic checks verify form and numeric provenance rather than semantic accuracy; data sent leaves only for the configured provider; model prose is not reproducible — deterministic engine results always govern.
+
 ## Design documents
 
 Written in Chinese.
 
 - Overall design: [docs/superpowers/specs/2026-11-26-quanheng-design.md](docs/superpowers/specs/2026-11-26-quanheng-design.md)
 - Problem files: [docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
+- In-app LLM: [docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
+- Timing model (design): [docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
+- Allocation model (design): [docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 
 ## License
 

@@ -47,3 +47,32 @@ OUTPUT_REJECTED = "语言模型的回答没有通过检查，已经丢弃。"
 REJECTED_NO_OBJECT = "回答里找不到一个 JSON 对象"
 REJECTED_BAD_JSON = "回答里的 JSON 不合规（有重复的键，或者有 NaN、Infinity）"
 REJECTED_TOO_LONG = "回答太长"
+
+# 测试连接发的固定消息（设计 6.4）。
+TEST_PROMPT = "只回复一个字：好"
+
+# 设置校验与读取。
+SETTINGS_BASE_URL_EMPTY = "服务地址不能为空。"
+SETTINGS_BASE_URL_TOO_LONG = "服务地址太长（最多 {limit} 个字符）。"
+SETTINGS_BASE_URL_BAD_CHARS = (
+    "服务地址只能包含可打印的 ASCII 字符，不能有空白、控制字符或非 ASCII 字符。"
+)
+SETTINGS_BASE_URL_INVALID = "服务地址不是有效的网址。"
+SETTINGS_BASE_URL_SCHEME = "服务地址必须以 https:// 或本机的 http:// 开头。"
+SETTINGS_BASE_URL_USERINFO = "服务地址里不能带用户名或密码。"
+SETTINGS_BASE_URL_QUERY_OR_FRAGMENT = "服务地址里不能带查询参数（?）或片段（#）。"
+SETTINGS_BASE_URL_HTTP_NOT_LOCAL = "http 只能用于本机（localhost 或回环地址）；其余地址请用 https。"
+
+SETTINGS_MODEL_EMPTY = "模型名不能为空。"
+SETTINGS_MODEL_TOO_LONG = "模型名太长（当前 {length} 个字符，最多 {limit} 个字符）。"
+SETTINGS_MODEL_UNREADABLE = "模型名里含有无法写入文件的字符。"
+SETTINGS_MODEL_NEWLINE = "模型名只能是一行，不能换行。"
+SETTINGS_MODEL_BAD_CHARS = "模型名里含有不允许的字符（{chars}）。"
+
+SETTINGS_API_KEY_TOO_LONG = "密钥太长（最多 {limit} 个字符）。"
+SETTINGS_API_KEY_BAD_CHARS = "密钥只能包含可打印的 ASCII 字符，不能有空格、换行或其它字符。"
+
+SETTINGS_FILE_UNREADABLE = "数据目录里的 llm.json 读不了。"
+SETTINGS_FILE_CORRUPT = "数据目录里的 llm.json 格式不对。"
+WHATIF_QUESTION_BLANK = "请先写一句假设的问题。"
+TEXT_BLANK = "请先输入描述。"

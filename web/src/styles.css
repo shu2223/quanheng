@@ -1767,6 +1767,10 @@ details.disclosure[open] > summary::after {
   .inline-details > summary {
     padding: 0.5rem 0;
   }
+  .chip {
+    min-height: 2.25rem;
+    padding: 0.375rem 0.75rem;
+  }
 }
 
 /* ---------- accessibility preferences ---------- */
@@ -1862,4 +1866,102 @@ details.disclosure[open] > summary::after {
 .issue-list {
   margin-top: 0.5rem;
   text-align: start;
+}
+
+/* ---------- optional in-app LLM ---------- */
+
+.llm-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--separator);
+}
+
+.llm-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.llm-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.llm-paragraphs {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.625rem;
+  line-height: 1.65;
+}
+
+.llm-paragraphs p {
+  margin: 0;
+}
+
+/* Filled facts: distinct background tint AND hairline border (never colour alone);
+   full --label text ensures >12:1 contrast in both light and dark modes. */
+.llm-fact {
+  background: var(--accent-tint);
+  color: var(--label);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  border-radius: 5px;
+  padding: 0.0625rem 0.3125rem;
+  margin: 0 0.0625rem;
+}
+
+.llm-attribution {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--label-2);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid var(--separator);
+  background: var(--fill-2);
+  color: var(--label);
+  border-radius: 999px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.chip:hover {
+  background: var(--fill);
+}
+
+.provider-said {
+  margin: 0.5rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--fill-2);
+  font: 400 0.8125rem/1.45 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--label);
+}
+
+.llm-inline-note {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--label-2);
+}
+
+@media (prefers-contrast: more) {
+  .llm-fact {
+    border-color: var(--accent);
+  }
 }

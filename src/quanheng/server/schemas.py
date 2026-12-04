@@ -1,6 +1,6 @@
 """Request and response bodies of the HTTP interface."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -9,6 +9,10 @@ from quanheng.choice.evaluate import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult
+from quanheng.llm.explain import Segment
+from quanheng.llm.fill import FoundCell, SubmittedCell
+from quanheng.llm.settings import SettingsSource
+from quanheng.llm.translate import Translated
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried
 from quanheng.problem.rules import Finding
@@ -27,7 +31,8 @@ class Issue(Model):
 class ApiError(Model):
     # "forbidden" | "not_found" | "too_large" | "invalid" | "unconfirmed" | "patch"
     # | "problem_invalid" | "storage" | "carry_over_changed" | "unreadable"
-    # | "method_not_allowed"
+    # | "method_not_allowed" | "llm_not_configured" | "llm_env_managed"
+    # | "llm_unreachable" | "llm_refused" | "llm_bad_answer" | "llm_output_rejected"
     code: str
     message: str
     issues: list[Issue] = Field(default_factory=list)
@@ -181,11 +186,19 @@ class CarryFrom(Model):
     updated_at: str  # as `CarrySource.updated_at` gave it: the decision as it stood then
 
 
+class FilledFromText(Model):
+    """Candidate cell values extracted from text, submitted for server-side recheck (F7)."""
+
+    text: Annotated[str, Field(max_length=8000)]
+    cells: list[SubmittedCell]
+
+
 class NewFromProblem(Model):
     options: list[str]  # the names of the candidates
     # The decision to carry over from: the one `ProblemDetail.carry_over` named when the
     # user asked for it. Left out or null, nothing is carried over.
     carry_over: CarryFrom | None = None
+    filled: FilledFromText | None = None
 
 
 class DecisionFromProblem(Decision):
@@ -193,3 +206,62 @@ class DecisionFromProblem(Decision):
 
     carried_from: CarrySource | None  # None: carrying over was not asked for
     carried: list[Carried]  # what was carried and what was not, each with its reason
+
+
+# ---- 应用内的语言模型（里程碑 1d）----
+
+
+class LlmSettings(Model):
+    configured: bool
+    source: SettingsSource
+    base_url: str
+    model: str
+    key_set: bool
+    remembered: bool
+    problem: str | None = None
+
+
+class PutLlmSettings(Model):
+    base_url: str
+    model: str
+    api_key: str | None = None
+    remember: bool = False
+
+
+class LlmTestOk(Model):
+    ok: Literal[True] = True
+
+
+class LlmExplainResponse(Model):
+    paragraphs: list[list[Segment]]
+    model: str
+
+
+class LlmWhatIfRequest(Model):
+    model: ChoiceModel
+    question: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class LlmWhatIfResponse(Model):
+    ops: list[Translated]
+
+
+class LlmProblemRequest(Model):
+    text: Annotated[str, Field(min_length=1, max_length=8000)]
+    previous: str | None = None
+
+
+class LlmProblemResponse(Model):
+    cannot: bool
+    text: str | None = None
+    check: ProblemCheck | None = None
+
+
+class LlmFillRequest(Model):
+    hash: str
+    text: Annotated[str, Field(min_length=1, max_length=8000)]
+
+
+class LlmFillResponse(Model):
+    options: list[str]
+    cells: list[FoundCell]

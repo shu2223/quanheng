@@ -3,9 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
 import { issues, toModel, unconfirmed, type Draft } from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
+import { getAutoExplain, useLlmSettings } from "../model/llm";
 import type { Step } from "../router";
 import { Loading, NumberField, Section, Segmented, useFocusOnArrival } from "../ui";
 import { zh } from "../zh";
+import { AskWhatIf } from "./AskWhatIf";
+import { forgetExplanations, LlmExplain } from "./LlmExplain";
 import { waitingText } from "./ModelStep";
 
 type Op = S["PatchOp"]["op"];
@@ -15,6 +18,7 @@ export interface OpDraft {
   op: Op;
   value: number | null;
   level: string | null;
+  fromLlm?: { quote: string; text: string };
 }
 
 /** The levels a what-if target can be set to, when it is a cell that holds a level. */
@@ -299,8 +303,9 @@ function WhatIf(props: {
   seed: number;
   ops: OpDraft[];
   setOps: (ops: OpDraft[]) => void;
+  llm: S["LlmSettings"];
 }) {
-  const { model, ops, setOps } = props;
+  const { model, ops, setOps, llm } = props;
   // What came back, and the changes it came back for. Once the form says something else, the
   // answer on screen would be the answer to another question, so it is no longer shown.
   const [answer, setAnswer] = useState<{
@@ -318,7 +323,9 @@ function WhatIf(props: {
   const first = groups[0]?.items[0]?.value ?? "";
   const ready = ops.length > 0 && ops.every((o) => opReady(model, o));
   const hasLevels = model.criteria.some((c) => c.levels);
-  const change = (i: number, patch: Partial<OpDraft>) => setOps(ops.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const hasLlmOps = ops.some((o) => o.fromLlm !== undefined);
+  const change = (i: number, patch: Partial<OpDraft>) =>
+    setOps(ops.map((x, j) => (j === i ? { ...x, ...patch, fromLlm: undefined } : x)));
 
   async function run() {
     setBusy(true);
@@ -350,6 +357,14 @@ function WhatIf(props: {
       id="whatif"
     >
       <div className="group">
+        {llm.configured && <AskWhatIf model={model} baseUrl={llm.base_url} onApply={setOps} />}
+        {hasLlmOps && (
+          <div className="row-block">
+            <div className="banner banner-neutral" role="status">
+              {zh.askWhatIfBanner}
+            </div>
+          </div>
+        )}
         {ops.map((o, i) => {
           const levels = levelsOfTarget(model, o.target);
           return (
@@ -417,6 +432,9 @@ function WhatIf(props: {
               )}
             </div>
             {levels && <div className="op-note">{zh.whatifLevelOnly}</div>}
+            {o.fromLlm && (
+              <div className="op-note">{zh.askWhatIfRowQuote(o.fromLlm.quote, o.fromLlm.text)}</div>
+            )}
           </div>
           );
         })}
@@ -509,6 +527,7 @@ const cache = new Map<string, Solved>();
 /** Forget every result. For tests: one test's answers must not stand in for another's. */
 export function forgetResults(): void {
   cache.clear();
+  forgetExplanations();
 }
 const CACHE_SIZE = 8;
 
@@ -521,10 +540,12 @@ function remember(solved: Solved): Solved {
 
 export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) {
   const { draft } = props;
+  const { settings: llm } = useLlmSettings();
   const model = useMemo(() => toModel(draft), [draft]);
   const [samples, setSamples] = useState(10_000);
   const [seed, setSeed] = useState(0);
   const [solved, setSolved] = useState<Solved | null>(null);
+  const [freshKey, setFreshKey] = useState<string | null>(null);
   const [ops, setOps] = useState<OpDraft[]>([]);
   const pending = unconfirmed(draft);
   const key = model && pending.length === 0 ? JSON.stringify([model, samples, seed]) : "";
@@ -533,7 +554,11 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
     if (!key || !model || cache.has(key)) return;
     let live = true;
     api.solve(model, samples, seed).then(
-      (response) => live && setSolved(remember({ key, response })),
+      (response) => {
+        if (!live) return;
+        setSolved(remember({ key, response }));
+        setFreshKey(key);
+      },
       (e: unknown) => {
         if (!live) return;
         if (e instanceof ApiFailure && e.error.code === "unconfirmed") {
@@ -622,7 +647,18 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
           ))}
         </Section>
       )}
-      <WhatIf model={model} samples={samples} seed={seed} ops={opsOrDefault} setOps={setOps} />
+      {llm.configured && (
+        <LlmExplain
+          key={key}
+          solveKey={key}
+          model={model}
+          samples={samples}
+          seed={seed}
+          baseUrl={llm.base_url}
+          autoRun={freshKey === key && getAutoExplain()}
+        />
+      )}
+      <WhatIf model={model} samples={samples} seed={seed} ops={opsOrDefault} setOps={setOps} llm={llm} />
       <Section>
         <div className="group">
           <details className="disclosure">

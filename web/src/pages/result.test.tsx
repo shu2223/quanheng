@@ -151,7 +151,7 @@ test("the page says that the scores of levels are outside these analyses, and wh
   const origins = screen.getByText("参照值的来历").closest("details")!;
   expect(within(origins).getByText('“房租”的“差”是 110,000 日元/月：问题文件的建议，你已确认')).toBeInTheDocument();
   expect(within(origins).getByText('“面积”的“好”是 35 平方米：你改过，问题文件建议的是 30 平方米')).toBeInTheDocument();
-  expect(within(origins).getByText("理由：接近常见范围的上端。")).toBeInTheDocument();
+  expect(within(origins).getByText("理由（未经核实）：接近常见范围的上端。")).toBeInTheDocument();
   expect(within(origins).getAllByText(/^引文（未经核实）：/).length).toBeGreaterThan(0);
   expect(within(origins).getByText(/“采光”的档位从差到好是 白天也要开灯 → 阴天要开灯 → 全天明亮/)).toBeInTheDocument();
   expect(screen.getByText(/问题文件 rent-one-room-tokyo 第 1 版$/)).toBeInTheDocument();

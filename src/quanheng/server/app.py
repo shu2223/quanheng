@@ -18,8 +18,13 @@ from starlette.types import Scope
 import quanheng
 from quanheng import zh
 from quanheng.errors import PatchError, ScaleError, UnconfirmedInputError
+from quanheng.llm.client import OpenAIClient
+from quanheng.llm.errors import LlmError, OutputRejected
+from quanheng.llm.errors import Refused as LlmRefused
+from quanheng.llm.settings import LlmConfig, SettingsProblem, SettingsStore
 from quanheng.server.api import Refused, router
 from quanheng.server.body import BodyLimit
+from quanheng.server.llm import router as llm_router
 from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
 from quanheng.server.security import LocalOnly
@@ -63,6 +68,7 @@ class Settings:
     token: str
     allowed_origins: frozenset[str]
     static_dir: Path = field(default=STATIC_DIR)
+    llm_env: LlmConfig | SettingsProblem | None = None
 
 
 def _error(status: int, error: ApiError, headers: dict[str, str] | None = None) -> JSONResponse:
@@ -113,7 +119,21 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.store = DecisionStore(settings.data_dir)
     app.state.problems = ProblemStore(settings.data_dir)
+    app.state.llm = SettingsStore(settings.data_dir, settings.llm_env)
+    app.state.llm_client = lambda cfg: OpenAIClient(
+        cfg, user_agent=f"quanheng/{quanheng.__version__}"
+    )
     app.include_router(router)
+    app.include_router(llm_router)
+
+    @app.exception_handler(LlmError)
+    async def _llm_error(_: Request, exc: LlmError) -> JSONResponse:
+        issues: list[Issue] = []
+        if isinstance(exc, LlmRefused) and exc.said:
+            issues = [Issue(loc="provider", message=exc.said)]
+        elif isinstance(exc, OutputRejected):
+            issues = [Issue(loc=exc.rule, message=exc.reason)]
+        return _error(exc.status, ApiError(code=exc.code, message=exc.message, issues=issues))
 
     @app.exception_handler(Refused)
     async def _refused(_: Request, exc: Refused) -> JSONResponse:
@@ -174,7 +194,7 @@ def create_app(settings: Settings) -> FastAPI:
         """The methods the routes at this path answer, as the Allow header lists them."""
         methods = {
             method
-            for route in router.routes
+            for route in (*router.routes, *llm_router.routes)
             if isinstance(route, APIRoute) and route.path_regex.fullmatch(path)
             for method in route.methods or ()
         }

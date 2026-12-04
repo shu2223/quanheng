@@ -1690,6 +1690,14 @@ ROUTES = {
     ("DELETE", "/api/problems/{problem_hash}"),
     ("POST", "/api/problems/{problem_hash}/decisions"),
     ("GET", "/api/kit"),
+    ("GET", "/api/llm/settings"),
+    ("PUT", "/api/llm/settings"),
+    ("DELETE", "/api/llm/settings"),
+    ("POST", "/api/llm/test"),
+    ("POST", "/api/llm/explain"),
+    ("POST", "/api/llm/whatif"),
+    ("POST", "/api/llm/problem"),
+    ("POST", "/api/llm/fill"),
 }
 
 

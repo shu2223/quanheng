@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, failureText, type S } from "../api/client";
 import { blankDraft, damage, SCHEMA_VERSION, tooNew, type Issue } from "../model/draft";
 import { fmtWhen } from "../model/format";
+import { useLlmSettings } from "../model/llm";
 import { sourcesAreOld } from "../model/problem";
 import { go } from "../router";
 import { ConfirmButton, Loading, NavBar, PageTitle, Section, useToast } from "../ui";
@@ -54,6 +55,7 @@ function fromProblem(d: S["DecisionSummary"]): string {
 
 export function Home() {
   const toast = useToast();
+  const { settings: llm } = useLlmSettings();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Why the decision file chosen last was not imported: the places that could not be read.
@@ -129,6 +131,11 @@ export function Home() {
                 <button type="button" className="btn btn-tinted" onClick={() => go({ page: "import" })}>
                   {zh.importProblem}
                 </button>
+                {llm.configured && (
+                  <button type="button" className="btn btn-tinted" onClick={() => go({ page: "describe" })}>
+                    {zh.describeDecision}
+                  </button>
+                )}
                 <button type="button" className="btn btn-plain" onClick={() => void downloadKit(toast)}>
                   {zh.downloadKit}
                 </button>
@@ -228,6 +235,23 @@ export function Home() {
                   ))}
                 </ul>
               )}
+              <ul className="group lines row-gap">
+                <li className="row row-flush">
+                  <button type="button" className="row row-link row-grow" onClick={() => go({ page: "settings" })}>
+                    <span className="row-grow">
+                      <span className="row-title">{zh.llmOptionalRow}</span>
+                      <span className="row-secondary">
+                        {llm.configured
+                          ? zh.llmRowConfigured(llm.model)
+                          : llm.problem
+                            ? zh.llmRowProblem
+                            : zh.llmRowUnconfigured}
+                      </span>
+                    </span>
+                    <span className="chevron" aria-hidden />
+                  </button>
+                </li>
+              </ul>
             </Section>
           </div>
         )}

@@ -99,12 +99,37 @@ export const api = {
   removeProblem: (hash: string) => call<void>("DELETE", problemPath(hash)),
   /** A new decision of a problem. `carryOver`: the saved decision to carry over from, named as
    * the problem's page offered it (its id and when it was saved); null carries nothing over. */
-  newFromProblem: (hash: string, options: string[], carryOver: S["CarryFrom"] | null) =>
+  newFromProblem: (
+    hash: string,
+    options: string[],
+    carryOver: S["CarryFrom"] | null,
+    filled?: S["FilledFromText"] | null,
+  ) =>
     call<S["DecisionFromProblem"]>(
       "POST",
       `${problemPath(hash)}/decisions`,
-      carryOver === null ? { options } : { options, carry_over: carryOver },
+      carryOver === null && !filled
+        ? { options }
+        : {
+            options,
+            ...(carryOver !== null ? { carry_over: carryOver } : {}),
+            ...(filled ? { filled } : {}),
+          },
     ),
   /** The authoring kit as a zip archive. */
   kit: async () => (await send("GET", "/api/kit")).blob(),
+
+  llmSettings: () => call<S["LlmSettings"]>("GET", "/api/llm/settings"),
+  saveLlmSettings: (body: S["PutLlmSettings"]) =>
+    call<S["LlmSettings"]>("PUT", "/api/llm/settings", body),
+  forgetLlmSettings: () => call<void>("DELETE", "/api/llm/settings"),
+  testLlm: () => call<S["LlmTestOk"]>("POST", "/api/llm/test"),
+  llmExplain: (model: ChoiceModel, samples: number, seed: number) =>
+    call<S["LlmExplainResponse"]>("POST", "/api/llm/explain", { model, samples, seed }),
+  llmWhatIf: (model: ChoiceModel, question: string) =>
+    call<S["LlmWhatIfResponse"]>("POST", "/api/llm/whatif", { model, question }),
+  llmProblem: (text: string, previous: string | null) =>
+    call<S["LlmProblemResponse"]>("POST", "/api/llm/problem", { text, previous }),
+  llmFill: (hash: string, text: string) =>
+    call<S["LlmFillResponse"]>("POST", "/api/llm/fill", { hash, text }),
 };

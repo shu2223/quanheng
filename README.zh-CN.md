@@ -17,7 +17,7 @@
 | 1c-2 | 决策文件第 2 版和引擎的扩展：确认关卡、分档准则、从问题生成决策草稿 | 用命令行从问题文件生成草稿，求解填好的决策 | 已完成 |
 | 1c-3 | 服务层和界面：问题库、导入、按问题填表 | 在浏览器里从导入走到结果 | 已完成 |
 | 1c-4 | 复用：沿用上次的，资料过时提醒 | 第二次用同一个问题更省事 | 已完成 |
-| 1d | 应用内的 LLM：讲解、自然语言假设追问、应用内起草 | 可选的增强 | 未开始 |
+| 1d | 应用内的 LLM：讲解、自然语言假设追问、应用内起草、从文字提取数值 | 可选的增强 | 已完成 |
 | 2 | 时机模型 | 单独设计 | 未开始 |
 | 3 | 分配模型 | 单独设计 | 未开始 |
 | 4 | 文件导入 | 单独设计 | 未开始 |
@@ -227,10 +227,26 @@ uv run pytest tests/test_problem_corpus.py --update-corpus   # 不合规和带�
 uv run quanheng problem kit docs/problem-kit --force
 ```
 
+## 应用内的语言模型（可选）
+
+不配置任何语言模型时，权衡的所有手动填表、问题库和数学计算功能都完全可用。在首页末尾打开"语言模型（可选）"（`#/settings`），或设置环境变量 `QUANHENG_LLM_BASE_URL`、`QUANHENG_LLM_MODEL`、`QUANHENG_LLM_API_KEY` 后，会额外开启四个由点击触发的辅助入口：
+
+- **补充讲解**：在代码给出的结论和依据下方，补一段用占位符串起来的通俗说明；占位符之外只允许汉字、中文标点和空格，严禁出现数字或输赢判断词，由代码填入带主语的计算事实。
+- **自然语言假设追问**：把一句改动描述翻译成假设追问表单里的条目，要求原句能逐字找到且幅度对得上原句中的数字，填进表单后由你核对再点"对比"。
+- **应用内起草问题文件**：用一段话起草一份问题文件，由代码重新标定身份并剥离资料与引文，交给同一套问题文件校验器检查（最多连续自动改稿至 3 次），确认后才导入。
+- **从文字里找候选和数值**：提取候选名和数值准则的数值；只有原文可逐字对上、且数值能与原句中数字对应上的条目才会标为"出自原文"，其余降级为"推测"，全部标为未确认。
+
+**连接与密钥边界**：只连接 OpenAI 兼容的 `/chat/completions` 对话接口。非本机地址必须使用 `https://`，`http://` 仅限本机回环地址且直连不走代理。密钥从不经接口返回、不进日志、不写入决策文件或浏览器存储；在网页里勾选"保存到这台电脑"时以明文保存在数据目录的 `llm.json`（也可不勾选仅留在内存中，或改用环境变量）。
+
+**局限**：代码防线查得了形式与数字来历，查不了语义是否精准；发往外部服务商的内容受对方协议约束；语言模型的输出不可复算，所有计算与结论永远以确定性引擎为准。
+
 ## 设计文档
 
 - 总体设计：[docs/superpowers/specs/2026-11-26-quanheng-design.md](docs/superpowers/specs/2026-11-26-quanheng-design.md)
 - 问题文件：[docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
+- 应用内的语言模型：[docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
+- 时机模型（设计中）：[docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
+- 分配模型（设计中）：[docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 
 ## 许可证
 

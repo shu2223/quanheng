@@ -11,6 +11,7 @@ import webbrowser
 import uvicorn
 
 from quanheng import zh
+from quanheng.llm.settings import read_env
 from quanheng.server.app import Settings, create_app
 from quanheng.server.store import default_data_dir
 
@@ -63,7 +64,10 @@ def serve(*, port: int | None, open_browser: bool, dev: bool) -> int:
         sock = bind(0)
     actual = int(sock.getsockname()[1])
     settings = Settings(
-        data_dir=default_data_dir(), token=token, allowed_origins=origins(actual, dev=dev)
+        data_dir=default_data_dir(),
+        token=token,
+        allowed_origins=origins(actual, dev=dev),
+        llm_env=read_env(os.environ),
     )
     server = uvicorn.Server(
         uvicorn.Config(create_app(settings), log_level="warning", access_log=False)

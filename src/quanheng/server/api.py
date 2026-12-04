@@ -15,18 +15,21 @@ from pydantic import ValidationError
 
 import quanheng
 from quanheng import zh
+from quanheng.choice.draft import DraftQuantity
 from quanheng.choice.explain import explain_sections, explain_whatif_sections
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
 from quanheng.errors import InstantiateError
 from quanheng.io import validation_issues
+from quanheng.llm.fill import recheck
 from quanheng.problem import limits
 from quanheng.problem.check import load_bytes, render_text, shorten, summary
 from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, instantiate
 from quanheng.problem.kit import kit_files
-from quanheng.problem.model import ProblemFile
+from quanheng.problem.model import NumberInput, ProblemFile
 from quanheng.problem.reuse import Carried, carry_over, complete, pick_previous, preview
 from quanheng.problem.rules import Report
+from quanheng.quantity import LlmInferred, Quoted
 from quanheng.server.problems import (
     NotCompliant,
     ProblemNotFound,
@@ -91,6 +94,7 @@ ERRORS: dict[int | str, dict[str, Any]] = {
         409: "Conflict",
         413: "Content Too Large",
         422: "Unprocessable Content",
+        502: "Bad Gateway",
     }.items()
 }
 
@@ -356,9 +360,8 @@ def _shown(report: Report) -> Report:
     return shorten(report, MAX_FINDINGS)
 
 
-@router.post("/problems/check", openapi_extra=FILE_BODY)
-def check_problem(data: FileBytes) -> ProblemCheck:
-    """What the checker finds in the text of a problem file. Nothing is saved."""
+def problem_check_of(data: bytes) -> ProblemCheck:
+    """Check raw bytes as a problem file and summarize without saving anything."""
     problem, report = load_bytes(data)
     return ProblemCheck(
         ok=report.ok,
@@ -368,6 +371,12 @@ def check_problem(data: FileBytes) -> ProblemCheck:
         text=render_text(report, limit=MAX_FINDINGS),
         summary=summary(report),
     )
+
+
+@router.post("/problems/check", openapi_extra=FILE_BODY)
+def check_problem(data: FileBytes) -> ProblemCheck:
+    """What the checker finds in the text of a problem file. Nothing is saved."""
+    return problem_check_of(data)
 
 
 @router.post(
@@ -468,6 +477,34 @@ def new_from_problem(
             raise Refused(409, error)
         source = offer.source
         draft, carried = carry_over(draft, offer.decision, offer.files)
+    if body.filled is not None:
+        try:
+            checked_cells = recheck(
+                body.filled.text, len(draft.options), body.filled.cells, stored.problem
+            )
+        except InstantiateError as exc:
+            raise invalid(str(exc)) from exc
+        units = {
+            c.id: c.input.unit for c in stored.problem.criteria if isinstance(c.input, NumberInput)
+        }
+        for cell in checked_cells:
+            opt_id = draft.options[cell.option].id
+            cell_source = (
+                Quoted(quote=cell.quote)
+                if cell.source == "quoted" and cell.quote is not None
+                else LlmInferred(reason=cell.reason or "")
+            )
+            draft.scores[opt_id][cell.criterion] = DraftQuantity.model_validate(
+                {
+                    "value": cell.value.model_dump(),
+                    "unit": units[cell.criterion],
+                    "source": cell_source.model_dump(),
+                    "confirmed": False,
+                    "level": None,
+                }
+            )
+        if not draft.description and body.filled.text.strip():
+            draft.description = body.filled.text
     made = _decision(_store(request).create(draft.model_dump(mode="json")))
     return DecisionFromProblem(**made.model_dump(), carried_from=source, carried=carried)
 
