@@ -31,6 +31,12 @@ export function parsePercent(text: string): number | null {
   return v === 0 ? 0 : v;
 }
 
+/** A probability or a ratio as a percentage, to four significant digits: 0.07405 is "7.405%". */
+export function fmtRate(p: number): string {
+  const shown = fmtNumber(p * 100);
+  return `${shown === "-0" || shown === "0" ? "0" : shown}%`;
+}
+
 /** fmt_percent: whole percent that never rounds onto 0% or 100% unless it is exactly that. */
 export function fmtPercent(p: number): string {
   if (p === 0) return "0%";
