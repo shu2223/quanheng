@@ -10,7 +10,6 @@ import {
   confirmAnchors,
   confirmOrder,
   emptyQuantity,
-  emptyValue,
   LEVEL_BAD,
   LEVEL_GOOD,
   moveLevel,
@@ -27,10 +26,7 @@ import {
   type Draft,
   type DraftCriterion,
   type DraftLevel,
-  type DraftQuantity,
-  type DraftValue,
   type Issue,
-  type Kind,
   type Num,
   type Side,
 } from "../model/draft";
@@ -39,116 +35,15 @@ import { originalText, valueFarOutside } from "../model/problem";
 import { NumberField, Switch, useToast } from "../ui";
 import { zh } from "../zh";
 import type { Update } from "./Editor";
+import { IssueText, Provenance, QuantityField, shown } from "./quantityParts";
 import { BasisView, Captioned, Prose, resolveBasis, type Sources } from "./problemParts";
+
+export { IssueText, shown };
 
 const DIRECT = "\u0000direct"; // a select value no level id can be
 
-function convert(v: DraftValue, kind: Kind): DraftValue {
-  if (v.kind === kind) return v;
-  const low = v.kind === "exact" ? v.value : v.low;
-  const high = v.kind === "exact" ? null : v.high;
-  if (kind === "exact") return { kind, value: low };
-  if (kind === "range") return { kind, low, high };
-  return { ...emptyValue("three_point"), low, high } as DraftValue;
-}
-
-export function IssueText(props: { issue?: Issue; reveal: boolean }) {
-  const p = props.issue;
-  if (!p || (!props.reveal && p.message === zh.required)) return null;
-  return <div className="field-error">{p.message}</div>;
-}
-
-export function shown(p: Issue | undefined, reveal: boolean): boolean {
-  return !!p && (reveal || p.message !== zh.required);
-}
-
 function withUnit(text: string, unit: string): string {
   return unit ? `${text} ${unit}` : text;
-}
-
-// ---------- one score cell ----------
-
-function QuantityField(props: {
-  q: DraftQuantity;
-  unit: string;
-  label: string;
-  onChange: (q: DraftQuantity) => void;
-  invalid: boolean;
-}) {
-  const { q } = props;
-  const v = q.value;
-  // Typing your own value replaces whatever an LLM or a file proposed, and a level chosen
-  // before: the cell is a plain number from here on.
-  const edit = (value: DraftValue) =>
-    props.onChange({ ...q, value, source: { type: "user_input" }, confirmed: false, level: null });
-  const field = (name: string, x: Num, set: (n: Num) => DraftValue) => (
-    <NumberField
-      label={name ? `${props.label} ${name}` : props.label}
-      value={x}
-      onChange={(n) => edit(set(n))}
-      invalid={props.invalid}
-    />
-  );
-  return (
-    <div className="quantity">
-      <select
-        className="select"
-        aria-label={`${props.label}：写法`}
-        value={v.kind}
-        onChange={(e) => props.onChange({ ...q, value: convert(v, e.target.value as Kind), level: null })}
-      >
-        <option value="exact">{zh.kinds.exact}</option>
-        <option value="range">{zh.kinds.range}</option>
-        <option value="three_point">{zh.kinds.three_point}</option>
-      </select>
-      {v.kind === "exact" && field("", v.value, (n) => ({ ...v, value: n }))}
-      {v.kind === "range" && (
-        <>
-          {field(zh.low, v.low, (n) => ({ ...v, low: n }))}
-          <span className="quantity-dash">–</span>
-          {field(zh.high, v.high, (n) => ({ ...v, high: n }))}
-        </>
-      )}
-      {v.kind === "three_point" && (
-        <>
-          {field(zh.low, v.low, (n) => ({ ...v, low: n }))}
-          {field(zh.mode, v.mode, (n) => ({ ...v, mode: n }))}
-          {field(zh.high, v.high, (n) => ({ ...v, high: n }))}
-        </>
-      )}
-      {props.unit && <span className="unit">{props.unit}</span>}
-    </div>
-  );
-}
-
-function Provenance(props: { q: DraftQuantity; onConfirm: () => void }) {
-  const s = props.q.source;
-  if (s.type === "user_input") return null;
-  const needs = (s.type === "quoted" || s.type === "llm_inferred") && !props.q.confirmed;
-  return (
-    <div className="provenance">
-      <div className="btn-row" style={{ justifyContent: "space-between" }}>
-        <span className={`badge ${s.type === "llm_inferred" ? "badge-orange" : "badge-blue"}`}>
-          {zh.sources[s.type]}
-          {!needs && (s.type === "quoted" || s.type === "llm_inferred") && ` · ${zh.confirmed}`}
-        </span>
-        {needs && (
-          <button type="button" className="btn btn-tinted btn-small" onClick={props.onConfirm}>
-            {zh.confirm}
-          </button>
-        )}
-      </div>
-      <div style={{ marginTop: 6 }}>
-        {s.type === "quoted" && (
-          <>
-            {zh.quoteLabel}：<q>{s.quote}</q>
-          </>
-        )}
-        {s.type === "llm_inferred" && `${zh.reasonLabel}：${s.reason}`}
-        {s.type === "imported" && `${s.file} · ${s.location}`}
-      </div>
-    </div>
-  );
 }
 
 // ---------- what the file's author wrote about the criterion ----------

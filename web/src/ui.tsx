@@ -11,7 +11,7 @@ import {
 
 import type { Num } from "./model/draft";
 import { takeNavigation } from "./router";
-import { inputText, parseNumber } from "./model/format";
+import { inputText, parseNumber, parsePercent, percentText } from "./model/format";
 import { zh } from "./zh";
 
 // ---------- segmented control ----------
@@ -70,10 +70,14 @@ export function NumberField(props: {
   placeholder?: string;
   invalid?: boolean;
   className?: string;
+  /** The value is a share (0.15) shown and typed as a percent (15). */
+  percent?: boolean;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const atFocus = useRef<Num>(null);
-  const text = editing ?? inputText(props.value);
+  const toText = props.percent ? percentText : inputText;
+  const fromText = props.percent ? parsePercent : parseNumber;
+  const text = editing ?? toText(props.value);
   const notNumber = editing !== null && editing.trim() !== "" && parseNumber(editing) === null;
   return (
     <input
@@ -89,12 +93,12 @@ export function NumberField(props: {
       value={text}
       onFocus={(e) => {
         atFocus.current = props.value;
-        setEditing(inputText(props.value));
+        setEditing(toText(props.value));
         e.currentTarget.select();
       }}
       onChange={(e) => {
         setEditing(e.target.value);
-        props.onChange(parseNumber(e.target.value));
+        props.onChange(fromText(e.target.value));
       }}
       onBlur={() => {
         setEditing(null);

@@ -9,6 +9,28 @@ export function fmtNumber(x: number): string {
   return String(r);
 }
 
+/** fmt_money: whole units from 1,000 up (an amount is never rounded to four digits), else fmtNumber. */
+export function fmtMoney(x: number): string {
+  if (Math.abs(x) < 1000) return fmtNumber(x);
+  const r = Math.sign(x) * roundHalfEven(Math.abs(x)); // like Python's round()
+  return (r === 0 ? 0 : r).toLocaleString("en-US");
+}
+
+/** A stored share (0.15) as the percent a person types (15): no float noise, 12 digits. */
+export function percentText(n: number | null): string {
+  if (n === null) return "";
+  const v = Number((n * 100).toPrecision(12));
+  return String(v === 0 ? 0 : v);
+}
+
+/** What a person typed as a percent (15) as the stored share (0.15): 15 digits, no float tail. */
+export function parsePercent(text: string): number | null {
+  const n = parseNumber(text);
+  if (n === null) return null;
+  const v = Number((n / 100).toPrecision(15));
+  return v === 0 ? 0 : v;
+}
+
 /** fmt_percent: whole percent that never rounds onto 0% or 100% unless it is exactly that. */
 export function fmtPercent(p: number): string {
   if (p === 0) return "0%";

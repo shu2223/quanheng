@@ -1,15 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
 import { issues, toModel, unconfirmed, type Draft } from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
 import { getAutoExplain, useLlmSettings } from "../model/llm";
 import type { Step } from "../router";
-import { Loading, NumberField, Section, Segmented, useFocusOnArrival } from "../ui";
+import { Loading, NumberField, Section, Segmented } from "../ui";
 import { zh } from "../zh";
 import { AskWhatIf } from "./AskWhatIf";
 import { forgetExplanations, LlmExplain } from "./LlmExplain";
 import { waitingText } from "./ModelStep";
+import {
+  DistributionHistogram,
+  DivergingBars,
+  IssueList,
+  pastTippingPoint,
+  SentenceLines,
+  splitVerdict,
+  VerdictCardView,
+  type VerdictSegment,
+} from "./resultParts";
+
+export { pastTippingPoint, splitVerdict };
 
 type Op = S["PatchOp"]["op"];
 /** One change of a what-if: a number, or for a cell that holds a level, the level to set. */
@@ -43,19 +55,6 @@ export function opReady(model: ChoiceModel, o: OpDraft): boolean {
 
 const OPTION_COLORS = ["var(--accent-fill)", "var(--rival)", "#5e5ce6", "#ac8e68", "#64d2ff", "#ff9f0a"];
 
-/** Split "倾向 A<U+3000>A 在 81% 的情况下胜出（±0.8%）" at the ideographic space: headline, detail. */
-export function splitVerdict(text: string): [string, string] {
-  const at = text.indexOf("　");
-  return at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at + 1)];
-}
-
-/** A what-if value just past a tipping point, so that trying it actually flips the leader. */
-export function pastTippingPoint(flipsAt: number, current: number): number {
-  const step = Math.abs(flipsAt - current) * 0.02 || Math.abs(flipsAt) * 0.01 || 0.01;
-  const v = flipsAt + (flipsAt < current ? -step : step);
-  return Number(v.toPrecision(4));
-}
-
 function optionName(model: ChoiceModel, id: string | null | undefined): string {
   return model.options.find((o) => o.id === id)?.name ?? "";
 }
@@ -64,57 +63,29 @@ function optionName(model: ChoiceModel, id: string | null | undefined): string {
 
 function VerdictCard(props: { model: ChoiceModel; result: S["ChoiceResult"]; e: S["ChoiceExplanation"] }) {
   const { model, result, e } = props;
-  const [headline, detail] = splitVerdict(e.verdict);
   const order = [...model.options].sort((a, b) => (result.win_rates[b.id] ?? 0) - (result.win_rates[a.id] ?? 0));
   const colour = (id: string) => OPTION_COLORS[Math.min(order.findIndex((o) => o.id === id), OPTION_COLORS.length - 1)];
   const none = result.none_feasible_share;
-  const heading = useRef<HTMLHeadingElement>(null);
-  useFocusOnArrival(heading); // the result is where reading starts after "next step"
+  const segments: VerdictSegment[] = order.map((o) => ({
+    key: o.id,
+    label: o.name,
+    value: result.win_rates[o.id] ?? 0,
+    color: colour(o.id),
+  }));
+  if (none > 0) segments.push({ key: "none", label: zh.noneFeasible, value: none, hatch: true });
   return (
-    <div className="verdict-card fade-in">
-      <p className="verdict-question">{e.title}</p>
-      <h1 className={`verdict-headline level-${result.verdict.level}`} tabIndex={-1} ref={heading}>
-        {headline}
-      </h1>
-      {detail && <p className="verdict-detail">{detail}</p>}
-      <div
-        className="stack"
-        role="img"
-        aria-label={`${zh.winRates}：${order
-          .map((o) => `${o.name} ${fmtPercent(result.win_rates[o.id] ?? 0)}`)
-          .concat(none > 0 ? [`${zh.noneFeasible} ${fmtPercent(none)}`] : [])
-          .join("，")}`}
-      >
-        {order.map((o) =>
-          (result.win_rates[o.id] ?? 0) > 0 ? (
-            <span key={o.id} style={{ flexGrow: result.win_rates[o.id], background: colour(o.id) }} />
-          ) : null,
-        )}
-        {none > 0 && <span className="hatch" style={{ flexGrow: none }} />}
-      </div>
-      <ul className="legend">
-        {order.map((o) => (
-          <li key={o.id}>
-            <span className="swatch" style={{ background: colour(o.id) }} />
-            {o.name} <span className="num">{fmtPercent(result.win_rates[o.id] ?? 0)}</span>
-          </li>
-        ))}
-        {none > 0 && (
-          <li>
-            <span className="swatch hatch" />
-            {zh.noneFeasible} <span className="num">{fmtPercent(none)}</span>
-          </li>
-        )}
-      </ul>
-      <p className="verdict-reminder">{e.reminder}</p>
-      {e.feasibility.length > 0 && (
-        <ul className="verdict-notes">
-          {e.feasibility.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <VerdictCardView
+      title={e.title}
+      verdict={e.verdict}
+      level={result.verdict.level}
+      reminder={e.reminder}
+      segments={segments}
+      barAriaLabel={`${zh.winRates}：${order
+        .map((o) => `${o.name} ${fmtPercent(result.win_rates[o.id] ?? 0)}`)
+        .concat(none > 0 ? [`${zh.noneFeasible} ${fmtPercent(none)}`] : [])
+        .join("，")}`}
+      notes={e.feasibility}
+    />
   );
 }
 
@@ -122,7 +93,6 @@ function VerdictCard(props: { model: ChoiceModel; result: S["ChoiceResult"]; e: 
 
 function Contributions(props: { model: ChoiceModel; result: S["ChoiceResult"]; why: S["WhySection"] }) {
   const { model, result, why } = props;
-  const max = Math.max(...why.lines.map((l) => Math.abs(l.diff)), 1e-9);
   const lead = optionName(model, result.verdict.winner);
   const second = optionName(model, result.verdict.runner_up);
   // "为什么是 B（按中心值计算，…）": the parenthesis reads better as a line under the heading.
@@ -130,40 +100,14 @@ function Contributions(props: { model: ChoiceModel; result: S["ChoiceResult"]; w
   const heading = at > 0 ? why.title.slice(0, at) : why.title;
   const aside = at > 0 ? why.title.slice(at + 1).replace(/）$/, "") : undefined;
   return (
-    <Section title={heading} lead={aside} footer={why.note ?? undefined}>
-      <div className="group">
-        <div className="row-block">
-          <div className="diverging">
-            <span />
-            <div className="diverging-axis" aria-hidden>
-              <span>← {zh.favours(second)}</span>
-              <span>{zh.favours(lead)} →</span>
-            </div>
-            <span />
-            {why.lines.map((line) => {
-              const width = (Math.abs(line.diff) / max) * 50;
-              const positive = line.diff >= 0;
-              return (
-                <div key={line.criterion} style={{ display: "contents" }}>
-                  <span>{line.name}</span>
-                  <div className="diverging-track" aria-hidden>
-                    <span
-                      className="diverging-bar"
-                      style={{
-                        left: positive ? "50%" : `${50 - width}%`,
-                        width: `${width}%`,
-                        background: positive ? "var(--accent-fill)" : "var(--rival)",
-                      }}
-                    />
-                  </div>
-                  <span className="diverging-value">{line.text}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </Section>
+    <DivergingBars
+      title={heading}
+      lead={aside}
+      footer={why.note ?? undefined}
+      leftLabel={zh.favours(second)}
+      rightLabel={zh.favours(lead)}
+      items={why.lines.map((l) => ({ key: l.criterion, name: l.name, value: l.diff, text: l.text }))}
+    />
   );
 }
 
@@ -171,15 +115,6 @@ function Contributions(props: { model: ChoiceModel; result: S["ChoiceResult"]; w
 
 function MarginChart(props: { model: ChoiceModel; result: S["ChoiceResult"]; margin: S["Margin"] }) {
   const { margin } = props;
-  const W = 600;
-  const H = 120;
-  const top = 8;
-  const base = 112;
-  const lo = margin.bin_edges[0]!;
-  const hi = margin.bin_edges[margin.bin_edges.length - 1]!;
-  const span = hi - lo || 1;
-  const x = (v: number) => ((v - lo) / span) * W;
-  const peak = Math.max(...margin.counts, 1);
   const marks: [string, number][] = [
     ["5%", margin.p5],
     ["50%", margin.p50],
@@ -188,88 +123,14 @@ function MarginChart(props: { model: ChoiceModel; result: S["ChoiceResult"]; mar
   const lead = optionName(props.model, props.result.verdict.winner);
   const second = optionName(props.model, props.result.verdict.runner_up);
   return (
-    <Section title={zh.marginTitle} footer={zh.marginCaption(lead, second, fmtPercent(margin.used_share))}>
-      <div className="group">
-        <div className="row-block">
-          <svg className="histogram" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${zh.marginTitle}：${marks.map(([l, v]) => `${l} ${zh.percentiles} ${v.toFixed(2)}`).join("，")}`}>
-            {margin.counts.map((c, i) => {
-              const x0 = x(margin.bin_edges[i]!);
-              const x1 = x(margin.bin_edges[i + 1]!);
-              const h = (c / peak) * (base - top);
-              const mid = (margin.bin_edges[i]! + margin.bin_edges[i + 1]!) / 2;
-              return (
-                <rect
-                  key={i}
-                  x={x0 + 1}
-                  y={base - h}
-                  width={Math.max(x1 - x0 - 2, 1)}
-                  height={h}
-                  rx={2}
-                  fill={mid >= 0 ? "var(--accent-fill)" : "var(--rival)"}
-                  opacity={0.85}
-                />
-              );
-            })}
-            {lo < 0 && hi > 0 && (
-              <line x1={x(0)} x2={x(0)} y1={top - 4} y2={base + 4} stroke="var(--label-3)" strokeDasharray="3 3" />
-            )}
-            <line x1={0} x2={W} y1={base} y2={base} stroke="var(--separator)" vectorEffect="non-scaling-stroke" />
-            {marks.map(([label, v]) => (
-              <line key={label} x1={x(v)} x2={x(v)} y1={base} y2={H} stroke="var(--label-2)" vectorEffect="non-scaling-stroke" />
-            ))}
-          </svg>
-          <div className="histogram-marks" aria-hidden>
-            {marks.map(([label, v]) => (
-              <span key={label} style={{ left: `${(x(v) / W) * 100}%` }}>
-                <span className="num">{`${v >= 0 ? "+" : ""}${v.toFixed(2)}`}</span>
-                <span>{label}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-// ---------- sentence lists ----------
-
-function Lines(props: {
-  section: S["Section"];
-  numbered?: boolean;
-  onTry?: (line: S["Line"]) => void;
-  canTry?: (line: S["Line"]) => boolean;
-}) {
-  const { section } = props;
-  const List = props.numbered ? "ol" : "ul";
-  return (
-    <Section title={section.title}>
-      <div className="group">
-        {section.items.length > 0 && (
-          <List className="lines">
-            {section.items.map((line) => (
-              <li className="row" key={line.text}>
-                <span className="line-text">{line.text}</span>
-                {props.onTry && props.canTry?.(line) && (
-                  <button type="button" className="btn btn-tinted btn-small" onClick={() => props.onTry!(line)}>
-                    {zh.tryThis}
-                  </button>
-                )}
-              </li>
-            ))}
-          </List>
-        )}
-        {section.notes.length > 0 && (
-          <ul className="lines">
-            {section.notes.map((note) => (
-              <li className="row row-secondary" key={note}>
-                {note}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Section>
+    <DistributionHistogram
+      title={zh.marginTitle}
+      footer={zh.marginCaption(lead, second, fmtPercent(margin.used_share))}
+      ariaLabel={`${zh.marginTitle}：${marks.map(([l, v]) => `${l} ${zh.percentiles} ${v.toFixed(2)}`).join("，")}`}
+      binEdges={margin.bin_edges}
+      counts={margin.counts}
+      marks={marks.map(([label, value]) => ({ label, value, text: `${value >= 0 ? "+" : ""}${value.toFixed(2)}` }))}
+    />
   );
 }
 
@@ -496,20 +357,6 @@ function WhatIf(props: {
   );
 }
 
-/** The places a refusal names, in the service's words. */
-function IssueList(props: { issues: S["Issue"][] }) {
-  if (props.issues.length === 0) return null;
-  return (
-    <ul className="plain-list issue-list">
-      {props.issues.map((issue, i) => (
-        <li key={i}>
-          {issue.loc && <code className="finding-loc">{issue.loc}</code>} {issue.message}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 // ---------- the step ----------
 
 type Solved = {
@@ -627,16 +474,16 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
   return (
     <>
       <VerdictCard model={model} result={result} e={e} />
-      {e.gaps && <Lines section={e.gaps} onTry={tryLine} canTry={(l) => !!l.target} />}
+      {e.gaps && <SentenceLines section={e.gaps} onTry={tryLine} canTry={(l) => !!l.target} />}
       {e.why && <Contributions model={model} result={result} why={e.why} />}
       {e.tipping && (
-        <Lines
+        <SentenceLines
           section={e.tipping}
           onTry={tryLine}
           canTry={(l) => (result.tipping_points ?? []).some((t) => t.target === l.target && t.flips_at !== null)}
         />
       )}
-      {e.info && <Lines section={e.info} numbered />}
+      {e.info && <SentenceLines section={e.info} numbered />}
       {result.margin && <MarginChart model={model} result={result} margin={result.margin} />}
       {e.notes.length > 0 && (
         <Section>

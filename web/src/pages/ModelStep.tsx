@@ -17,6 +17,7 @@ import { zh } from "../zh";
 import { CriterionCard, IssueText, shown } from "./CriterionCard";
 import type { ProblemState, Update } from "./Editor";
 import { Captioned, Prose, sourcesOf } from "./problemParts";
+import { scrollToPath as scrollTo } from "./quantityParts";
 
 /** The note under the page: what still waits, in the words that fit what it is. */
 export function waitingText(pending: string[]): string {
@@ -24,18 +25,6 @@ export function waitingText(pending: string[]): string {
   // is not a "value", so anything else is counted in items.
   const onlyCells = pending.every((path) => path.startsWith("scores."));
   return onlyCells ? zh.unconfirmedBlock(pending.length) : zh.unconfirmedItems(pending.length);
-}
-
-function scrollTo(path: string) {
-  // The nearest thing on the page that is marked with this place or one around it.
-  const parts = path.split(".");
-  for (let n = parts.length; n > 0; n--) {
-    const el = document.querySelector(`[data-path="${parts.slice(0, n).join(".")}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-  }
 }
 
 function Constraints(props: {

@@ -1,4 +1,14 @@
-import { fmtDayTime, fmtExact, fmtNumber, fmtPercent, inputText, parseNumber } from "./format";
+import {
+  fmtDayTime,
+  fmtExact,
+  fmtMoney,
+  fmtNumber,
+  fmtPercent,
+  inputText,
+  parseNumber,
+  parsePercent,
+  percentText,
+} from "./format";
 
 // The same cases as tests/test_explain.py, so the interface and the engine format alike.
 test.each([
@@ -57,4 +67,43 @@ test("the day and the minute something was saved are written in full, in local t
   expect(fmtDayTime(new Date(2026, 10, 30, 9, 5).toISOString())).toBe("2026年11月30日 09:05");
   expect(fmtDayTime(new Date(2026, 11, 1, 0, 0).toISOString())).toBe("2026年12月1日 00:00");
   expect(fmtDayTime(new Date(2026, 0, 2, 23, 59).toISOString())).toBe("2026年1月2日 23:59");
+});
+
+// The same cases as tests/test_neutral_modules.py: amounts are whole units from 1,000 up.
+test.each([
+  [0, "0"],
+  [775, "775"],
+  [780.9, "780.9"],
+  [999.9, "999.9"],
+  [1000, "1,000"],
+  [1000.5, "1,000"], // half to even, like Python's round
+  [1001.5, "1,002"],
+  [38600, "38,600"],
+  [46251.4, "46,251"],
+  [-1237.6, "-1,238"],
+])("fmtMoney(%s) is %s", (x, text) => {
+  expect(fmtMoney(x)).toBe(text);
+});
+
+test.each([
+  [15, 0.15, "15"],
+  [33.3, 0.333, "33.3"],
+  [0.5, 0.005, "0.5"],
+  [100, 1, "100"],
+  [0, 0, "0"],
+  [0.07, 0.0007, "0.07"],
+])("a share typed as %s percent is stored as %s and shown as %s", (typed, stored, shown) => {
+  expect(parsePercent(String(typed))).toBe(stored);
+  expect(percentText(stored)).toBe(shown);
+  expect(percentText(parsePercent(shown))).toBe(shown);
+});
+
+test("a percent is stored without a float tail, and an empty field is nothing", () => {
+  expect(String(parsePercent("33.3"))).toBe("0.333");
+  expect(String(0.333 * 100)).not.toBe("33.3"); // the noise the conversion keeps out of the file
+  expect(percentText(0.33299999999999996)).toBe("33.3");
+  expect(percentText(null)).toBe("");
+  expect(parsePercent("")).toBeNull();
+  expect(parsePercent("abc")).toBeNull();
+  expect(parsePercent("-0")).toBe(0);
 });
