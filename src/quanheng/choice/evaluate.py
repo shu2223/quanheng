@@ -6,11 +6,12 @@ from numpy.typing import NDArray
 from quanheng import zh
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import ScaleError, UnconfirmedInputError
+from quanheng.robustness import MAX_SAMPLES as MAX_SAMPLES
+from quanheng.robustness import MIN_SAMPLES as MIN_SAMPLES
 from quanheng.sampling import from_quantiles, quantiles
 from quanheng.weights import noise_factors
 
 TIE_TOLERANCE = 1e-12
-MIN_SAMPLES, MAX_SAMPLES = 100, 1_000_000
 # How far a value may lie from its criterion's reference values, counted in steps from "bad"
 # to "good". Every number of a decision is within 10^15 (`quanheng._base.Number`); only two
 # reference values next to each other can put a score further off than this, and there its

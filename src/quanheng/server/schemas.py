@@ -5,7 +5,6 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from quanheng._base import Model, Number
-from quanheng.choice.evaluate import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult
@@ -16,6 +15,7 @@ from quanheng.llm.translate import Translated
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried
 from quanheng.problem.rules import Finding
+from quanheng.robustness import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.weights import PairwiseJudgment
 from quanheng.whatif import PatchOp, WhatIfResult
 
@@ -208,7 +208,7 @@ class DecisionFromProblem(Decision):
     carried: list[Carried]  # what was carried and what was not, each with its reason
 
 
-# ---- 应用内的语言模型（里程碑 1d）----
+# ---- 搴旂敤鍐呯殑璇█妯″瀷锛堥噷绋嬬 1d锛?---
 
 
 class LlmSettings(Model):

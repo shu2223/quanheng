@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 from quanheng import __version__, zh
-from quanheng.choice.evaluate import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.choice.explain import explain_choice, explain_whatif
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
 from quanheng.errors import PatchError, QuanhengError, UnconfirmedInputError
 from quanheng.io import load_model
+from quanheng.robustness import MAX_SAMPLES, MIN_SAMPLES
 from quanheng.whatif import PatchOp, compare
 
 

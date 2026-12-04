@@ -1,7 +1,7 @@
 import copy
-from typing import Any, Literal
+from typing import Any
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import ValidationError
 
 from quanheng import zh
 from quanheng._base import Model
@@ -10,32 +10,13 @@ from quanheng.choice.result import ChoiceResult, Thresholds
 from quanheng.choice.solve import solve_choice
 from quanheng.errors import PatchError
 from quanheng.io import validation_issues
-
-
-class PatchOp(Model):
-    """One change: a number to set, multiply by or add; or, for a cell that holds a level,
-    the level to set it to."""
-
-    target: str
-    op: Literal["set", "scale", "shift"]
-    value: float | None = None
-    level: str | None = None
-
-    @model_validator(mode="after")
-    def _value_or_level(self) -> "PatchOp":
-        if (self.value is None) == (self.level is None):
-            raise ValueError(zh.PATCH_VALUE_OR_LEVEL)
-        return self
-
-
-class Change(Model):
-    target: str
-    before: list[float]
-    after: list[float]
-    # The levels, when the cell holds one: `before` and `after` are then their scores. Left
-    # out of the output when empty, so comparisons without levels read as they always did.
-    before_level: str | None = Field(default=None, exclude_if=lambda v: v is None)
-    after_level: str | None = Field(default=None, exclude_if=lambda v: v is None)
+from quanheng.patch import Change as Change
+from quanheng.patch import PatchOp as PatchOp
+from quanheng.patch import check_factor as _check_factor
+from quanheng.patch import patch_arith as _arith
+from quanheng.patch import patch_quantity as _patch_quantity
+from quanheng.patch import quantity_numbers as _numbers
+from quanheng.patch import require_changed as _changed
 
 
 class WhatIfResult(Model):
@@ -45,56 +26,6 @@ class WhatIfResult(Model):
     win_rate_delta: dict[str, float]
     winner_changed: bool
     level_changed: bool
-
-
-def _number(op: PatchOp) -> float:
-    """The number of a change that is not about a level."""
-    if op.value is None:
-        raise PatchError(zh.PATCH_NOT_LEVEL_CELL.format(target=op.target, level=op.level))
-    return op.value
-
-
-def _arith(op: PatchOp, x: float) -> float:
-    if op.op == "scale":
-        return x * _number(op)
-    if op.op == "shift":
-        return x + _number(op)
-    return _number(op)
-
-
-def _plain(x: float) -> str:
-    return f"{x:,.0f}" if x.is_integer() else f"{x:,}"
-
-
-def _as_said(numbers: list[float]) -> str:
-    """What a target holds, written as the explanation writes a value."""
-    if len(numbers) == 1:
-        return _plain(numbers[0])
-    if len(numbers) == 2:
-        return zh.RANGE_TEXT.format(low=_plain(numbers[0]), high=_plain(numbers[1]))
-    low, mode, high = (_plain(x) for x in numbers)
-    return zh.THREE_POINT_TEXT.format(low=low, mode=mode, high=high)
-
-
-def _changed(op: PatchOp, before: list[float], after: list[float]) -> Change:
-    """The change, unless it changes nothing: a comparison of a thing with itself is refused."""
-    if before == after:
-        raise PatchError(zh.PATCH_NO_CHANGE.format(target=op.target, now=_as_said(before)))
-    return Change.model_construct(target=op.target, before=before, after=after)
-
-
-def _numbers(value: dict[str, Any]) -> list[float]:
-    kind = value["kind"]
-    if kind == "exact":
-        return [float(value["value"])]
-    if kind == "range":
-        return [float(value["low"]), float(value["high"])]
-    return [float(value["low"]), float(value["mode"]), float(value["high"])]
-
-
-def _check_factor(op: PatchOp) -> None:
-    if op.op == "scale" and not _number(op) > 0:
-        raise PatchError(f"{op.target}: scale 的系数必须大于 0")
 
 
 def _patch_level(q: dict[str, Any], levels: list[dict[str, Any]], op: PatchOp) -> Change:
@@ -124,19 +55,6 @@ def _patch_level(q: dict[str, Any], levels: list[dict[str, Any]], op: PatchOp) -
         before_level=before_level,
         after_level=chosen["id"],
     )
-
-
-def _patch_quantity(q: dict[str, Any], op: PatchOp) -> Change:
-    _check_factor(op)
-    before = _numbers(q["value"])
-    if op.op == "set":
-        q["value"] = {"kind": "exact", "value": _number(op)}
-        q["source"] = {"type": "user_input"}
-    else:
-        for key in ("value", "low", "mode", "high"):
-            if key in q["value"]:
-                q["value"][key] = _arith(op, q["value"][key])
-    return _changed(op, before, _numbers(q["value"]))
 
 
 def _patch_weight(data: dict[str, Any], criterion: str, op: PatchOp) -> Change:

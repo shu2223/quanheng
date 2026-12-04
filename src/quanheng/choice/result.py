@@ -1,28 +1,11 @@
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from quanheng._base import Model
-
-
-class Thresholds(Model):
-    clear: float = 0.90
-    leaning: float = 0.70
-
-    @model_validator(mode="after")
-    def _check_order(self) -> "Thresholds":
-        if not 0 < self.leaning <= self.clear <= 1:
-            raise ValueError("thresholds require 0 < leaning <= clear <= 1")
-        return self
-
-
-class Meta(Model):
-    seed: int
-    samples: int
-    engine_version: str
-    numpy_version: str
-    scipy_version: str
-    thresholds: Thresholds
+from quanheng.robustness import InfoValue as InfoValue
+from quanheng.robustness import Meta as Meta
+from quanheng.robustness import Thresholds as Thresholds
 
 
 class Verdict(Model):
@@ -66,13 +49,6 @@ class TippingPoint(Model):
     # With `level`: whether there are levels further from the one held, in the same
     # direction, and each of them changes the leader as well.
     and_beyond: bool | None = Field(default=None, exclude_if=lambda v: v is None)
-
-
-class InfoValue(Model):
-    target: str
-    share: float
-    leader_win_rate_low: float
-    leader_win_rate_high: float
 
 
 class ChoiceResult(Model):

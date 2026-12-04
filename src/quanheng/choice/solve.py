@@ -1,11 +1,8 @@
-import math
 from typing import Literal
 
 import numpy as np
-import scipy
 from numpy.typing import NDArray
 
-import quanheng
 from quanheng.choice.evaluate import TIE_TOLERANCE, central_weights, draw, evaluate
 from quanheng.choice.info_value import info_values
 from quanheng.choice.model import ChoiceModel
@@ -13,12 +10,14 @@ from quanheng.choice.result import (
     ChoiceResult,
     ConstraintGap,
     Margin,
-    Meta,
     ResultWarning,
     Thresholds,
     Verdict,
 )
 from quanheng.choice.tipping import leader, tipping_points
+from quanheng.robustness import MARGIN_BINS as MARGIN_BINS
+from quanheng.robustness import make_meta, std_error, verdict_level
+from quanheng.robustness import margin_histogram as _margin_histogram
 from quanheng.weights import POOR_CONSISTENCY
 
 ASSUMPTIONS = [
@@ -32,8 +31,6 @@ ASSUMPTIONS = [
 # Added to the list only for a decision they apply to.
 LEVEL_SCORES = "level_scores_are_preferences"
 DEPENDENCIES = "dependencies_treated_as_independent"
-
-MARGIN_BINS = 20
 
 Level = Literal["clear", "leaning", "toss_up", "mostly_infeasible"]
 
@@ -105,24 +102,6 @@ def _constraint_gaps(model: ChoiceModel, central_raw: NDArray[np.float64]) -> li
     return gaps
 
 
-def _margin_histogram(diff: NDArray[np.float64]) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
-    """Counts and edges of the margin's histogram.
-
-    When the leader is ahead by the same amount in every sample (two options a level apart
-    on every criterion, say), the margins differ by rounding noise only: a range too narrow
-    to cut into bins. They are then counted as the one value they are, in the middle of
-    bins one unit wide in all, as NumPy lays out a single value. Far from zero, edges that
-    close are one and the same float; there the bins are made as wide as it takes.
-    """
-    try:
-        return np.histogram(diff, bins=MARGIN_BINS)
-    except ValueError:
-        middle = float(np.median(diff))
-        half = max(0.5, abs(middle) * 1e-9)
-        same = np.full_like(diff, middle)
-        return np.histogram(same, bins=MARGIN_BINS, range=(middle - half, middle + half))
-
-
 def solve_choice(
     model: ChoiceModel,
     *,
@@ -156,19 +135,14 @@ def solve_choice(
         verdict = Verdict(level=level, winner=None, runner_up=None, win_rate=0.0, std_error=0.0)
     else:
         top = float(rates[leader_i])
-        if top >= thresholds.clear:
-            level = "clear"
-        elif top >= thresholds.leaning:
-            level = "leaning"
-        else:
-            level = "toss_up"
+        level = verdict_level(top, thresholds)
         winner = ids[leader_i]
         verdict = Verdict(
             level=level,
             winner=winner,
             runner_up=ids[second_i],
             win_rate=top,
-            std_error=math.sqrt(top * (1 - top) / samples),
+            std_error=std_error(top, samples),
         )
 
     margin: Margin | None = None
@@ -204,14 +178,7 @@ def solve_choice(
         warnings.append(ResultWarning(code="poor_consistency"))
 
     return ChoiceResult(
-        meta=Meta(
-            seed=seed,
-            samples=samples,
-            engine_version=quanheng.__version__,
-            numpy_version=np.__version__,
-            scipy_version=scipy.__version__,
-            thresholds=thresholds,
-        ),
+        meta=make_meta(seed, samples, thresholds),
         verdict=verdict,
         win_rates=win_rates,
         none_feasible_share=none_share,

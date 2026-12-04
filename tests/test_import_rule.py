@@ -211,3 +211,56 @@ def test_network_checker_allows_urllib_parse_in_settings() -> None:
         )
         == []
     )
+
+
+# The neutral modules and the packages of the other kinds of model stand beside the choice
+# model, not on top of it: none of them may import it, nor what is built on it.
+NEUTRAL_FILES = ("robustness.py", "text.py", "patch.py")
+NEUTRAL_PACKAGES = ("timing", "allocation")
+NEUTRAL_FORBIDDEN = ("quanheng.choice", "quanheng.whatif", "quanheng.io")
+
+
+def imports_choice_side(source: str, package: str) -> list[str]:
+    return [
+        name
+        for name in imported_names(source, package)
+        if any(name == p or name.startswith(p + ".") for p in NEUTRAL_FORBIDDEN)
+    ]
+
+
+def test_neutral_modules_and_other_models_do_not_import_the_choice_model() -> None:
+    paths = [SRC / name for name in NEUTRAL_FILES]
+    for package in NEUTRAL_PACKAGES:
+        paths += sorted((SRC / package).rglob("*.py")) if (SRC / package).is_dir() else []
+    offenders = []
+    for path in paths:
+        source = path.read_text(encoding="utf-8")
+        for name in imports_choice_side(source, package_of(path)):
+            offenders.append(f"{path.relative_to(SRC).as_posix()}: {name}")
+    assert offenders == []
+
+
+@pytest.mark.parametrize(
+    ("source", "package"),
+    [
+        ("from quanheng.choice.result import Meta", "quanheng.timing"),
+        ("from quanheng import choice", "quanheng.timing"),
+        ("from ..choice import solve", "quanheng.timing"),
+        ("from quanheng.whatif import compare", "quanheng.timing"),
+        ("from quanheng.io import load_model", "quanheng"),
+    ],
+)
+def test_neutral_checker_flags_the_choice_side(source: str, package: str) -> None:
+    assert imports_choice_side(source, package) != []
+
+
+@pytest.mark.parametrize(
+    ("source", "package"),
+    [
+        ("from quanheng.robustness import Meta", "quanheng.timing"),
+        ("from quanheng.patch import PatchOp", "quanheng.timing"),
+        ("from ..text import fmt_number", "quanheng.timing"),
+    ],
+)
+def test_neutral_checker_allows_neutral_imports(source: str, package: str) -> None:
+    assert imports_choice_side(source, package) == []

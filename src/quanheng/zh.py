@@ -1,4 +1,8 @@
-"""All user-facing Chinese copy lives in this module."""
+"""Chinese copy shared by every kind of model, and the commands that use it.
+
+The copy of the other parts lives next to them: `quanheng/problem/zh.py` for problem files,
+`quanheng/timing/zh.py` for the timing model, `quanheng/llm/zh/` for the in-app LLM.
+"""
 
 PATCH_ANCHOR = "锚点不是假设追问的目标"
 PATCH_VALUE_OR_LEVEL = (
@@ -75,11 +79,14 @@ GAP_LINE_CENTRAL_MET = (
 
 # ---- 假设 ----
 ASSUMPTIONS_TITLE = "这次计算的假设"
+ASSUMPTION_INDEPENDENT = "各个不确定的输入相互独立"
+ASSUMPTION_UNIFORM_RANGE = "只给了范围的输入，范围内每个值同样可能"
+ASSUMPTION_TRIANGULAR_THREE_POINT = "给了最可能值的输入，越靠近最可能值越可能"
 ASSUMPTION_LINES = (
-    "各个不确定的输入相互独立",
+    ASSUMPTION_INDEPENDENT,
     "数值按“差”和“好”两个参照值线性换算成分数",
-    "只给了范围的输入，范围内每个值同样可能",
-    "给了最可能值的输入，越靠近最可能值越可能",
+    ASSUMPTION_UNIFORM_RANGE,
+    ASSUMPTION_TRIANGULAR_THREE_POINT,
     "权重按你选的把握程度上下浮动",
 )
 

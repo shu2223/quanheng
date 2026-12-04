@@ -25,7 +25,6 @@ from pydantic import ValidationError
 from quanheng import zh
 from quanheng._base import Model
 from quanheng.choice.draft import DecisionDraft
-from quanheng.choice.explain import fmt_number
 from quanheng.choice.model import (
     AnchorOrigins,
     ChoiceModel,
@@ -36,6 +35,7 @@ from quanheng.choice.model import (
 from quanheng.problem import model as pf
 from quanheng.problem.identity import content_hash
 from quanheng.problem.instantiate import instantiate
+from quanheng.text import fmt_number
 
 Reason = Literal[
     # carried

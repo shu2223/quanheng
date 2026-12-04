@@ -1,4 +1,3 @@
-import math
 import re
 from collections.abc import Sequence
 
@@ -13,49 +12,21 @@ from quanheng.choice.model import (
     SuggestedAnchor,
     SuggestedOrder,
 )
-from quanheng.choice.result import ChoiceResult, Thresholds, TippingPoint
-from quanheng.quantity import Exact, Quantity, Range
-from quanheng.whatif import Change, WhatIfResult
+from quanheng.choice.result import ChoiceResult, TippingPoint
+from quanheng.patch import Change
+from quanheng.text import Line as Line
+from quanheng.text import Section as Section
+from quanheng.text import bulleted as _bulleted
+from quanheng.text import fmt_number as fmt_number
+from quanheng.text import fmt_percent as fmt_percent
+from quanheng.text import numbers_text as _numbers_text
+from quanheng.text import quantity_text as _quantity_text
+from quanheng.text import verdict_percent as verdict_percent
+from quanheng.whatif import WhatIfResult
 
 MAX_TIPPING = 5
 MAX_INFO = 3
 MIN_INFO_SHARE = 0.01
-
-
-def fmt_number(x: float) -> str:
-    r = float(f"{x:.4g}")
-    if abs(r) >= 1000:
-        return f"{round(r):,}"
-    if r.is_integer():
-        return str(int(r))
-    return f"{r:g}"
-
-
-def _whole_percent(p: float) -> int:
-    return int(f"{p * 100:.0f}")
-
-
-def fmt_percent(p: float) -> str:
-    """A share as a whole percent that never rounds onto 0% or 100% unless it is exactly that."""
-    if p == 0:
-        return "0%"
-    if p == 1:
-        return "100%"
-    if p < 0.005:
-        return "<1%"
-    if p >= 0.995:
-        return ">99%"
-    # 0.005 * 100 is exactly 0.5 in binary, which rounds half to even, i.e. to 0.
-    return f"{max(_whole_percent(p), 1)}%"
-
-
-def verdict_percent(p: float, thresholds: Thresholds) -> str:
-    """The verdict's win rate; never rounded up onto a level threshold that p is below."""
-    shown = _whole_percent(p)
-    for threshold in (thresholds.clear, thresholds.leaning):
-        if p < threshold <= shown / 100:
-            return f"{math.floor(p * 1000) / 10:.1f}%"
-    return fmt_percent(p)
 
 
 def _unit(unit: str) -> str:
@@ -81,32 +52,6 @@ def _inline(text: str) -> str:
     return re.sub(r"\s*\n\s*", " ", text.strip())
 
 
-def _numbers_text(nums: list[float]) -> str:
-    if len(nums) == 1:
-        return fmt_number(nums[0])
-    if len(nums) == 2:
-        return zh.RANGE_TEXT.format(low=fmt_number(nums[0]), high=fmt_number(nums[1]))
-    return zh.THREE_POINT_TEXT.format(
-        low=fmt_number(nums[0]), mode=fmt_number(nums[1]), high=fmt_number(nums[2])
-    )
-
-
-def _quantity_text(q: Quantity) -> str:
-    v = q.value
-    if isinstance(v, Exact):
-        return _numbers_text([v.value])
-    if isinstance(v, Range):
-        return _numbers_text([v.low, v.high])
-    return _numbers_text([v.low, v.mode, v.high])
-
-
-class Line(Model):
-    """One sentence of an explanation, optionally about one input of the model."""
-
-    text: str
-    target: str | None = None  # e.g. "scores.a.rent" or "weights.rent"
-
-
 class ContributionLine(Model):
     criterion: str
     name: str
@@ -118,14 +63,6 @@ class WhySection(Model):
     title: str
     lines: list[ContributionLine]
     note: str | None = None
-
-
-class Section(Model):
-    """A titled list: `items` are about single inputs, `notes` summarise the rest."""
-
-    title: str
-    items: list[Line]
-    notes: list[str]
 
 
 class OriginLine(Model):
@@ -434,14 +371,6 @@ def explain_sections(model: ChoiceModel, result: ChoiceResult) -> ChoiceExplanat
         origins=_origin_section(model),
         meta=_meta_line(model, result),
     )
-
-
-def _bulleted(section: Section) -> list[str]:
-    return [
-        section.title,
-        *(zh.BULLET + line.text for line in section.items),
-        *(zh.BULLET + note for note in section.notes),
-    ]
 
 
 def render_text(e: ChoiceExplanation) -> str:
