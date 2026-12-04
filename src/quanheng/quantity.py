@@ -110,6 +110,17 @@ class Quantity(Model):
         return v.mode
 
     @property
+    def mean(self) -> float:
+        """The average of the distribution: for a three-point estimate the mean of its three
+        numbers, not its most likely value (`central`). Added in a fixed order."""
+        v = self.value
+        if isinstance(v, Exact):
+            return v.value
+        if isinstance(v, Range):
+            return (v.low + v.high) / 2
+        return ((v.low + v.mode) + v.high) / 3
+
+    @property
     def bounds(self) -> tuple[float, float]:
         v = self.value
         if isinstance(v, Exact):
