@@ -168,7 +168,12 @@ export function DistributionHistogram(props: {
   binEdges: number[];
   counts: number[];
   marks: HistogramMark[];
+  /** The colour of the bars at or above zero, and below it. */
+  positiveColor?: string;
+  negativeColor?: string;
 }) {
+  const positive = props.positiveColor ?? "var(--accent-fill)";
+  const negative = props.negativeColor ?? "var(--rival)";
   const W = 600;
   const H = 120;
   const top = 8;
@@ -196,7 +201,7 @@ export function DistributionHistogram(props: {
                   width={Math.max(x1 - x0 - 2, 1)}
                   height={h}
                   rx={2}
-                  fill={mid >= 0 ? "var(--accent-fill)" : "var(--rival)"}
+                  fill={mid >= 0 ? positive : negative}
                   opacity={0.85}
                 />
               );
