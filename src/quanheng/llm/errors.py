@@ -5,7 +5,10 @@ from quanheng.llm.zh import transport as zh
 
 
 class LlmError(QuanhengError):
-    """Base class. `code` and `status` are what the service answers with; `message` is for people."""
+    """Base class.
+
+    `code` and `status` are what the service answers with; `message` is for people.
+    """
 
     code = "llm_error"
     status = 502
