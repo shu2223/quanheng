@@ -1,0 +1,13 @@
+{
+  "kind": "timing",
+  "schema_version": 1,
+  "title": "去大阪的机票，现在买还是等到 12 月 20 日？",
+  "description": "1 月 10 日出发。航空公司说 12 月 20 日前后可能有一轮促销。",
+  "unit": "日元",
+  "now": {"name": "现在买", "price": 42000},
+  "wait": {"name": "等到 12 月 20 日", "cost": 0},
+  "drop": {"probability": [0.15, 0.35], "size": [3000, 8000]},
+  "rise": {"probability": [0.3, 0.5], "size": [0.05, 0.2], "relative": true},
+  "unavailable": {"probability": [0.02, 0.08], "cost": [55000, 70000]},
+  "plan_change": {"probability": [0.05, 0.15], "loss": 8000}
+}

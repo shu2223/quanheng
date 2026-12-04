@@ -17,8 +17,12 @@ from quanheng.choice.explain import explain_choice, explain_whatif
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
 from quanheng.errors import PatchError, QuanhengError, UnconfirmedInputError
-from quanheng.io import load_model
+from quanheng.io import load_decision
 from quanheng.robustness import MAX_SAMPLES, MIN_SAMPLES
+from quanheng.timing.explain import explain_timing, explain_timing_whatif
+from quanheng.timing.model import TimingModel
+from quanheng.timing.solve import solve_timing
+from quanheng.timing.whatif import compare_timing
 from quanheng.whatif import PatchOp, compare
 
 
@@ -118,13 +122,17 @@ def _is_number(text: str) -> bool:
     return True
 
 
-def _patch_op(model: ChoiceModel, raw: _RawOp) -> PatchOp:
+def _patch_op(model: ChoiceModel | TimingModel, raw: _RawOp) -> PatchOp:
     """What follows the equals sign is a number; after ``--set``, anything else is a level.
 
     A level may be named like a number ("1", "2", "3"). So when the target holds a level and
     the text is one of its criterion's levels, it is read as that level.
     """
     number = _finite(raw.value)
+    if isinstance(model, TimingModel):  # no levels there: only a number can follow
+        if number is None:
+            raise PatchError(zh.PATCH_NOT_NUMBER.format(value=f"{raw.target}={raw.value}"))
+        return PatchOp(target=raw.target, op=raw.op, value=number)
     if raw.op != "set":
         return PatchOp(target=raw.target, op=raw.op, value=number)
     if raw.value in _held_levels(model, raw.target):
@@ -181,8 +189,21 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_timing(args: argparse.Namespace, model: TimingModel) -> str:
+    if args.command == "solve":
+        solved = solve_timing(model, samples=args.samples, seed=args.seed)
+        return solved.model_dump_json(indent=2) if args.as_json else explain_timing(model, solved)
+    ops = [_patch_op(model, raw) for raw in args.ops]
+    comparison = compare_timing(model, ops, samples=args.samples, seed=args.seed)
+    if args.as_json:
+        return comparison.model_dump_json(indent=2)
+    return explain_timing_whatif(model, comparison)
+
+
 def _run(args: argparse.Namespace) -> str:
-    model = load_model(args.file)
+    model = load_decision(args.file)
+    if isinstance(model, TimingModel):
+        return _run_timing(args, model)
     if args.command == "solve":
         result = solve_choice(model, samples=args.samples, seed=args.seed)
         return result.model_dump_json(indent=2) if args.as_json else explain_choice(model, result)
@@ -260,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         output = _run(args)
     except UnconfirmedInputError as exc:
-        only_cells = all(target.startswith("scores.") for target in exc.targets)
+        only_cells = not any(target.startswith("criteria.") for target in exc.targets)
         header = zh.UNCONFIRMED_HEADER if only_cells else zh.UNCONFIRMED_SUGGESTIONS_HEADER
         print(header, file=sys.stderr)
         for target in exc.targets:

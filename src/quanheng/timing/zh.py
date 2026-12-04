@@ -98,6 +98,7 @@ SAVINGS_LINE = "{wait} 比 {now}：{mean}；中间 90% 的组从{low}到{high}"
 SAVINGS_LINE_NO_RANGE = "{wait} 比 {now}：{mean}"
 SAVINGS_MEAN_SAME = "平均一样"
 SAVINGS_MEAN = "平均{phrase}"
+SAVINGS_EQUAL = "一样"
 SAVES = "省 {amount}"
 COSTS_MORE = "多花 {amount}"
 
@@ -112,10 +113,10 @@ WHY_TITLE = "为什么是 {winner}（按你填的数平均，各种可能让 {wi
 
 # ---- 翻盘点（7.4） ----
 TIPPING_TITLE = "什么会让结论翻转"
-TIPPING_BEYOND = "{name}{direction} {value}（{stated}）"
+TIPPING_BEYOND = "{name}{direction}{gap}{value}（{stated}）"
 TIPPING_BETWEEN = "{name}在 {low} 到 {high} 之间（{stated}）"
-TIPPING_AT_CURRENT = "如果{name}确定就是 {value}（你填的数的平均），结论就会翻转"
-TIPPING_STATED = "你填的是 {value}"
+TIPPING_AT_CURRENT = "如果{name}确定就是{gap}{value}（你填的数的平均），结论就会翻转"
+TIPPING_STATED = "你填的是{gap}{value}"
 TIPPING_STATED_OMITTED = "你没有填，按 0 算"
 TIPPING_RELATIVE = "现价的 {value}"
 TIPPING_MORE = "另有 {k} 个输入也会翻转结论，但临界值离你填的值更远"
@@ -176,3 +177,6 @@ WHATIF_CHANGED = "结论变了。"
 WHATIF_RATIO = "现价的 {value}"
 WHATIF_NEW_NOTE = "改完之后新出现的提醒：{note}"
 WHATIF_NOW_FIXED = "{name}改成了确定值：比例的变化里，有一部分只是因为它不再拿不准"
+
+# ---- 输入的写法（第 9 节） ----
+INPUT_OMITTED = "没有填，按 0 算"

@@ -49,7 +49,7 @@ def test_whatif_applies_ops_in_command_line_order():
 
 
 def test_version():
-    assert run("--version").stdout.strip() == "quanheng 0.2.0"
+    assert run("--version").stdout.strip() == "quanheng 0.3.0"
 
 
 def test_console_that_cannot_show_chinese():

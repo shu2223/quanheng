@@ -1,6 +1,6 @@
 [project]
 name = "quanheng"
-version = "0.2.0"
+version = "0.3.0"
 description = "A formula-first decision engine: the LLM translates, deterministic math decides."
 readme = "README.md"
 license = "MIT"

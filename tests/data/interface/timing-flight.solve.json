@@ -1,0 +1,554 @@
+{
+  "result": {
+    "kind": "timing_result",
+    "meta": {
+      "seed": 0,
+      "samples": 10000,
+      "thresholds": {
+        "clear": 0.9,
+        "leaning": 0.7
+      }
+    },
+    "verdict": {
+      "level": "leaning",
+      "winner": "now",
+      "runner_up": "wait",
+      "win_rate": 0.7809,
+      "std_error": 0.00413637
+    },
+    "win_rates": {
+      "now": 0.7809,
+      "wait": 0.2191
+    },
+    "costs": {
+      "now": {
+        "mean": 38600.0,
+        "p5": 37067.8,
+        "p50": 38595.3,
+        "p95": 40134.0
+      },
+      "wait": {
+        "mean": 39375.0,
+        "p5": 36840.6,
+        "p50": 39369.9,
+        "p95": 41963.7
+      }
+    },
+    "savings": {
+      "mean": -775.0,
+      "p5": -2401.08,
+      "p50": -748.517,
+      "p95": 780.902,
+      "bin_edges": [
+        -4529.23,
+        -4202.57,
+        -3875.92,
+        -3549.26,
+        -3222.6,
+        -2895.94,
+        -2569.28,
+        -2242.62,
+        -1915.96,
+        -1589.3,
+        -1262.64,
+        -935.979,
+        -609.319,
+        -282.659,
+        44.0003,
+        370.66,
+        697.32,
+        1023.98,
+        1350.64,
+        1677.3,
+        2003.96
+      ],
+      "counts": [
+        1,
+        3,
+        8,
+        42,
+        84,
+        183,
+        412,
+        570,
+        766,
+        1015,
+        1198,
+        1273,
+        1222,
+        1173,
+        895,
+        570,
+        320,
+        170,
+        69,
+        26
+      ]
+    },
+    "outcomes": [
+      {
+        "outcome": "drop",
+        "probability": 0.225,
+        "probability_low": 0.1275,
+        "probability_high": 0.3325,
+        "now": 42000.0,
+        "now_low": 42000.0,
+        "now_high": 42000.0,
+        "wait": 36500.0,
+        "wait_low": 34000.0,
+        "wait_high": 39000.0
+      },
+      {
+        "outcome": "rise",
+        "probability": 0.36,
+        "probability_low": 0.255,
+        "probability_high": 0.475,
+        "now": 42000.0,
+        "now_low": 42000.0,
+        "now_high": 42000.0,
+        "wait": 47250.0,
+        "wait_low": 44100.0,
+        "wait_high": 50400.0
+      },
+      {
+        "outcome": "unavailable",
+        "probability": 0.045,
+        "probability_low": 0.017,
+        "probability_high": 0.076,
+        "now": 42000.0,
+        "now_low": 42000.0,
+        "now_high": 42000.0,
+        "wait": 62500.0,
+        "wait_low": 55000.0,
+        "wait_high": 70000.0
+      },
+      {
+        "outcome": "unchanged",
+        "probability": 0.27,
+        "probability_low": 0.0595,
+        "probability_high": 0.5035,
+        "now": 42000.0,
+        "now_low": 42000.0,
+        "now_high": 42000.0,
+        "wait": 42000.0,
+        "wait_low": 42000.0,
+        "wait_high": 42000.0
+      },
+      {
+        "outcome": "plan_change",
+        "probability": 0.1,
+        "probability_low": 0.05,
+        "probability_high": 0.15,
+        "now": 8000.0,
+        "now_low": 8000.0,
+        "now_high": 8000.0,
+        "wait": 0.0,
+        "wait_low": 0.0,
+        "wait_high": 0.0
+      }
+    ],
+    "terms": [
+      {
+        "term": "drop",
+        "value": 1237.5
+      },
+      {
+        "term": "rise",
+        "value": -1890.0
+      },
+      {
+        "term": "unavailable",
+        "value": -922.5
+      },
+      {
+        "term": "plan_change",
+        "value": 800.0
+      },
+      {
+        "term": "wait_cost",
+        "value": -0.0
+      }
+    ],
+    "tipping_points": [
+      {
+        "target": "rise.size",
+        "current": 0.125,
+        "flips_at": 0.0740474,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": true,
+        "search_low": 0.0,
+        "search_high": 3.33333
+      },
+      {
+        "target": "plan_change.loss",
+        "current": 8000.0,
+        "flips_at": 15534.2,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 140000.0
+      },
+      {
+        "target": "plan_change.probability",
+        "current": 0.1,
+        "flips_at": 0.176874,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 1.0
+      },
+      {
+        "target": "drop.size",
+        "current": 5500.0,
+        "flips_at": 8844.49,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 42000.0
+      },
+      {
+        "target": "unavailable.cost",
+        "current": 62500.0,
+        "flips_at": 46251.0,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 140000.0
+      },
+      {
+        "target": "unavailable.probability",
+        "current": 0.05,
+        "flips_at": 0.0103788,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 0.15
+      },
+      {
+        "target": "rise.probability",
+        "current": 0.4,
+        "flips_at": 0.236042,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 0.57
+      },
+      {
+        "target": "drop.probability",
+        "current": 0.25,
+        "flips_at": 0.398902,
+        "until": null,
+        "new_leader": "wait",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 0.42
+      },
+      {
+        "target": "now.price",
+        "current": 42000.0,
+        "flips_at": null,
+        "until": null,
+        "new_leader": null,
+        "within_stated_range": false,
+        "search_low": 8000.0,
+        "search_high": 140000.0
+      },
+      {
+        "target": "wait.cost",
+        "current": 0.0,
+        "flips_at": null,
+        "until": null,
+        "new_leader": null,
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 140000.0
+      }
+    ],
+    "info_values": [
+      {
+        "target": "rise.size",
+        "share": 0.258047,
+        "leader_win_rate_low": 0.360332,
+        "leader_win_rate_high": 0.98913
+      },
+      {
+        "target": "drop.size",
+        "share": 0.0731304,
+        "leader_win_rate_low": 0.937178,
+        "leader_win_rate_high": 0.584925
+      },
+      {
+        "target": "unavailable.probability",
+        "share": 0.0689976,
+        "leader_win_rate_low": 0.584168,
+        "leader_win_rate_high": 0.918426
+      },
+      {
+        "target": "drop.probability",
+        "share": 0.0625077,
+        "leader_win_rate_low": 0.927536,
+        "leader_win_rate_high": 0.598958
+      },
+      {
+        "target": "plan_change.probability",
+        "share": 0.0409898,
+        "leader_win_rate_low": 0.881645,
+        "leader_win_rate_high": 0.612586
+      },
+      {
+        "target": "rise.probability",
+        "share": 0.022751,
+        "leader_win_rate_low": 0.681548,
+        "leader_win_rate_high": 0.874133
+      },
+      {
+        "target": "unavailable.cost",
+        "share": 0.0196893,
+        "leader_win_rate_low": 0.688259,
+        "leader_win_rate_high": 0.830846
+      }
+    ],
+    "warnings": [],
+    "assumptions": [
+      "independent_inputs",
+      "uniform_range",
+      "triangular_three_point",
+      "expected_cost",
+      "single_time_point",
+      "exclusive_outcomes",
+      "own_estimates",
+      "no_waiting_cost"
+    ]
+  },
+  "explanation": {
+    "title": "去大阪的机票，现在买还是等到 12 月 20 日？",
+    "verdict": "倾向 现在买　从你填的范围里取 10,000 组数，现在买 在 78% 的组里期望成本更低（±0.8%）",
+    "reminder": "这个比例是结论的稳健度：你填的数在各自的范围里怎么取，结论站得住的比例。它不是“事后更省”的概率；到时候实际付多少，见“到时候的几种可能”。期望成本是把到时候的几种可能按概率平均。",
+    "caveats": [],
+    "costs": {
+      "title": "两种做法的期望成本",
+      "items": [
+        {
+          "text": "现在买：按你填的数平均 38,600 日元；中间 90% 的组在 37,068–40,134 日元之间",
+          "target": null
+        },
+        {
+          "text": "等到 12 月 20 日：按你填的数平均 39,375 日元；中间 90% 的组在 36,841–41,964 日元之间",
+          "target": null
+        },
+        {
+          "text": "等到 12 月 20 日 比 现在买：平均多花 775 日元；中间 90% 的组从多花 2,401 日元到省 780.9 日元",
+          "target": null
+        }
+      ],
+      "notes": []
+    },
+    "outcomes": {
+      "title": "到时候的几种可能（按你填的数平均）",
+      "note": "这里的可能性是到时候各种事情发生的可能，不是结论有几成把握。",
+      "rows": [
+        {
+          "outcome": "drop",
+          "label": "价格降了",
+          "probability": "22.5%（12.75%–33.25%）",
+          "now": "42,000 日元",
+          "wait": "36,500 日元（34,000–39,000）",
+          "text": "价格降了：可能性 22.5%（12.75%–33.25%）；现在买 付 42,000 日元，等到 12 月 20 日 付 36,500 日元（34,000–39,000）"
+        },
+        {
+          "outcome": "rise",
+          "label": "价格涨了",
+          "probability": "36%（25.5%–47.5%）",
+          "now": "42,000 日元",
+          "wait": "47,250 日元（44,100–50,400）",
+          "text": "价格涨了：可能性 36%（25.5%–47.5%）；现在买 付 42,000 日元，等到 12 月 20 日 付 47,250 日元（44,100–50,400）"
+        },
+        {
+          "outcome": "unavailable",
+          "label": "买不到了",
+          "probability": "4.5%（1.7%–7.6%）",
+          "now": "42,000 日元",
+          "wait": "62,500 日元（55,000–70,000）",
+          "text": "买不到了：可能性 4.5%（1.7%–7.6%）；现在买 付 42,000 日元，等到 12 月 20 日 付 62,500 日元（55,000–70,000）"
+        },
+        {
+          "outcome": "unchanged",
+          "label": "价格没变",
+          "probability": "27%（5.95%–50.35%）",
+          "now": "42,000 日元",
+          "wait": "42,000 日元",
+          "text": "价格没变：可能性 27%（5.95%–50.35%）；现在买 付 42,000 日元，等到 12 月 20 日 付 42,000 日元"
+        },
+        {
+          "outcome": "plan_change",
+          "label": "计划变了",
+          "probability": "10%（5%–15%）",
+          "now": "8,000 日元",
+          "wait": "0 日元",
+          "text": "计划变了：可能性 10%（5%–15%）；现在买 付 8,000 日元，等到 12 月 20 日 付 0 日元"
+        }
+      ]
+    },
+    "why": {
+      "title": "为什么是 现在买（按你填的数平均，各种可能让 现在买 比 等到 12 月 20 日 平均省下多少）",
+      "lines": [
+        {
+          "term": "rise",
+          "name": "价格涨了",
+          "value": 1890.0000000000002,
+          "text": "+1,890"
+        },
+        {
+          "term": "drop",
+          "name": "价格降了",
+          "value": -1237.5,
+          "text": "-1,238"
+        },
+        {
+          "term": "unavailable",
+          "name": "买不到了",
+          "value": 922.5000000000001,
+          "text": "+922.5"
+        },
+        {
+          "term": "plan_change",
+          "name": "计划变了",
+          "value": -800.0,
+          "text": "-800"
+        }
+      ]
+    },
+    "tipping": {
+      "title": "什么会让结论翻转",
+      "items": [
+        {
+          "text": "涨价的幅度低于现价的 7.405%（你填的是现价的 5%–20%）",
+          "target": "rise.size"
+        },
+        {
+          "text": "计划有变时的损失高于 15,534 日元（你填的是 8,000）",
+          "target": "plan_change.loss"
+        },
+        {
+          "text": "计划有变的概率高于 17.69%（你填的是 5%–15%）",
+          "target": "plan_change.probability"
+        },
+        {
+          "text": "降价的幅度高于 8,844 日元（你填的是 3,000–8,000）",
+          "target": "drop.size"
+        },
+        {
+          "text": "买不到时的花费低于 46,251 日元（你填的是 55,000–70,000）",
+          "target": "unavailable.cost"
+        }
+      ],
+      "notes": [
+        "另有 3 个输入也会翻转结论，但临界值离你填的值更远",
+        "其余 2 个输入在搜索范围内怎么变都不会翻转结论。搜索范围：概率从 0 到它能取的最大值，金额从 0 到模型里最大金额的两倍"
+      ]
+    },
+    "info": {
+      "title": "最值得补的信息",
+      "items": [
+        {
+          "text": "涨价的幅度：在你给的范围低端时 现在买 占优的比例是 36%，高端时是 99%",
+          "target": "rise.size"
+        },
+        {
+          "text": "降价的幅度：在你给的范围低端时 现在买 占优的比例是 94%，高端时是 58%",
+          "target": "drop.size"
+        },
+        {
+          "text": "买不到的概率：在你给的范围低端时 现在买 占优的比例是 58%，高端时是 92%",
+          "target": "unavailable.probability"
+        }
+      ],
+      "notes": []
+    },
+    "notes": [],
+    "assumptions": {
+      "title": "这次计算的假设",
+      "items": [],
+      "notes": [
+        "各个不确定的输入相互独立",
+        "只给了范围的输入，范围内每个值同样可能",
+        "给了最可能值的输入，越靠近最可能值越可能",
+        "按期望成本比较：把到时候的几种可能按概率平均，没有考虑你对风险的好恶",
+        "只比较“现在”和“等到那个时点”：中途不再看一次；计划不变的话，到时候按到时的价格买，买不到才改用别的办法；买了之后不会退掉重买；计划在那个时点之后才变的不算",
+        "降价、涨价、买不到互不重叠，剩下的可能是价格没变；计划变不变与它们无关",
+        "各种可能的概率是填进来的估计，权衡没有用历史数据检验过它们",
+        "没有计入等待本身的代价（按 0 算）"
+      ]
+    },
+    "inputs": [
+      {
+        "target": "now.price",
+        "name": "现价",
+        "kind": "money",
+        "stated": "42,000 日元"
+      },
+      {
+        "target": "wait.cost",
+        "name": "等待本身的代价",
+        "kind": "money",
+        "stated": "0 日元"
+      },
+      {
+        "target": "drop.probability",
+        "name": "降价的概率",
+        "kind": "probability",
+        "stated": "15%–35%"
+      },
+      {
+        "target": "drop.size",
+        "name": "降价的幅度",
+        "kind": "money",
+        "stated": "3,000 日元–8,000 日元"
+      },
+      {
+        "target": "rise.probability",
+        "name": "涨价的概率",
+        "kind": "probability",
+        "stated": "30%–50%"
+      },
+      {
+        "target": "rise.size",
+        "name": "涨价的幅度",
+        "kind": "ratio",
+        "stated": "现价的 5%–20%"
+      },
+      {
+        "target": "unavailable.probability",
+        "name": "买不到的概率",
+        "kind": "probability",
+        "stated": "2%–8%"
+      },
+      {
+        "target": "unavailable.cost",
+        "name": "买不到时的花费",
+        "kind": "money",
+        "stated": "55,000 日元–70,000 日元"
+      },
+      {
+        "target": "plan_change.probability",
+        "name": "计划有变的概率",
+        "kind": "probability",
+        "stated": "5%–15%"
+      },
+      {
+        "target": "plan_change.loss",
+        "name": "计划有变时的损失",
+        "kind": "money",
+        "stated": "8,000 日元"
+      }
+    ],
+    "meta": "抽样 10,000 次，种子 0，引擎 0.3.0，NumPy 0.0.0"
+  }
+}

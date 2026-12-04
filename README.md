@@ -75,7 +75,7 @@ uv run quanheng solve examples/rent-a-or-b.json
   · 给了最可能值的输入，越靠近最可能值越可能
   · 权重按你选的把握程度上下浮动
 
-抽样 10,000 次，种子 0，引擎 0.2.0，NumPy 2.4.6
+抽样 10,000 次，种子 0，引擎 0.3.0，NumPy 2.4.6
 ```
 
 Ask what happens if A's rent goes up by 20% (`--set`, `--scale` and `--shift` can be combined and are applied in the order given):
@@ -182,7 +182,7 @@ Its explanation has three things an ordinary decision's does not. Sentences abou
     引文（未经核实）："单身住户的居住面积多在 20 到 30 平方米之间。"——（虚构）单身住户居住面积调查（https://example.org/floor-area-2025，2026-11-28 查阅）
   …
 
-抽样 10,000 次，种子 0，引擎 0.2.0，NumPy 2.4.6，问题文件 rent-one-room-tokyo 第 1 版
+抽样 10,000 次，种子 0，引擎 0.3.0，NumPy 2.4.6，问题文件 rent-one-room-tokyo 第 1 版
 ```
 
 In a what-if, a cell that holds a level can only be set to another level; `--scale` and `--shift` mean nothing for a level and are refused:

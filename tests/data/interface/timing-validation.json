@@ -1,0 +1,1322 @@
+[
+  {
+    "name": "example",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "flight",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "去大阪的机票，现在买还是等到 12 月 20 日？",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 42000
+      },
+      "wait": {
+        "name": "等到 12 月 20 日",
+        "cost": 0
+      },
+      "drop": {
+        "probability": [
+          0.15,
+          0.35
+        ],
+        "size": [
+          3000,
+          8000
+        ]
+      },
+      "rise": {
+        "probability": [
+          0.3,
+          0.5
+        ],
+        "size": [
+          0.05,
+          0.2
+        ],
+        "relative": true
+      },
+      "unavailable": {
+        "probability": [
+          0.02,
+          0.08
+        ],
+        "cost": [
+          55000,
+          70000
+        ]
+      },
+      "plan_change": {
+        "probability": [
+          0.05,
+          0.15
+        ],
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "shorthand-and-three-point",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": [
+          0.1,
+          0.2
+        ],
+        "size": [
+          1000,
+          2000,
+          6000
+        ]
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "wait-left-out",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "wait-cost-left-out",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "再看看"
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-1-no-version",
+    "model": {
+      "kind": "timing",
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "schema_version"
+    ]
+  },
+  {
+    "name": "rule-1-version-two",
+    "model": {
+      "kind": "timing",
+      "schema_version": 2,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "schema_version"
+    ]
+  },
+  {
+    "name": "rule-1-version-true",
+    "model": {
+      "kind": "timing",
+      "schema_version": true,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "schema_version"
+    ]
+  },
+  {
+    "name": "rule-2-level",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": {
+          "value": {
+            "kind": "exact",
+            "value": 50000
+          },
+          "level": "x"
+        }
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "now.price"
+    ]
+  },
+  {
+    "name": "rule-2-unit-other",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": {
+          "value": {
+            "kind": "exact",
+            "value": 50000
+          },
+          "unit": "美元"
+        }
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "now.price"
+    ]
+  },
+  {
+    "name": "rule-2-unit-same",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": {
+          "value": {
+            "kind": "exact",
+            "value": 50000
+          },
+          "unit": "日元"
+        }
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-3-now-name-blank",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": " ",
+        "price": 50000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "now.name"
+    ]
+  },
+  {
+    "name": "rule-3-names-same",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "买",
+        "price": 50000
+      },
+      "wait": {
+        "name": "买"
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "wait.name"
+    ]
+  },
+  {
+    "name": "rule-3-names-differ",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "买",
+        "price": 50000
+      },
+      "wait": {
+        "name": "买了"
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-4-nothing-may-happen",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      }
+    },
+    "valid": false,
+    "places": [
+      ""
+    ]
+  },
+  {
+    "name": "rule-4-only-a-plan-change",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-6-price-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": 0
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 0
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "now.price"
+    ]
+  },
+  {
+    "name": "rule-6-price-range-from-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": [
+          0,
+          100
+        ]
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 0
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "now.price"
+    ]
+  },
+  {
+    "name": "rule-6-price-tiny",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": 1e-09
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 0
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-7-probability-above-one",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 1.1,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "drop.probability"
+    ]
+  },
+  {
+    "name": "rule-7-probability-below-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": -0.1,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "rise.probability"
+    ]
+  },
+  {
+    "name": "rule-7-probability-one",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-7-probability-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-8-chances-above-one",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": [
+          0.1,
+          0.5
+        ],
+        "size": 5000
+      },
+      "rise": {
+        "probability": [
+          0.1,
+          0.4
+        ],
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": [
+          0.01,
+          0.2
+        ],
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "drop.probability",
+      "rise.probability",
+      "unavailable.probability"
+    ]
+  },
+  {
+    "name": "rule-8-chances-add-to-one",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.5,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.3,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.2,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-9-drop-below-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": -1
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "drop.size"
+    ]
+  },
+  {
+    "name": "rule-9-rise-range-below-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": [
+          -5,
+          100
+        ]
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "rise.size"
+    ]
+  },
+  {
+    "name": "rule-9-unavailable-below-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": -1
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "unavailable.cost"
+    ]
+  },
+  {
+    "name": "rule-9-loss-below-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": -1
+      }
+    },
+    "valid": false,
+    "places": [
+      "plan_change.loss"
+    ]
+  },
+  {
+    "name": "rule-9-wait-below-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "cost": -1
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "wait.cost"
+    ]
+  },
+  {
+    "name": "rule-9-all-zero",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 0
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 0
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 0
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 0
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-10-drop-above-price",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": [
+          40000,
+          50000
+        ]
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 40001
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "drop.size"
+    ]
+  },
+  {
+    "name": "rule-10-drop-at-price",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "price": [
+          40000,
+          50000
+        ]
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 40000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-10-share-above-one",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 1.01,
+        "relative": true
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": false,
+    "places": [
+      "drop.size"
+    ]
+  },
+  {
+    "name": "rule-10-share-one",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 1,
+        "relative": true
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 6000
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 8000
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rise-and-loss-above-the-price-are-fine",
+    "model": {
+      "kind": "timing",
+      "schema_version": 1,
+      "title": "机票，现在买还是等",
+      "unit": "日元",
+      "now": {
+        "name": "现在买",
+        "price": 40000
+      },
+      "wait": {
+        "name": "等一等",
+        "cost": 0
+      },
+      "drop": {
+        "probability": 0.3,
+        "size": 5000
+      },
+      "rise": {
+        "probability": 0.4,
+        "size": 3,
+        "relative": true
+      },
+      "unavailable": {
+        "probability": 0.05,
+        "cost": 60000
+      },
+      "plan_change": {
+        "probability": 0.1,
+        "loss": 2.5,
+        "relative": true
+      }
+    },
+    "valid": true,
+    "places": []
+  }
+]

@@ -147,6 +147,7 @@ FILE_EMPTY = "文件 {path} 是空的"
 FILE_BAD_JSON = "文件 {path} 不是合法的 JSON：{reason}"
 FILE_NOT_OBJECT = "文件 {path} 的最外层必须是一个 JSON 对象"
 FILE_WRONG_KIND = '文件 {path} 的 kind 必须是 "choice"，现在是 {kind}'
+FILE_WRONG_KIND_ANY = '文件 {path} 的 kind 必须是 "choice" 或 "timing"，现在是 {kind}'
 FILE_INVALID = "文件 {path} 内容有误："
 FILE_CANNOT_WRITE = "无法写入文件 {path}：{reason}"
 FILE_NOT_ENCODABLE = "内容里有无法保存成 UTF-8 的字符，没有写入文件 {path}"

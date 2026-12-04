@@ -10,6 +10,8 @@ from quanheng import zh
 from quanheng.choice.draft import DecisionDraft, missing
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import ModelFileError
+from quanheng.timing import zh as timing_zh
+from quanheng.timing.model import TimingModel
 
 _VALUE_ERROR_PREFIX = "Value error, "
 
@@ -29,7 +31,8 @@ def _format_validation_error(path: Path, exc: ValidationError) -> str:
     return "\n".join(lines)
 
 
-def load_model(path: Path) -> ChoiceModel:
+def _read_object(path: Path) -> tuple[str, dict[str, Any]]:
+    """The text of a decision file, and the one JSON object it holds."""
     try:
         raw = path.read_bytes()
     except FileNotFoundError as exc:
@@ -48,9 +51,10 @@ def load_model(path: Path) -> ChoiceModel:
         raise ModelFileError(zh.FILE_BAD_JSON.format(path=path, reason=exc)) from exc
     if not isinstance(data, dict):
         raise ModelFileError(zh.FILE_NOT_OBJECT.format(path=path))
-    kind = data.get("kind", "choice")
-    if kind != "choice":
-        raise ModelFileError(zh.FILE_WRONG_KIND.format(path=path, kind=json.dumps(kind)))
+    return text, data
+
+
+def _choice_from_text(path: Path, text: str) -> ChoiceModel:
     try:
         return ChoiceModel.model_validate_json(text)
     except ValidationError as exc:
@@ -58,6 +62,38 @@ def load_model(path: Path) -> ChoiceModel:
         if gaps:
             raise ModelFileError("\n".join([zh.FILE_UNFINISHED.format(path=path), *gaps])) from exc
         raise ModelFileError(_format_validation_error(path, exc)) from exc
+
+
+def load_model(path: Path) -> ChoiceModel:
+    text, data = _read_object(path)
+    kind = data.get("kind", "choice")
+    if kind != "choice":
+        raise ModelFileError(zh.FILE_WRONG_KIND.format(path=path, kind=json.dumps(kind)))
+    return _choice_from_text(path, text)
+
+
+TIMING_KEYS = ("now", "wait", "drop", "rise", "unavailable", "plan_change")
+
+
+def load_decision(path: Path) -> ChoiceModel | TimingModel:
+    """A decision file of either kind, told apart by its `kind`; none written means choice."""
+    text, data = _read_object(path)
+    kind = data.get("kind", "choice")
+    if kind == "timing":
+        try:
+            return TimingModel.model_validate_json(text)
+        except ValidationError as exc:
+            raise ModelFileError(_format_validation_error(path, exc)) from exc
+    if kind != "choice":
+        raise ModelFileError(zh.FILE_WRONG_KIND_ANY.format(path=path, kind=json.dumps(kind)))
+    try:
+        return _choice_from_text(path, text)
+    except ModelFileError as exc:
+        # A file that says nothing of its kind, and does not read as a choice, but has the
+        # parts of a timing model: the likeliest thing is the line that is missing.
+        if "kind" not in data and any(key in data for key in TIMING_KEYS):
+            raise ModelFileError(f"{timing_zh.LOOKS_LIKE_TIMING}\n{exc}") from exc
+        raise
 
 
 def _gaps_of_a_draft(text: str) -> list[str]:
@@ -68,12 +104,14 @@ def _gaps_of_a_draft(text: str) -> list[str]:
         return []
 
 
-def dump_text(model: ChoiceModel | DecisionDraft) -> str:
+def dump_text(model: ChoiceModel | DecisionDraft | TimingModel) -> str:
     """A decision or a draft as the text of its file: indented, Chinese as it is, LF at the end."""
     return json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
 
 
-def save_model(model: ChoiceModel | DecisionDraft, path: Path, *, overwrite: bool = True) -> None:
+def save_model(
+    model: ChoiceModel | DecisionDraft | TimingModel, path: Path, *, overwrite: bool = True
+) -> None:
     """Write the file. With ``overwrite=False`` an existing file is left alone and reported."""
     try:
         data = dump_text(model).encode("utf-8")  # before the file is touched
