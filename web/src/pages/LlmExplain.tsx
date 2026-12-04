@@ -113,14 +113,14 @@ export function LlmExplain(props: {
         <div className="llm-inline-note">{zh.llmExplainSending(hostOf(baseUrl))}</div>
 
         {error && (
-          <div className="banner banner-red row-gap" role="alert">
+          <div className="banner banner-red" role="alert">
             <div>
               <div>
                 {error.message}
                 {error.category ? `（${error.category}）` : ""}
               </div>
               {error.provider && (
-                <details className="disclosure row-gap">
+                <details className="inline-details">
                   <summary>{zh.providerSaidTitle}</summary>
                   <pre className="provider-said">{error.provider}</pre>
                 </details>

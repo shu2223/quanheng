@@ -83,6 +83,9 @@ test("settings saves, clears password input, folds provider message, and support
 
   show("#/settings");
   const urlInput = await screen.findByLabelText("服务地址");
+  // A row of the form is a block box, never an inline label that lets its input run to the edge.
+  expect(urlInput.closest(".row-block")?.tagName).toBe("DIV");
+  expect(screen.getByLabelText("模型名").closest(".row-block")?.tagName).toBe("DIV");
   await user.type(urlInput, "https://api.example.com/v1");
   await user.type(screen.getByLabelText("模型名"), "deepseek-chat");
   const keyInput = screen.getByLabelText("密钥") as HTMLInputElement;

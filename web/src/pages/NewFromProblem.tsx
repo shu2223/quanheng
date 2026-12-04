@@ -256,16 +256,16 @@ export function NewFromProblem(props: { hash: string }) {
               </div>
             </div>
             {fillNotice && (
-              <div className="banner banner-neutral row-gap" role="status">
+              <div className="banner banner-neutral" role="status">
                 {fillNotice}
               </div>
             )}
             {fillError && (
-              <div className="banner banner-red row-gap" role="alert">
+              <div className="banner banner-red" role="alert">
                 <div>
                   <div>{fillError.message}</div>
                   {fillError.provider && (
-                    <details className="disclosure row-gap">
+                    <details className="inline-details">
                       <summary>{zh.providerSaidTitle}</summary>
                       <pre className="provider-said">{fillError.provider}</pre>
                     </details>
@@ -294,13 +294,15 @@ export function NewFromProblem(props: { hash: string }) {
                               {zh.sources[cell.source]}
                             </span>
                           </span>
-                          {cell.quote ? (
-                            <span className="row-secondary">{`${zh.quoteLabel}：${cell.quote}`}</span>
-                          ) : (
-                            <span className="row-secondary">
-                              {`${zh.reasonLabel}：${cell.reason ?? zh.fillInferredFallback}`}
-                            </span>
-                          )}
+                          <span className="carry-over-note">
+                            {cell.quote ? (
+                              <span className="row-secondary">{`${zh.quoteLabel}：${cell.quote}`}</span>
+                            ) : (
+                              <span className="row-secondary">
+                                {`${zh.reasonLabel}：${cell.reason ?? zh.fillInferredFallback}`}
+                              </span>
+                            )}
+                          </span>
                         </span>
                         <button
                           type="button"

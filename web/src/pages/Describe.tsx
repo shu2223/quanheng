@@ -158,7 +158,7 @@ export function Describe() {
             <div>
               <div>{stage.message}</div>
               {stage.provider && (
-                <details className="disclosure row-gap">
+                <details className="inline-details">
                   <summary>{zh.providerSaidTitle}</summary>
                   <pre className="provider-said">{stage.provider}</pre>
                 </details>

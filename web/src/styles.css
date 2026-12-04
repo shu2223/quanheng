@@ -149,6 +149,10 @@ textarea {
   max-width: 34rem;
 }
 
+.lead + .lead {
+  margin-top: -0.75rem;
+}
+
 /* Titles, bylines and list lines can be a file's words. One long unbroken word must wrap
    inside its box rather than widen the page or run out of sight under a clipped edge. */
 .large-title,
@@ -202,6 +206,10 @@ textarea {
   overflow: hidden;
 }
 
+.group + .group {
+  margin-top: 0.75rem;
+}
+
 .row {
   position: relative;
   display: flex;
@@ -224,6 +232,7 @@ textarea {
 }
 
 .row-block {
+  display: block;
   position: relative;
   padding: 0.75rem 1rem;
 }
@@ -993,6 +1002,26 @@ textarea.field {
 
 .banner-neutral {
   background: var(--fill-2);
+}
+
+.banner > div:only-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.group + .banner,
+.btn-row + .banner,
+.llm-inline-note + .banner,
+.llm-card > .banner {
+  margin-top: 0.75rem;
+}
+
+.row-block > .banner:last-child,
+.llm-card > .banner:last-child,
+.group + .banner,
+.btn-row + .banner,
+.llm-inline-note + .banner {
+  margin-bottom: 0;
 }
 
 .provenance {
@@ -1918,6 +1947,17 @@ details.disclosure[open] > summary::after {
   margin-top: 0.75rem;
   font-size: 0.8125rem;
   color: var(--label-2);
+}
+
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.ask-row > .field {
+  flex: 1 1 14rem;
 }
 
 .chip-row {

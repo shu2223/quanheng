@@ -135,7 +135,7 @@ export function Settings() {
           <>
             <Section title={zh.settingsSectionConn}>
               {envManaged ? (
-                <div className="group lines">
+                <div className="group">
                   <div className="row">
                     <span className="row-grow">{zh.settingsBaseUrl}</span>
                     <span className="row-secondary">{settings.base_url || "—"}</span>
@@ -156,14 +156,16 @@ export function Settings() {
                 </div>
               ) : (
                 <form
-                  className="group lines"
+                  className="group"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!saving) void save();
                   }}
                 >
-                  <label className="row-block" htmlFor="llm-base-url">
-                    <span className="caption">{zh.settingsBaseUrl}</span>
+                  <div className="row-block">
+                    <label className="caption" htmlFor="llm-base-url">
+                      {zh.settingsBaseUrl}
+                    </label>
                     <input
                       id="llm-base-url"
                       type="url"
@@ -177,10 +179,12 @@ export function Settings() {
                         setDirty(true);
                       }}
                     />
-                  </label>
+                  </div>
 
-                  <label className="row-block" htmlFor="llm-model">
-                    <span className="caption">{zh.settingsModel}</span>
+                  <div className="row-block">
+                    <label className="caption" htmlFor="llm-model">
+                      {zh.settingsModel}
+                    </label>
                     <input
                       id="llm-model"
                       type="text"
@@ -194,7 +198,7 @@ export function Settings() {
                         setDirty(true);
                       }}
                     />
-                  </label>
+                  </div>
 
                   <div className="row-block">
                     <label className="caption" htmlFor="llm-api-key">
@@ -238,8 +242,8 @@ export function Settings() {
                   <label className="row carry-over">
                     <span className="row-grow">
                       <span className="row-title">{zh.settingsRemember}</span>
-                      <span className="row-secondary" id={rememberNoteId}>
-                        {zh.settingsRememberNote}
+                      <span className="carry-over-note" id={rememberNoteId}>
+                        <span className="row-secondary">{zh.settingsRememberNote}</span>
                       </span>
                     </span>
                     <Switch
@@ -257,7 +261,7 @@ export function Settings() {
               )}
 
               {saveError && (
-                <div className="banner banner-red row-gap" role="alert">
+                <div className="banner banner-red" role="alert">
                   {saveError}
                 </div>
               )}
@@ -287,11 +291,11 @@ export function Settings() {
               )}
 
               {testResult && (
-                <div className={`banner row-gap ${testResult.ok ? "banner-neutral" : "banner-red"}`} role="status">
+                <div className={`banner ${testResult.ok ? "banner-neutral" : "banner-red"}`} role="status">
                   <div>
                     <div>{testResult.message}</div>
                     {testResult.provider && (
-                      <details className="disclosure row-gap">
+                      <details className="inline-details">
                         <summary>{zh.providerSaidTitle}</summary>
                         <pre className="provider-said">{testResult.provider}</pre>
                       </details>
@@ -306,8 +310,8 @@ export function Settings() {
                 <label className="row carry-over">
                   <span className="row-grow">
                     <span className="row-title">{zh.settingsAutoExplain}</span>
-                    <span className="row-secondary" id={autoExplainNoteId}>
-                      {zh.settingsAutoExplainNote}
+                    <span className="carry-over-note" id={autoExplainNoteId}>
+                      <span className="row-secondary">{zh.settingsAutoExplainNote}</span>
                     </span>
                   </span>
                   <Switch

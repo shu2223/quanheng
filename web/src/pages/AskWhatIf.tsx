@@ -73,7 +73,7 @@ export function AskWhatIf(props: {
       <label className="caption" htmlFor={inputId}>
         {zh.askWhatIfLabel}
       </label>
-      <div className="op-row row-gap">
+      <div className="ask-row row-gap">
         <input
           id={inputId}
           ref={inputRef}
@@ -127,7 +127,7 @@ export function AskWhatIf(props: {
           <div>
             <div>{error.message}</div>
             {error.provider && (
-              <details className="disclosure row-gap">
+              <details className="inline-details">
                 <summary>{zh.providerSaidTitle}</summary>
                 <pre className="provider-said">{error.provider}</pre>
               </details>

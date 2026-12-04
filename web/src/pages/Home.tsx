@@ -235,7 +235,7 @@ export function Home() {
                   ))}
                 </ul>
               )}
-              <ul className="group lines row-gap">
+              <ul className="group lines">
                 <li className="row row-flush">
                   <button type="button" className="row row-link row-grow" onClick={() => go({ page: "settings" })}>
                     <span className="row-grow">
