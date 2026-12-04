@@ -166,6 +166,19 @@ def write_new(path: Path, data: bytes) -> bool:
     return True
 
 
+def _replace_into_trash(src: Path, dst: Path) -> None:
+    """`os.replace`, waiting out a brief Windows hold on the empty `dst` just made."""
+    for delay in (0.005, 0.01, 0.02, 0.05, 0.1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if sys.platform != "win32":
+                raise
+            time.sleep(delay)
+    os.replace(src, dst)
+
+
 def move_to_trash(path: Path, trash: Path, name: str, suffix: str) -> bool:
     """Move a file into `trash` as ``<name>-<time><suffix>``; False when it is no longer there.
 
@@ -185,7 +198,7 @@ def move_to_trash(path: Path, trash: Path, name: str, suffix: str) -> bool:
             copies += 1
             target = trash / f"{name}-{stamp}-{copies}{suffix}"
     try:
-        os.replace(path, target)  # onto the empty file just made, and onto nothing else
+        _replace_into_trash(path, target)  # onto the empty file just made, and onto nothing else
     except OSError:
         target.unlink(missing_ok=True)
         if path.exists():
