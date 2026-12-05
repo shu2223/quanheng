@@ -1,0 +1,219 @@
+"""The logarithmic curve of a flexible category, and the exact allocation solver (design 5.3, 6.2).
+
+There is no iteration here. Every category's optimal amount is a piecewise-linear function of
+the water-level inverse ``mu = 1 / lambda``; sorting the breakpoints where a category leaves
+its lower bound or reaches its upper bound gives the exact active interval and a single linear
+equation for ``mu``.
+"""
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from quanheng.allocation.model import MAX_S, MIN_S
+
+Array = NDArray[np.float64]
+TIE_REL_TOL = 1e-12
+DEFAULT_CHUNK_SIZE = 2048
+
+
+@dataclass(frozen=True)
+class BatchAllocation:
+    amounts: Array  # shape (N, K), NaN where not feasible
+    feasible: NDArray[np.bool_]  # shape (N,)
+    surplus: Array  # shape (N,)
+    water_level: Array  # shape (N,), lambda; 0 at surplus or zero weight, NaN when infeasible
+
+
+def curve_params(lower: Any, upper: Any, half: Any) -> tuple[Any, Any, Any, Any]:
+    """From (lower, upper, half) to ``(a, d, ln1pa, zero)`` (5.3).
+
+    Works for both scalars and NumPy arrays. Uses the exact same ratio ``s`` as rule 5.
+    """
+    span = upper - lower
+    s = (half - lower) / span
+    s_clipped = (
+        np.clip(s, MIN_S, MAX_S) if isinstance(s, np.ndarray) else min(MAX_S, max(MIN_S, float(s)))
+    )
+    a = (1.0 - 2.0 * s_clipped) / (s_clipped * s_clipped)
+    d = span / a
+    ln1pa = np.log1p(a)
+    zero = lower - d
+    return a, d, ln1pa, zero
+
+
+def curve_utility(amount: Any, curve_lower: Any, d: Any, ln1pa: Any) -> Any:
+    """Category utility u(amount) = ln(1 + (amount - curve_lower) / d) / ln(1 + a).
+
+    Valid for any ``amount > curve_lower - d`` (including what-if extrapolation outside the
+    original ``[curve_lower, curve_upper]``).
+    """
+    return np.log1p((amount - curve_lower) / d) / ln1pa
+
+
+def _solve_chunk(
+    R: Array,
+    lower: Array,
+    upper: Array,
+    c: Array,
+    d_eff: Array,
+) -> BatchAllocation:
+    n, k = lower.shape
+    pos = c > 0.0
+    eff_upper = np.where(pos, upper, lower)
+    sum_lower = lower.sum(axis=1)
+    sum_cap = eff_upper.sum(axis=1)
+
+    tol_lo = TIE_REL_TOL * np.maximum(np.abs(R), sum_lower)
+    tol_hi = TIE_REL_TOL * np.maximum(np.abs(R), sum_cap)
+
+    feasible = sum_lower - tol_lo <= R
+    saturated = feasible & (sum_cap - tol_hi <= R)
+    at_bottom = feasible & (~saturated) & (sum_lower >= R)
+    interior = feasible & (~saturated) & (~at_bottom)
+
+    amounts = np.full((n, k), np.nan, dtype=np.float64)
+    surplus = np.zeros(n, dtype=np.float64)
+    water_level = np.full(n, np.nan, dtype=np.float64)
+
+    if np.any(saturated):
+        amounts[saturated] = eff_upper[saturated]
+        surplus[saturated] = np.maximum(0.0, R[saturated] - sum_cap[saturated])
+        water_level[saturated] = 0.0
+
+    if np.any(at_bottom):
+        amounts[at_bottom] = lower[at_bottom]
+        surplus[at_bottom] = 0.0
+        # Highest marginal utility at lower among positive-weight categories sets the shadow price.
+        ratio = np.where(
+            pos[at_bottom], c[at_bottom] / np.where(pos[at_bottom], d_eff[at_bottom], 1.0), 0.0
+        )
+        water_level[at_bottom] = ratio.max(axis=1)
+
+    if np.any(interior):
+        r_m = R[interior]
+        lo_m = lower[interior]
+        hi_m = eff_upper[interior]
+        c_m = c[interior]
+        d_m = d_eff[interior]
+        pos_m = pos[interior]
+        m = r_m.shape[0]
+        span_m = hi_m - lo_m
+
+        safe_c = np.where(pos_m, c_m, 1.0)
+        mu_lo = np.where(pos_m, d_m / safe_c, np.inf)
+        mu_hi = np.where(pos_m, (d_m + span_m) / safe_c, np.inf)
+
+        pts = np.sort(np.concatenate([mu_lo, mu_hi], axis=1), axis=1)  # (m, 2k)
+        # Sum(pts): total allocation at each breakpoint mu.
+        pts_finite = np.isfinite(pts)[:, :, None]
+        pts_val = np.where(pts_finite, pts[:, :, None], 0.0)
+        delta = np.where(
+            pos_m[:, None, :],
+            np.where(
+                pts_finite,
+                np.clip(c_m[:, None, :] * pts_val - d_m[:, None, :], 0.0, span_m[:, None, :]),
+                span_m[:, None, :],
+            ),
+            0.0,
+        )
+        sums = lo_m.sum(axis=1)[:, None] + delta.sum(axis=2)
+
+        idx = np.clip((sums <= r_m[:, None]).sum(axis=1) - 1, 0, 2 * k - 2)
+        rows = np.arange(m)
+        mu_a = pts[rows, idx]
+        mu_b = pts[rows, idx + 1]
+
+        # Test midpoint of the active breakpoint interval [mu_a, mu_b] to classify every category.
+        valid_interval = np.isfinite(mu_b) & (mu_b > mu_a)
+        mu_mid = np.where(valid_interval, 0.5 * (mu_a + mu_b), mu_a)[:, None]
+        is_lo = (~pos_m) | (mu_lo >= mu_mid)
+        is_hi = pos_m & (mu_hi <= mu_mid)
+        is_mid = (~is_lo) & (~is_hi)
+
+        fixed_sum = (
+            (lo_m * is_lo).sum(axis=1)
+            + (hi_m * is_hi).sum(axis=1)
+            + ((lo_m - d_m) * is_mid).sum(axis=1)
+        )
+        slope = (c_m * is_mid).sum(axis=1)
+        mu = np.where(slope > 0.0, (r_m - fixed_sum) / np.where(slope > 0.0, slope, 1.0), mu_a)
+
+        alloc = lo_m + np.where(pos_m, np.clip(c_m * mu[:, None] - d_m, 0.0, span_m), 0.0)
+        amounts[interior] = alloc
+        surplus[interior] = 0.0
+        water_level[interior] = np.where(mu > 0.0, 1.0 / mu, 0.0)
+
+    return BatchAllocation(
+        amounts=amounts, feasible=feasible, surplus=surplus, water_level=water_level
+    )
+
+
+def solve_batch(
+    R: Array,
+    lower: Array,
+    upper: Array,
+    c: Array,
+    d_eff: Array,
+    *,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+) -> BatchAllocation:
+    """Solve all rows of ``R`` (1D) and ``(N, K)`` parameters cleanly and deterministically.
+
+    Processing in chunks produces the exact same floating-point values for every row regardless
+    of ``chunk_size``.
+    """
+    n, k = lower.shape
+    if n == 0:
+        return BatchAllocation(
+            amounts=np.empty((0, k), dtype=np.float64),
+            feasible=np.empty(0, dtype=bool),
+            surplus=np.empty(0, dtype=np.float64),
+            water_level=np.empty(0, dtype=np.float64),
+        )
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be positive")
+    if n <= chunk_size:
+        return _solve_chunk(R, lower, upper, c, d_eff)
+
+    amounts = np.empty((n, k), dtype=np.float64)
+    feasible = np.empty(n, dtype=bool)
+    surplus = np.empty(n, dtype=np.float64)
+    water_level = np.empty(n, dtype=np.float64)
+    for start in range(0, n, chunk_size):
+        end = min(start + chunk_size, n)
+        part = _solve_chunk(
+            R[start:end], lower[start:end], upper[start:end], c[start:end], d_eff[start:end]
+        )
+        amounts[start:end] = part.amounts
+        feasible[start:end] = part.feasible
+        surplus[start:end] = part.surplus
+        water_level[start:end] = part.water_level
+    return BatchAllocation(
+        amounts=amounts, feasible=feasible, surplus=surplus, water_level=water_level
+    )
+
+
+def solve_single(
+    R: float,
+    lower: Array,
+    upper: Array,
+    c: Array,
+    d_eff: Array,
+) -> tuple[Array, bool, float, float]:
+    """Single-point convenience wrapper using the same exact solver."""
+    batch = solve_batch(
+        np.array([R], dtype=np.float64),
+        lower[None, :],
+        upper[None, :],
+        c[None, :],
+        d_eff[None, :],
+    )
+    return (
+        batch.amounts[0],
+        bool(batch.feasible[0]),
+        float(batch.surplus[0]),
+        float(batch.water_level[0]),
+    )
