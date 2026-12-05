@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 from quanheng import __version__, zh
+from quanheng.allocation.explain import explain_allocation, explain_allocation_whatif
+from quanheng.allocation.model import AllocationModel
+from quanheng.allocation.solve import solve_allocation
+from quanheng.allocation.whatif import compare_allocation
 from quanheng.choice.explain import explain_choice, explain_whatif
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.solve import solve_choice
@@ -122,14 +126,14 @@ def _is_number(text: str) -> bool:
     return True
 
 
-def _patch_op(model: ChoiceModel | TimingModel, raw: _RawOp) -> PatchOp:
+def _patch_op(model: ChoiceModel | TimingModel | AllocationModel, raw: _RawOp) -> PatchOp:
     """What follows the equals sign is a number; after ``--set``, anything else is a level.
 
     A level may be named like a number ("1", "2", "3"). So when the target holds a level and
     the text is one of its criterion's levels, it is read as that level.
     """
     number = _finite(raw.value)
-    if isinstance(model, TimingModel):  # no levels there: only a number can follow
+    if isinstance(model, TimingModel | AllocationModel):  # no levels there: only a number
         if number is None:
             raise PatchError(zh.PATCH_NOT_NUMBER.format(value=f"{raw.target}={raw.value}"))
         return PatchOp(target=raw.target, op=raw.op, value=number)
@@ -200,10 +204,25 @@ def _run_timing(args: argparse.Namespace, model: TimingModel) -> str:
     return explain_timing_whatif(model, comparison)
 
 
+def _run_allocation(args: argparse.Namespace, model: AllocationModel) -> str:
+    if args.command == "solve":
+        solved = solve_allocation(model, samples=args.samples, seed=args.seed)
+        return (
+            solved.model_dump_json(indent=2) if args.as_json else explain_allocation(model, solved)
+        )
+    ops = [_patch_op(model, raw) for raw in args.ops]
+    comparison = compare_allocation(model, ops, samples=args.samples, seed=args.seed)
+    if args.as_json:
+        return comparison.model_dump_json(indent=2)
+    return explain_allocation_whatif(model, comparison)
+
+
 def _run(args: argparse.Namespace) -> str:
     model = load_decision(args.file)
     if isinstance(model, TimingModel):
         return _run_timing(args, model)
+    if isinstance(model, AllocationModel):
+        return _run_allocation(args, model)
     if args.command == "solve":
         result = solve_choice(model, samples=args.samples, seed=args.seed)
         return result.model_dump_json(indent=2) if args.as_json else explain_choice(model, result)

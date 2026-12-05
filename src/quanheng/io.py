@@ -7,6 +7,9 @@ from typing import Any
 from pydantic import ValidationError
 
 from quanheng import zh
+from quanheng.allocation import zh as allocation_zh
+from quanheng.allocation.draft import AllocationDraft, missing_inputs
+from quanheng.allocation.model import AllocationModel
 from quanheng.choice.draft import DecisionDraft, missing
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import ModelFileError
@@ -73,10 +76,11 @@ def load_model(path: Path) -> ChoiceModel:
 
 
 TIMING_KEYS = ("now", "wait", "drop", "rise", "unavailable", "plan_change")
+ALLOCATION_KEYS = ("total", "categories")
 
 
-def load_decision(path: Path) -> ChoiceModel | TimingModel:
-    """A decision file of either kind, told apart by its `kind`; none written means choice."""
+def load_decision(path: Path) -> ChoiceModel | TimingModel | AllocationModel:
+    """A decision file of any kind, told apart by `kind`; none written means choice."""
     text, data = _read_object(path)
     kind = data.get("kind", "choice")
     if kind == "timing":
@@ -84,16 +88,34 @@ def load_decision(path: Path) -> ChoiceModel | TimingModel:
             return TimingModel.model_validate_json(text)
         except ValidationError as exc:
             raise ModelFileError(_format_validation_error(path, exc)) from exc
+    if kind == "allocation":
+        try:
+            return AllocationModel.model_validate_json(text)
+        except ValidationError as exc:
+            gaps = _allocation_gaps_of_a_draft(text)
+            if gaps:
+                raise ModelFileError(
+                    "\n".join([zh.FILE_UNFINISHED.format(path=path), *gaps])
+                ) from exc
+            raise ModelFileError(_format_validation_error(path, exc)) from exc
     if kind != "choice":
         raise ModelFileError(zh.FILE_WRONG_KIND_ANY.format(path=path, kind=json.dumps(kind)))
     try:
         return _choice_from_text(path, text)
     except ModelFileError as exc:
-        # A file that says nothing of its kind, and does not read as a choice, but has the
-        # parts of a timing model: the likeliest thing is the line that is missing.
+        # A file missing `kind` that does not read as a choice may be another model kind.
         if "kind" not in data and any(key in data for key in TIMING_KEYS):
             raise ModelFileError(f"{timing_zh.LOOKS_LIKE_TIMING}\n{exc}") from exc
+        if "kind" not in data and all(key in data for key in ALLOCATION_KEYS):
+            raise ModelFileError(f"{allocation_zh.LOOKS_LIKE_ALLOCATION}\n{exc}") from exc
         raise
+
+
+def _allocation_gaps_of_a_draft(text: str) -> list[str]:
+    try:
+        return missing_inputs(AllocationDraft.model_validate_json(text))
+    except ValidationError:
+        return []
 
 
 def _gaps_of_a_draft(text: str) -> list[str]:
@@ -104,13 +126,18 @@ def _gaps_of_a_draft(text: str) -> list[str]:
         return []
 
 
-def dump_text(model: ChoiceModel | DecisionDraft | TimingModel) -> str:
+def dump_text(
+    model: ChoiceModel | DecisionDraft | TimingModel | AllocationModel | AllocationDraft,
+) -> str:
     """A decision or a draft as the text of its file: indented, Chinese as it is, LF at the end."""
     return json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
 
 
 def save_model(
-    model: ChoiceModel | DecisionDraft | TimingModel, path: Path, *, overwrite: bool = True
+    model: ChoiceModel | DecisionDraft | TimingModel | AllocationModel | AllocationDraft,
+    path: Path,
+    *,
+    overwrite: bool = True,
 ) -> None:
     """Write the file. With ``overwrite=False`` an existing file is left alone and reported."""
     try:

@@ -114,9 +114,15 @@ TIPPING_SEARCH_RANGE = (
 TIPPING_MORE = "另有 {k} 个输入也会翻转结论，但临界值离你填的值更远"
 TIPPING_REST = "其余 {n} 个输入在搜索范围内怎么变都不会翻转结论"
 TIPPING_NONE = "在搜索范围内，任何单个输入怎么变都不会翻转结论"
+TIPPING_VALUE = "{name}{direction} {value}（你填的是 {stated}）"
+TIPPING_AT_CURRENT = "如果{name}确定就是 {value}，结论就会翻转"
+TIPPING_NO_FEASIBLE = "（变为没有候选够分）"
+TIPPING_UNIT_SCORE = " 分"
 
 # ---- 最值得补的信息 & 分法主要随什么变（7.5） ----
 INFO_CHOICE_TITLE = "最值得补的信息"
+INFO_CHOICE_LINE = "{name}：在低端时 {leader} 的胜出率是 {low}，高端时是 {high}"
+INFO_CHOICE_WEIGHT = "{name}：权重偏低时 {leader} 的胜出率是 {low}，偏高时是 {high}"
 INFO_SENSITIVITY_TITLE = "分法主要随什么变"
 INFO_SENSITIVITY_LINE = (
     "{name}：解释了分法波动的 {share}。{name}在你给的范围低端时，“{cat}”约 {low}，高端时约 {high}"

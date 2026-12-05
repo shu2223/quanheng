@@ -1,0 +1,155 @@
+{
+  "kind": "allocation_result",
+  "meta": {
+    "seed": 0,
+    "samples": 10000,
+    "thresholds": {
+      "clear": 0.9,
+      "leaning": 0.7
+    },
+    "plan_thresholds": {
+      "firm": 0.05,
+      "rough": 0.15
+    },
+    "quantiles": [
+      0.05,
+      0.5,
+      0.95
+    ]
+  },
+  "verdict": {
+    "choice": null,
+    "plan_level": "wide",
+    "option": null,
+    "widest_category": "food",
+    "widest_share": 0.168335
+  },
+  "win_rates": {},
+  "none_feasible_share": 0.0,
+  "plans": [
+    {
+      "option": null,
+      "feasible_share": 1.0,
+      "feasible_count": 10000,
+      "enough_samples": true,
+      "central_feasible": true,
+      "central_allocatable": 115000.0,
+      "central_shortfall": 0.0,
+      "central_surplus": 0.0,
+      "central_utility": 0.621447,
+      "central_contributions": {
+        "food": 0.305567,
+        "saving": 0.197496,
+        "fun": 0.118383
+      },
+      "categories": [
+        {
+          "category": "food",
+          "central": 62599.9,
+          "p5": 46069.5,
+          "p50": 62023.4,
+          "p95": 79736.5,
+          "width_share": 0.168335,
+          "level": "wide",
+          "at_lower_share": 0.0,
+          "at_upper_share": 0.0476,
+          "endpoint_se": 366.59,
+          "position": "interior",
+          "relative_marginal": 1.0
+        },
+        {
+          "category": "saving",
+          "central": 38480.9,
+          "p5": 23328.3,
+          "p50": 37957.0,
+          "p95": 56050.2,
+          "width_share": 0.163609,
+          "level": "wide",
+          "at_lower_share": 0.0041,
+          "at_upper_share": 0.0026,
+          "endpoint_se": 428.239,
+          "position": "interior",
+          "relative_marginal": 1.0
+        },
+        {
+          "category": "fun",
+          "central": 13919.2,
+          "p5": 3735.02,
+          "p50": 13653.2,
+          "p95": 26781.5,
+          "width_share": 0.115233,
+          "level": "rough",
+          "at_lower_share": 0.0078,
+          "at_upper_share": 0.0002,
+          "endpoint_se": 372.758,
+          "position": "interior",
+          "relative_marginal": 1.0
+        }
+      ],
+      "surplus_share": 0.0,
+      "surplus_p5": 0.0,
+      "surplus_p50": 0.0,
+      "surplus_p95": 0.0,
+      "plan_level": "wide",
+      "widest_category": "food",
+      "widest_share": 0.168335
+    }
+  ],
+  "tipping_points": [],
+  "info_values": [],
+  "plan_sensitivities": [
+    {
+      "target": "weights.food",
+      "share": 0.363699,
+      "top_category": "food",
+      "low_amount": 48871.0,
+      "high_amount": 75062.2
+    },
+    {
+      "target": "weights.saving",
+      "share": 0.355354,
+      "top_category": "saving",
+      "low_amount": 25753.9,
+      "high_amount": 52643.6
+    },
+    {
+      "target": "weights.fun",
+      "share": 0.184878,
+      "top_category": "fun",
+      "low_amount": 5332.37,
+      "high_amount": 25054.2
+    },
+    {
+      "target": "total",
+      "share": 0.0485787,
+      "top_category": "saving",
+      "low_amount": 35040.0,
+      "high_amount": 42859.2
+    },
+    {
+      "target": "categories.rent.amount",
+      "share": 0.00525534,
+      "top_category": "saving",
+      "low_amount": 39576.0,
+      "high_amount": 37427.7
+    },
+    {
+      "target": "categories.saving.half",
+      "share": 0.004936,
+      "top_category": "saving",
+      "low_amount": 37303.6,
+      "high_amount": 39206.8
+    }
+  ],
+  "warnings": [],
+  "assumptions": [
+    "independent_inputs",
+    "log_curve",
+    "additive_utility",
+    "subjective_preferences",
+    "uniform_range",
+    "triangular_three_point",
+    "weight_noise",
+    "fixed_categories"
+  ]
+}

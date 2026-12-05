@@ -1,0 +1,1314 @@
+[
+  {
+    "name": "example-plain",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "example-choice",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 8
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-1-no-version",
+    "model": {
+      "kind": "allocation",
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "schema_version"
+    ]
+  },
+  {
+    "name": "rule-1-version-2",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 2,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "schema_version"
+    ]
+  },
+  {
+    "name": "rule-1-version-true",
+    "model": {
+      "kind": "allocation",
+      "schema_version": true,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "schema_version"
+    ]
+  },
+  {
+    "name": "rule-2-dup-category",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "food",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.1.id"
+    ]
+  },
+  {
+    "name": "rule-2-choice-collides",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "food",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 8
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice.id"
+    ]
+  },
+  {
+    "name": "rule-2-dup-option",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 8
+          },
+          {
+            "id": "A",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice.options.1.id"
+    ]
+  },
+  {
+    "name": "rule-3-one-flexible",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 100
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories"
+    ]
+  },
+  {
+    "name": "rule-4-negative-lower",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": -1,
+          "upper": 100,
+          "half": 30
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.0.lower"
+    ]
+  },
+  {
+    "name": "rule-4-equal-bounds",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 50,
+          "upper": 50,
+          "half": 50
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.0.upper"
+    ]
+  },
+  {
+    "name": "rule-4-zero-lower-ok",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 100,
+          "half": 30
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-5-half-too-low",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 1000,
+          "half": 9
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.0.half"
+    ]
+  },
+  {
+    "name": "rule-5-half-at-low-edge",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 1000,
+          "half": 10
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-5-half-too-high",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 1000,
+          "half": 500
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.0.half"
+    ]
+  },
+  {
+    "name": "rule-5-half-at-high-edge",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 1000,
+          "half": 490
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-6-total-zero",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 0,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "total"
+    ]
+  },
+  {
+    "name": "rule-6-total-neg",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": [
+        -5,
+        100
+      ],
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "total"
+    ]
+  },
+  {
+    "name": "rule-7-fixed-negative",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "debt",
+          "name": "债",
+          "kind": "fixed",
+          "amount": [
+            -1,
+            10
+          ]
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.2.amount"
+    ]
+  },
+  {
+    "name": "rule-8-option-val-above-10",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 10.5
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice.options.0.value"
+    ]
+  },
+  {
+    "name": "rule-8-option-val-edge-10",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 10
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": true,
+    "places": []
+  },
+  {
+    "name": "rule-9-half-not-user-input",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": {
+            "value": {
+              "kind": "exact",
+              "value": 50000
+            },
+            "source": {
+              "type": "llm_inferred",
+              "reason": "guess"
+            }
+          }
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "categories.0.half"
+    ]
+  },
+  {
+    "name": "rule-10-choice-no-by-opt",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 8
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice",
+      "choice.options.0.amounts",
+      "choice.options.1.amounts"
+    ]
+  },
+  {
+    "name": "rule-10-by-opt-no-choice",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": 100000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice"
+    ]
+  },
+  {
+    "name": "rule-11-one-option",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 8
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice.options"
+    ]
+  },
+  {
+    "name": "rule-11-option-amounts-mismatch",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {},
+            "value": 8
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 45,
+          "fun": 30,
+          "home": 25
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "choice.options.0.amounts"
+    ]
+  },
+  {
+    "name": "rule-12-weights-mismatch",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "住哪套房、剩下的钱怎么分",
+      "unit": "日元/月",
+      "total": 200000,
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        },
+        {
+          "id": "rent",
+          "name": "房租",
+          "kind": "by_option"
+        }
+      ],
+      "choice": {
+        "id": "home",
+        "name": "住哪套房",
+        "options": [
+          {
+            "id": "A",
+            "name": "候选 A",
+            "amounts": {
+              "rent": 100000
+            },
+            "value": 8
+          },
+          {
+            "id": "B",
+            "name": "候选 B",
+            "amounts": {
+              "rent": 80000
+            },
+            "value": 5
+          }
+        ]
+      },
+      "weights": {
+        "values": {
+          "food": 50,
+          "fun": 50
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "weights.values"
+    ]
+  },
+  {
+    "name": "rule-13-level-disallowed",
+    "model": {
+      "kind": "allocation",
+      "schema_version": 1,
+      "title": "伙食和娱乐怎么分",
+      "unit": "日元/月",
+      "total": {
+        "value": {
+          "kind": "exact",
+          "value": 100000
+        },
+        "level": "高"
+      },
+      "categories": [
+        {
+          "id": "food",
+          "name": "伙食",
+          "kind": "flexible",
+          "lower": 30000,
+          "upper": 90000,
+          "half": 50000
+        },
+        {
+          "id": "fun",
+          "name": "娱乐",
+          "kind": "flexible",
+          "lower": 0,
+          "upper": 60000,
+          "half": 20000
+        }
+      ],
+      "weights": {
+        "values": {
+          "food": 60,
+          "fun": 40
+        }
+      }
+    },
+    "valid": false,
+    "places": [
+      "total"
+    ]
+  }
+]

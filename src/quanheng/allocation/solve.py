@@ -418,7 +418,7 @@ def solve_allocation(
     When ``analyses`` is False, tipping points, info values, and sensitivities are skipped.
     """
     draws = draw_inputs(model, samples=samples, seed=seed)
-    result, _ev = solve_with_draws(
+    result, ev = solve_with_draws(
         model,
         draws,
         thresholds=thresholds,
@@ -426,6 +426,23 @@ def solve_allocation(
         bounds_override=bounds_override,
         extrapolated=extrapolated,
     )
-    # Analyses (tipping, info_values, plan_sensitivities) land in Stage 4b when analyses=True.
-    _ = analyses
-    return result
+    if not analyses:
+        return result
+
+    from quanheng.allocation.info_value import choice_info_values, plan_sensitivities
+    from quanheng.allocation.tipping import tipping_points
+
+    tips = []
+    infos = []
+    if result.verdict.choice is not None and result.verdict.choice.winner is not None:
+        winner = result.verdict.choice.winner
+        tips = tipping_points(model, draws, winner, base_ev=ev)
+        infos = choice_info_values(model, draws, ev, winner)
+    sens = plan_sensitivities(model, draws, ev, result.verdict.option)
+    return result.model_copy(
+        update={
+            "tipping_points": tips,
+            "info_values": infos,
+            "plan_sensitivities": sens,
+        }
+    )

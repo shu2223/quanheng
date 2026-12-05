@@ -1,0 +1,23 @@
+{
+  "kind": "allocation",
+  "schema_version": 1,
+  "title": "每月的钱怎么分、住哪套房？",
+  "description": "工资到手大概二十万日元，要先扣固定保险和房租，再分伙食与娱乐。",
+  "unit": "日元/月",
+  "total": [190000, 210000],
+  "categories": [
+    {"id": "food", "name": "伙食", "kind": "flexible", "lower": 30000, "upper": 90000, "half": 50000},
+    {"id": "fun", "name": "娱乐", "kind": "flexible", "lower": 0, "upper": 60000, "half": [15000, 25000]},
+    {"id": "insurance", "name": "保险", "kind": "fixed", "amount": 8000},
+    {"id": "rent", "name": "房租", "kind": "by_option"}
+  ],
+  "choice": {
+    "id": "home",
+    "name": "住哪套房",
+    "options": [
+      {"id": "a", "name": "公寓 A", "note": "离地铁近、装修较新", "amounts": {"rent": 100000}, "value": [7, 9]},
+      {"id": "b", "name": "公寓 B", "note": "面积更大、稍远一些", "amounts": {"rent": 80000}, "value": 5}
+    ]
+  },
+  "weights": {"values": {"food": 45, "fun": 30, "home": 25}, "certainty": "medium"}
+}

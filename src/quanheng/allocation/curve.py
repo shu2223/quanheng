@@ -16,7 +16,7 @@ from quanheng.allocation.model import MAX_S, MIN_S
 
 Array = NDArray[np.float64]
 TIE_REL_TOL = 1e-12
-DEFAULT_CHUNK_SIZE = 2048
+DEFAULT_CHUNK_SIZE = 10_000
 
 
 @dataclass(frozen=True)

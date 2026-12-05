@@ -1,0 +1,15 @@
+{
+  "kind": "allocation",
+  "schema_version": 1,
+  "title": "每月到手预算怎么分？",
+  "description": "不换住处，先留出固定房租水电，剩下的分到伙食、储蓄和娱乐。",
+  "unit": "日元/月",
+  "total": [190000, 210000],
+  "categories": [
+    {"id": "rent", "name": "房租与水电", "kind": "fixed", "amount": [82000, 88000]},
+    {"id": "food", "name": "伙食", "kind": "flexible", "lower": 30000, "upper": 80000, "half": 48000},
+    {"id": "saving", "name": "储蓄", "kind": "flexible", "lower": 15000, "upper": 70000, "half": [32000, 38000]},
+    {"id": "fun", "name": "娱乐", "kind": "flexible", "lower": 0, "upper": 45000, "half": 15000}
+  ],
+  "weights": {"values": {"food": 40, "saving": 35, "fun": 25}, "certainty": "medium"}
+}

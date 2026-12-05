@@ -118,9 +118,9 @@ def test_a_timing_file_without_its_kind_is_told_to_say_it(tmp_path: Path):
 
 
 def test_another_kind_names_both_it_knows(tmp_path: Path):
-    p = run("solve", write(tmp_path / "other.json", {"kind": "allocation", "schema_version": 1}))
-    assert p.returncode == 2 and '"allocation"' in p.stderr
-    assert '"choice"' in p.stderr and '"timing"' in p.stderr
+    p = run("solve", write(tmp_path / "other.json", {"kind": "unknown_kind", "schema_version": 1}))
+    assert p.returncode == 2 and '"unknown_kind"' in p.stderr
+    assert '"choice"' in p.stderr and '"timing"' in p.stderr and '"allocation"' in p.stderr
     assert "Traceback" not in p.stderr
 
 

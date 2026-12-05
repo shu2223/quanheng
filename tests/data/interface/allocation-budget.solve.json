@@ -1,0 +1,603 @@
+{
+  "result": {
+    "kind": "allocation_result",
+    "meta": {
+      "seed": 0,
+      "samples": 10000,
+      "thresholds": {
+        "clear": 0.9,
+        "leaning": 0.7
+      },
+      "plan_thresholds": {
+        "firm": 0.05,
+        "rough": 0.15
+      },
+      "quantiles": [
+        0.05,
+        0.5,
+        0.95
+      ]
+    },
+    "verdict": {
+      "choice": {
+        "level": "leaning",
+        "winner": "b",
+        "runner_up": "a",
+        "win_rate": 0.772,
+        "std_error": 0.00419543
+      },
+      "plan_level": "wide",
+      "option": "b",
+      "widest_category": "fun",
+      "widest_share": 0.155566
+    },
+    "win_rates": {
+      "a": 0.228,
+      "b": 0.772
+    },
+    "none_feasible_share": 0.0,
+    "plans": [
+      {
+        "option": "a",
+        "feasible_share": 1.0,
+        "feasible_count": 10000,
+        "enough_samples": true,
+        "central_feasible": true,
+        "central_allocatable": 92000.0,
+        "central_shortfall": 0.0,
+        "central_surplus": 0.0,
+        "central_utility": 0.71733,
+        "central_contributions": {
+          "food": 0.363045,
+          "fun": 0.154285,
+          "home": 0.2
+        },
+        "categories": [
+          {
+            "category": "food",
+            "central": 71200.0,
+            "p5": 55609.8,
+            "p50": 71197.6,
+            "p95": 86475.7,
+            "width_share": 0.154329,
+            "level": "wide",
+            "at_lower_share": 0.0,
+            "at_upper_share": 0.0208,
+            "endpoint_se": 445.347,
+            "position": "interior",
+            "relative_marginal": 1.0
+          },
+          {
+            "category": "fun",
+            "central": 20800.0,
+            "p5": 6945.64,
+            "p50": 20388.6,
+            "p95": 36761.7,
+            "width_share": 0.14908,
+            "level": "rough",
+            "at_lower_share": 0.0073,
+            "at_upper_share": 0.0,
+            "endpoint_se": 475.6,
+            "position": "interior",
+            "relative_marginal": 1.0
+          }
+        ],
+        "surplus_share": 0.0,
+        "surplus_p5": 0.0,
+        "surplus_p50": 0.0,
+        "surplus_p95": 0.0,
+        "plan_level": "wide",
+        "widest_category": "food",
+        "widest_share": 0.154329
+      },
+      {
+        "option": "b",
+        "feasible_share": 1.0,
+        "feasible_count": 10000,
+        "enough_samples": true,
+        "central_feasible": true,
+        "central_allocatable": 112000.0,
+        "central_shortfall": 0.0,
+        "central_surplus": 0.0,
+        "central_utility": 0.739197,
+        "central_contributions": {
+          "food": 0.421165,
+          "fun": 0.193032,
+          "home": 0.125
+        },
+        "categories": [
+          {
+            "category": "food",
+            "central": 83200.0,
+            "p5": 64109.2,
+            "p50": 83170.2,
+            "p95": 90000.0,
+            "width_share": 0.129454,
+            "level": "rough",
+            "at_lower_share": 0.0,
+            "at_upper_share": 0.2675,
+            "endpoint_se": 512.418,
+            "position": "interior",
+            "relative_marginal": 1.0
+          },
+          {
+            "category": "fun",
+            "central": 28800.0,
+            "p5": 17177.3,
+            "p50": 29660.8,
+            "p95": 48290.6,
+            "width_share": 0.155566,
+            "level": "wide",
+            "at_lower_share": 0.0,
+            "at_upper_share": 0.0049,
+            "endpoint_se": 583.992,
+            "position": "interior",
+            "relative_marginal": 1.0
+          }
+        ],
+        "surplus_share": 0.0,
+        "surplus_p5": 0.0,
+        "surplus_p50": 0.0,
+        "surplus_p95": 0.0,
+        "plan_level": "wide",
+        "widest_category": "fun",
+        "widest_share": 0.155566
+      }
+    ],
+    "tipping_points": [
+      {
+        "target": "weights.home",
+        "current": 0.25,
+        "flips_at": 0.305588,
+        "new_leader": "a",
+        "within_stated_range": true,
+        "search_low": 0.0,
+        "search_high": 1.0
+      },
+      {
+        "target": "options.a.value",
+        "current": 8.0,
+        "flips_at": 8.88749,
+        "new_leader": "a",
+        "within_stated_range": true,
+        "search_low": 0.0,
+        "search_high": 10.0
+      },
+      {
+        "target": "weights.fun",
+        "current": 0.3,
+        "flips_at": 0.205002,
+        "new_leader": "a",
+        "within_stated_range": true,
+        "search_low": 0.0,
+        "search_high": 1.0
+      },
+      {
+        "target": "weights.food",
+        "current": 0.45,
+        "flips_at": 0.320813,
+        "new_leader": "a",
+        "within_stated_range": true,
+        "search_low": 0.0,
+        "search_high": 1.0
+      },
+      {
+        "target": "options.a.amounts.rent",
+        "current": 100000.0,
+        "flips_at": 95522.6,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 50000.0,
+        "search_high": 150000.0
+      },
+      {
+        "target": "options.b.amounts.rent",
+        "current": 80000.0,
+        "flips_at": 85244.6,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 40000.0,
+        "search_high": 120000.0
+      },
+      {
+        "target": "options.b.value",
+        "current": 5.0,
+        "flips_at": 4.06113,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 10.0
+      },
+      {
+        "target": "total",
+        "current": 200000.0,
+        "flips_at": 223072.0,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 90000.0,
+        "search_high": 310000.0
+      },
+      {
+        "target": "categories.food.half",
+        "current": 50000.0,
+        "flips_at": 37886.8,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 30600.0,
+        "search_high": 59400.0
+      },
+      {
+        "target": "categories.fun.half",
+        "current": 20000.0,
+        "flips_at": 3900.0,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 600.0,
+        "search_high": 29400.0
+      },
+      {
+        "target": "categories.insurance.amount",
+        "current": 8000.0,
+        "flips_at": null,
+        "new_leader": null,
+        "within_stated_range": false,
+        "search_low": 4000.0,
+        "search_high": 12000.0
+      }
+    ],
+    "info_values": [
+      {
+        "target": "weights.home",
+        "share": 0.266352,
+        "leader_win_rate_low": 0.995215,
+        "leader_win_rate_high": 0.287028
+      },
+      {
+        "target": "options.a.value",
+        "share": 0.142176,
+        "leader_win_rate_low": 0.970559,
+        "leader_win_rate_high": 0.492654
+      },
+      {
+        "target": "weights.food",
+        "share": 0.0624157,
+        "leader_win_rate_low": 0.548805,
+        "leader_win_rate_high": 0.898422
+      },
+      {
+        "target": "weights.fun",
+        "share": 0.0563124,
+        "leader_win_rate_low": 0.548708,
+        "leader_win_rate_high": 0.912281
+      },
+      {
+        "target": "total",
+        "share": 0.0182957,
+        "leader_win_rate_low": 0.838839,
+        "leader_win_rate_high": 0.662887
+      },
+      {
+        "target": "categories.fun.half",
+        "share": 0.00146224,
+        "leader_win_rate_low": 0.756867,
+        "leader_win_rate_high": 0.789628
+      }
+    ],
+    "plan_sensitivities": [
+      {
+        "target": "weights.food",
+        "share": 0.366808,
+        "top_category": "fun",
+        "low_amount": 42001.9,
+        "high_amount": 23342.3
+      },
+      {
+        "target": "weights.fun",
+        "share": 0.364814,
+        "top_category": "fun",
+        "low_amount": 23341.1,
+        "high_amount": 42185.0
+      },
+      {
+        "target": "total",
+        "share": 0.106858,
+        "top_category": "fun",
+        "low_amount": 25698.3,
+        "high_amount": 36644.4
+      },
+      {
+        "target": "categories.fun.half",
+        "share": 0.0450023,
+        "top_category": "food",
+        "low_amount": 83944.2,
+        "high_amount": 77985.6
+      },
+      {
+        "target": "weights.home",
+        "share": 0.00109981,
+        "top_category": "food",
+        "low_amount": 81559.5,
+        "high_amount": 81433.7
+      },
+      {
+        "target": "options.a.value",
+        "share": 0.000904236,
+        "top_category": "fun",
+        "low_amount": 30460.3,
+        "high_amount": 30764.6
+      }
+    ],
+    "warnings": [],
+    "assumptions": [
+      "independent_inputs",
+      "log_curve",
+      "additive_utility",
+      "subjective_preferences",
+      "uniform_range",
+      "triangular_three_point",
+      "weight_noise",
+      "fixed_categories",
+      "choice_linear_value"
+    ]
+  },
+  "explanation": {
+    "title": "每月的钱怎么分、住哪套房？",
+    "choice_verdict": "倾向 公寓 B　公寓 B 在 77% 的情况下胜出（±0.8%）",
+    "plan_verdict": "选 公寓 B 时，分法说不准　“娱乐”的建议区间占了总量的 16%",
+    "win_meaning": "“胜出”指：按每次抽样的数值把日元/月分到最好之后，总的好处最高。",
+    "reminder": "在你给出的范围、曲线和权重之内成立。曲线和权重是你的偏好，是这类模型里最主观的部分；不代表事后一定更好。",
+    "headline_plan": {
+      "option": "b",
+      "option_name": "公寓 B",
+      "title": "建议的分法（选 公寓 B 时，可分配 112,000 日元/月）",
+      "rows": [
+        {
+          "category": "food",
+          "name": "伙食",
+          "central": 83200.0,
+          "p5": 64109.24594532288,
+          "p50": 83170.22063161322,
+          "p95": 90000.0,
+          "level": "rough",
+          "level_label": "大致",
+          "position": "interior",
+          "at_lower_share": 0.0,
+          "at_upper_share": 0.2675,
+          "text": "伙食　83,200（64,109–90,000） 日元/月　大致"
+        },
+        {
+          "category": "fun",
+          "name": "娱乐",
+          "central": 28799.999999999996,
+          "p5": 17177.331979015602,
+          "p50": 29660.837947970365,
+          "p95": 48290.56249586482,
+          "level": "wide",
+          "level_label": "说不准",
+          "position": "interior",
+          "at_lower_share": 0.0,
+          "at_upper_share": 0.0049,
+          "text": "娱乐　28,800（17,177–48,291） 日元/月　说不准"
+        }
+      ],
+      "notes": [
+        "括号里是建议区间：在你给的范围之内抽样，九成情况下最优的金额落在里面",
+        "每一类的区间是分别统计的，不能每类都取下端或都取上端。要一个加起来正好等于总量的分法，用括号外的数",
+        "区间两端各有抽样误差，最大约 ±1,145 日元/月"
+      ],
+      "feasible_share": 1.0,
+      "central_feasible": true
+    },
+    "shortfalls": null,
+    "why_plan": {
+      "title": "为什么这样分（按中心值计算）",
+      "principle": "在中间的几类，再多一元的好处相等：从哪一类挪一元到另一类，都不会更好",
+      "lines": [
+        {
+          "category": "food",
+          "name": "伙食",
+          "position": "interior",
+          "relative_marginal": 1.0000000000000002,
+          "text": "“伙食”83,200 日元/月：在上下限之间"
+        },
+        {
+          "category": "fun",
+          "name": "娱乐",
+          "position": "interior",
+          "relative_marginal": 1.0000000000000002,
+          "text": "“娱乐”28,800 日元/月：在上下限之间"
+        }
+      ]
+    },
+    "why_choice": {
+      "title": "为什么是 公寓 B（按中心值计算，公寓 B 相对 公寓 A 的各项差别）",
+      "lines": [
+        {
+          "term": "home",
+          "name": "住哪套房本身",
+          "diff": -0.07500000000000001,
+          "text": "住哪套房本身 −0.08"
+        },
+        {
+          "term": "food",
+          "name": "伙食",
+          "diff": 0.05812019900806287,
+          "text": "伙食 +0.06"
+        },
+        {
+          "term": "fun",
+          "name": "娱乐",
+          "diff": 0.03874679933870856,
+          "text": "娱乐 +0.04"
+        }
+      ],
+      "allocatable_note": "选 公寓 B 时可分配 112,000 日元/月，选 公寓 A 时 92,000 日元/月",
+      "disagrees_note": null
+    },
+    "tipping": {
+      "title": "什么会让结论翻转",
+      "items": [
+        {
+          "text": "“住哪套房”的权重高于 0.3056（你填的是 0.25）",
+          "target": "weights.home"
+        },
+        {
+          "text": "公寓 A 本身的分数高于 8.887 分（你填的是 7–9 分）",
+          "target": "options.a.value"
+        },
+        {
+          "text": "“娱乐”的权重低于 0.205（你填的是 0.3）",
+          "target": "weights.fun"
+        },
+        {
+          "text": "“伙食”的权重低于 0.3208（你填的是 0.45）",
+          "target": "weights.food"
+        },
+        {
+          "text": "公寓 A 的“房租”低于 95,523 日元/月（你填的是 100,000 日元/月）",
+          "target": "options.a.amounts.rent"
+        }
+      ],
+      "notes": [
+        "另有 5 个输入也会翻转结论，但临界值离你填的值更远",
+        "其余 1 个输入在搜索范围内怎么变都不会翻转结论",
+        "搜索范围：金额是你填的范围向两边各放宽中心值的一半，分数 0 到 10，权重 0 到 1，半程点在允许的范围内"
+      ]
+    },
+    "choice_info": {
+      "title": "最值得补的信息",
+      "items": [
+        {
+          "text": "“住哪套房”的权重：权重偏低时 公寓 B 的胜出率是 >99%，偏高时是 29%",
+          "target": "weights.home"
+        },
+        {
+          "text": "公寓 A 本身的分数：在低端时 公寓 B 的胜出率是 97%，高端时是 49%",
+          "target": "options.a.value"
+        },
+        {
+          "text": "“伙食”的权重：权重偏低时 公寓 B 的胜出率是 55%，偏高时是 90%",
+          "target": "weights.food"
+        }
+      ],
+      "notes": []
+    },
+    "plan_sensitivities": {
+      "title": "分法主要随什么变",
+      "items": [
+        {
+          "text": "“伙食”的权重：解释了分法波动的 37%。“伙食”的权重在你给的范围低端时，“娱乐”约 42,002 日元/月，高端时约 23,342 日元/月",
+          "target": "weights.food"
+        },
+        {
+          "text": "“娱乐”的权重：解释了分法波动的 36%。“娱乐”的权重在你给的范围低端时，“娱乐”约 23,341 日元/月，高端时约 42,185 日元/月",
+          "target": "weights.fun"
+        },
+        {
+          "text": "总量：解释了分法波动的 11%。总量在你给的范围低端时，“娱乐”约 25,698 日元/月，高端时约 36,644 日元/月",
+          "target": "total"
+        }
+      ],
+      "notes": []
+    },
+    "other_plans": [
+      {
+        "option": "a",
+        "option_name": "公寓 A",
+        "title": "如果选 公寓 A（可分配 92,000 日元/月）",
+        "rows": [
+          {
+            "category": "food",
+            "name": "伙食",
+            "central": 71200.00000000001,
+            "p5": 55609.79343774367,
+            "p50": 71197.60450263193,
+            "p95": 86475.67129512162,
+            "level": "wide",
+            "level_label": "说不准",
+            "position": "interior",
+            "at_lower_share": 0.0,
+            "at_upper_share": 0.0208,
+            "text": "伙食　71,200（55,610–86,476） 日元/月　说不准"
+          },
+          {
+            "category": "fun",
+            "name": "娱乐",
+            "central": 20800.000000000004,
+            "p5": 6945.640418710776,
+            "p50": 20388.614654652876,
+            "p95": 36761.71945012215,
+            "level": "rough",
+            "level_label": "大致",
+            "position": "interior",
+            "at_lower_share": 0.0073,
+            "at_upper_share": 0.0,
+            "text": "娱乐　20,800（6,946–36,762） 日元/月　大致"
+          }
+        ],
+        "notes": [],
+        "feasible_share": 1.0,
+        "central_feasible": true
+      }
+    ],
+    "warnings": [],
+    "assumptions": {
+      "title": "这次计算的假设",
+      "items": [],
+      "notes": [
+        "各个不确定的输入相互独立",
+        "每个可调类别的好处按对数曲线计算：给得越多，再多一元的好处越小；曲线的弯度由你给的半程点决定",
+        "总的好处是各类好处按权重相加，类别之间互不影响",
+        "半程点和权重是你的偏好，不是事实",
+        "只给了范围的输入，范围内每个值同样可能",
+        "给了最可能值的输入，越靠近最可能值越可能",
+        "权重按你选的把握程度上下浮动",
+        "固定类别只从总量里扣掉，不计好处",
+        "候选本身的好处按你打的分线性计入；花在随候选而定的类别上的钱本身不算好处"
+      ]
+    },
+    "inputs": [
+      {
+        "target": "total",
+        "name": "总量",
+        "stated": "190,000 日元/月–210,000 日元/月"
+      },
+      {
+        "target": "categories.food.half",
+        "name": "“伙食”的半程点",
+        "stated": "50,000 日元/月"
+      },
+      {
+        "target": "categories.fun.half",
+        "name": "“娱乐”的半程点",
+        "stated": "15,000 日元/月–25,000 日元/月"
+      },
+      {
+        "target": "categories.insurance.amount",
+        "name": "保险（固定）",
+        "stated": "8,000 日元/月"
+      },
+      {
+        "target": "options.a.amounts.rent",
+        "name": "公寓 A 的“房租”",
+        "stated": "100,000 日元/月"
+      },
+      {
+        "target": "options.a.value",
+        "name": "公寓 A 本身的分数",
+        "stated": "7–9 分"
+      },
+      {
+        "target": "options.b.amounts.rent",
+        "name": "公寓 B 的“房租”",
+        "stated": "80,000 日元/月"
+      },
+      {
+        "target": "options.b.value",
+        "name": "公寓 B 本身的分数",
+        "stated": "5 分"
+      }
+    ],
+    "meta": "抽样 10,000 次，种子 0，引擎 0.3.0，NumPy 0.0.0"
+  }
+}
