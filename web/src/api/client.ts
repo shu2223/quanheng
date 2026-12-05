@@ -5,6 +5,7 @@ import type { components } from "./schema";
 export type S = components["schemas"];
 export type ChoiceModel = S["ChoiceModel"];
 export type TimingModel = S["TimingModel"];
+export type AllocationModel = S["AllocationModel"];
 export type ProblemFile = S["ProblemFile"];
 export type Finding = S["Finding"];
 
@@ -93,6 +94,13 @@ export const api = {
   timingValidate: (model: unknown) =>
     call<S["ValidateResponse"]>("POST", "/api/timing/validate", { model }),
   timingExample: () => call<Record<string, unknown>>("GET", "/api/timing/example"),
+  allocationSolve: (model: AllocationModel, samples: number, seed: number) =>
+    call<S["AllocationSolveResponse"]>("POST", "/api/allocation/solve", { model, samples, seed }),
+  allocationWhatIf: (model: AllocationModel, ops: S["PatchOp"][], samples: number, seed: number) =>
+    call<S["AllocationWhatIfResponse"]>("POST", "/api/allocation/whatif", { model, ops, samples, seed }),
+  allocationValidate: (model: unknown) =>
+    call<S["AllocationValidateResponse"]>("POST", "/api/allocation/validate", { model }),
+  allocationExample: () => call<Record<string, unknown>>("GET", "/api/allocation/example"),
   list: () => call<S["DecisionSummary"][]>("GET", "/api/decisions"),
   create: (model: unknown) => call<S["Decision"]>("POST", "/api/decisions", { model }),
   get: (id: string) => call<S["Decision"]>("GET", `/api/decisions/${encodeURIComponent(id)}`),

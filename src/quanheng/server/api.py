@@ -15,6 +15,14 @@ from pydantic import ValidationError
 
 import quanheng
 from quanheng import zh
+from quanheng.allocation.draft import AllocationDraft, missing_inputs
+from quanheng.allocation.explain import (
+    explain_allocation_sections,
+    explain_allocation_whatif_sections,
+)
+from quanheng.allocation.model import AllocationModel
+from quanheng.allocation.solve import solve_allocation
+from quanheng.allocation.whatif import compare_allocation
 from quanheng.choice.draft import DraftQuantity
 from quanheng.choice.explain import explain_sections, explain_whatif_sections
 from quanheng.choice.model import ChoiceModel
@@ -38,6 +46,11 @@ from quanheng.server.problems import (
     same_version_twins,
 )
 from quanheng.server.schemas import (
+    AllocationSolveRequest,
+    AllocationSolveResponse,
+    AllocationValidateResponse,
+    AllocationWhatIfRequest,
+    AllocationWhatIfResponse,
     ApiError,
     CarrySource,
     Decision,
@@ -171,14 +184,37 @@ def check_timing(model: dict[str, Any]) -> list[Issue]:
     return []
 
 
+def check_allocation(model: dict[str, Any]) -> tuple[list[Issue], list[str]]:
+    try:
+        AllocationModel.model_validate(model)
+    except ValidationError as exc:
+        issues = [Issue(loc=loc, message=msg) for loc, msg in validation_issues(exc)]
+        missing_list: list[str] = []
+        with contextlib.suppress(ValidationError):
+            missing_list = missing_inputs(AllocationDraft.model_validate(model))
+        return issues, missing_list
+    return [], []
+
+
 def decision_kind(model: dict[str, Any]) -> DecisionKind:
-    """What a saved file is: a timing decision when it says so, a choice otherwise."""
-    return "timing" if model.get("kind") == "timing" else "choice"
+    """What a saved file is: timing or allocation when it says so, otherwise choice."""
+    kind = model.get("kind")
+    if kind == "timing":
+        return "timing"
+    if kind == "allocation":
+        return "allocation"
+    return "choice"
 
 
 def check_decision(model: dict[str, Any]) -> list[Issue]:
     """What is wrong with a saved decision, by the rules of its own kind."""
-    return check_timing(model) if decision_kind(model) == "timing" else check_model(model)
+    kind = decision_kind(model)
+    if kind == "timing":
+        return check_timing(model)
+    if kind == "allocation":
+        issues, _ = check_allocation(model)
+        return issues
+    return check_model(model)
 
 
 def _problem_named(model: dict[str, Any]) -> tuple[str | None, int | None]:
@@ -268,6 +304,45 @@ def timing_example() -> dict[str, Any]:
     text = (
         resources.files("quanheng.server")
         .joinpath("examples/flight-now-or-wait.json")
+        .read_text("utf-8")
+    )
+    data: dict[str, Any] = json.loads(text)
+    return data
+
+
+@router.post("/allocation/solve")
+def allocation_solve(body: AllocationSolveRequest) -> AllocationSolveResponse:
+    result = solve_allocation(body.model, samples=body.samples, seed=body.seed)
+    return AllocationSolveResponse(
+        result=result, explanation=explain_allocation_sections(body.model, result)
+    )
+
+
+@router.post("/allocation/whatif")
+def allocation_whatif(body: AllocationWhatIfRequest) -> AllocationWhatIfResponse:
+    # Verdicts and plans only: slow sensitivity/tipping searches are skipped.
+    result = compare_allocation(
+        body.model, body.ops, samples=body.samples, seed=body.seed, analyses=False
+    )
+    return AllocationWhatIfResponse(
+        result=result, explanation=explain_allocation_whatif_sections(body.model, result)
+    )
+
+
+@router.post("/allocation/validate")
+def allocation_validate(body: DraftBody) -> AllocationValidateResponse:
+    issues, missing_list = check_allocation(body.model)
+    return AllocationValidateResponse(
+        valid=not issues and not missing_list, issues=issues, missing=missing_list
+    )
+
+
+@router.get("/allocation/example")
+def allocation_example() -> dict[str, Any]:
+    """The bundled allocation example, as a starting point."""
+    text = (
+        resources.files("quanheng.server")
+        .joinpath("examples/budget-two-homes.json")
         .read_text("utf-8")
     )
     data: dict[str, Any] = json.loads(text)

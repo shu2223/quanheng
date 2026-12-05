@@ -208,7 +208,9 @@ def test_the_kind_of_a_choice_is_choice_whether_or_not_the_file_says_it(
 ) -> None:
     plain = client.post("/api/decisions", json={"model": CHOICE}).json()
     said = client.post("/api/decisions", json={"model": {**CHOICE, "kind": "choice"}}).json()
-    odd = client.post("/api/decisions", json={"model": {"title": "x", "kind": "allocation"}}).json()
+    odd = client.post(
+        "/api/decisions", json={"model": {"title": "x", "kind": "unknown_kind"}}
+    ).json()
     for made in (plain, said, odd):
         assert made["kind"] == "choice"
         assert client.get(f"/api/decisions/{made['id']}").json()["kind"] == "choice"

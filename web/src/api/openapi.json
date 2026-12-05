@@ -1,6 +1,1256 @@
 {
   "components": {
     "schemas": {
+      "AllocationChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationOption"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "options"
+        ],
+        "title": "AllocationChoice",
+        "type": "object"
+      },
+      "AllocationChoiceDiffLine": {
+        "additionalProperties": false,
+        "properties": {
+          "diff": {
+            "title": "Diff",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "name",
+          "diff",
+          "text"
+        ],
+        "title": "AllocationChoiceDiffLine",
+        "type": "object"
+      },
+      "AllocationChoiceWhySection": {
+        "additionalProperties": false,
+        "properties": {
+          "allocatable_note": {
+            "title": "Allocatable Note",
+            "type": "string"
+          },
+          "disagrees_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disagrees Note"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationChoiceDiffLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "lines",
+          "allocatable_note"
+        ],
+        "title": "AllocationChoiceWhySection",
+        "type": "object"
+      },
+      "AllocationExplanation": {
+        "additionalProperties": false,
+        "description": "Every sentence the engine says about an allocation result, in display order.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Section"
+          },
+          "choice_info": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choice_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Verdict"
+          },
+          "headline_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllocationPlanSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationInputInfo"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "meta": {
+            "title": "Meta",
+            "type": "string"
+          },
+          "other_plans": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationPlanSection"
+            },
+            "title": "Other Plans",
+            "type": "array"
+          },
+          "plan_sensitivities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_verdict": {
+            "title": "Plan Verdict",
+            "type": "string"
+          },
+          "reminder": {
+            "title": "Reminder",
+            "type": "string"
+          },
+          "shortfalls": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tipping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "why_choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllocationChoiceWhySection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllocationWhyPlanSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "win_meaning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Meaning"
+          }
+        },
+        "required": [
+          "title",
+          "choice_verdict",
+          "plan_verdict",
+          "win_meaning",
+          "reminder",
+          "headline_plan",
+          "shortfalls",
+          "why_plan",
+          "why_choice",
+          "tipping",
+          "choice_info",
+          "plan_sensitivities",
+          "assumptions",
+          "meta"
+        ],
+        "title": "AllocationExplanation",
+        "type": "object"
+      },
+      "AllocationInputInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stated": {
+            "title": "Stated",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "name",
+          "stated"
+        ],
+        "title": "AllocationInputInfo",
+        "type": "object"
+      },
+      "AllocationMarginalLine": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "relative_marginal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Marginal"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "position",
+          "relative_marginal",
+          "text"
+        ],
+        "title": "AllocationMarginalLine",
+        "type": "object"
+      },
+      "AllocationMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "numpy_version": {
+            "title": "Numpy Version",
+            "type": "string"
+          },
+          "plan_thresholds": {
+            "$ref": "#/components/schemas/AllocationThresholds"
+          },
+          "quantiles": {
+            "default": [
+              0.05,
+              0.5,
+              0.95
+            ],
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Quantiles",
+            "type": "array"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "integer"
+          },
+          "scipy_version": {
+            "title": "Scipy Version",
+            "type": "string"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/Thresholds"
+          }
+        },
+        "required": [
+          "seed",
+          "samples",
+          "engine_version",
+          "numpy_version",
+          "scipy_version",
+          "thresholds",
+          "plan_thresholds"
+        ],
+        "title": "AllocationMeta",
+        "type": "object"
+      },
+      "AllocationModel": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "by_option": "#/components/schemas/ByOptionCategory",
+                  "fixed": "#/components/schemas/FixedCategory",
+                  "flexible": "#/components/schemas/FlexibleCategory"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/FlexibleCategory"
+                },
+                {
+                  "$ref": "#/components/schemas/FixedCategory"
+                },
+                {
+                  "$ref": "#/components/schemas/ByOptionCategory"
+                }
+              ]
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllocationChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "const": "allocation",
+            "default": "allocation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/WeightSpec"
+          }
+        },
+        "required": [
+          "schema_version",
+          "title",
+          "total",
+          "categories",
+          "weights"
+        ],
+        "title": "AllocationModel",
+        "type": "object"
+      },
+      "AllocationOption": {
+        "additionalProperties": false,
+        "properties": {
+          "amounts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Quantity"
+            },
+            "title": "Amounts",
+            "type": "object"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "value"
+        ],
+        "title": "AllocationOption",
+        "type": "object"
+      },
+      "AllocationPlanRow": {
+        "additionalProperties": false,
+        "properties": {
+          "at_lower_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Lower Share"
+          },
+          "at_upper_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Upper Share"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "central": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "level_label": {
+            "title": "Level Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "p5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P5"
+          },
+          "p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "central",
+          "p5",
+          "p50",
+          "p95",
+          "level",
+          "level_label",
+          "position",
+          "at_lower_share",
+          "at_upper_share",
+          "text"
+        ],
+        "title": "AllocationPlanRow",
+        "type": "object"
+      },
+      "AllocationPlanSection": {
+        "additionalProperties": false,
+        "properties": {
+          "central_feasible": {
+            "title": "Central Feasible",
+            "type": "boolean"
+          },
+          "feasible_share": {
+            "title": "Feasible Share",
+            "type": "number"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option"
+          },
+          "option_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Name"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationPlanRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option",
+          "option_name",
+          "title",
+          "rows",
+          "notes",
+          "feasible_share",
+          "central_feasible"
+        ],
+        "title": "AllocationPlanSection",
+        "type": "object"
+      },
+      "AllocationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "info_values": {
+            "items": {
+              "$ref": "#/components/schemas/InfoValue"
+            },
+            "title": "Info Values",
+            "type": "array"
+          },
+          "kind": {
+            "const": "allocation_result",
+            "default": "allocation_result",
+            "title": "Kind",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AllocationMeta"
+          },
+          "none_feasible_share": {
+            "title": "None Feasible Share",
+            "type": "number"
+          },
+          "plan_sensitivities": {
+            "items": {
+              "$ref": "#/components/schemas/PlanSensitivity"
+            },
+            "title": "Plan Sensitivities",
+            "type": "array"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPlan"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "tipping_points": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationTippingPoint"
+            },
+            "title": "Tipping Points",
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/AllocationVerdict"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "win_rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Win Rates",
+            "type": "object"
+          }
+        },
+        "required": [
+          "meta",
+          "verdict",
+          "win_rates",
+          "none_feasible_share",
+          "plans",
+          "warnings",
+          "assumptions"
+        ],
+        "title": "AllocationResult",
+        "type": "object"
+      },
+      "AllocationSolveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/AllocationModel"
+          },
+          "samples": {
+            "default": 10000,
+            "maximum": 1000000.0,
+            "minimum": 100.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "AllocationSolveRequest",
+        "type": "object"
+      },
+      "AllocationSolveResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "explanation": {
+            "$ref": "#/components/schemas/AllocationExplanation"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AllocationResult"
+          }
+        },
+        "required": [
+          "result",
+          "explanation"
+        ],
+        "title": "AllocationSolveResponse",
+        "type": "object"
+      },
+      "AllocationThresholds": {
+        "additionalProperties": false,
+        "description": "Interval-width thresholds as a fraction of the central total (6.6).",
+        "properties": {
+          "firm": {
+            "default": 0.05,
+            "title": "Firm",
+            "type": "number"
+          },
+          "rough": {
+            "default": 0.15,
+            "title": "Rough",
+            "type": "number"
+          }
+        },
+        "title": "AllocationThresholds",
+        "type": "object"
+      },
+      "AllocationTippingPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "number"
+          },
+          "flips_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flips At"
+          },
+          "new_leader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Leader"
+          },
+          "search_high": {
+            "title": "Search High",
+            "type": "number"
+          },
+          "search_low": {
+            "title": "Search Low",
+            "type": "number"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "within_stated_range": {
+            "title": "Within Stated Range",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "target",
+          "current",
+          "flips_at",
+          "new_leader",
+          "within_stated_range",
+          "search_low",
+          "search_high"
+        ],
+        "title": "AllocationTippingPoint",
+        "type": "object"
+      },
+      "AllocationValidateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "issues",
+          "missing"
+        ],
+        "title": "AllocationValidateResponse",
+        "type": "object"
+      },
+      "AllocationVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option"
+          },
+          "plan_level": {
+            "enum": [
+              "firm",
+              "rough",
+              "wide",
+              "infeasible"
+            ],
+            "title": "Plan Level",
+            "type": "string"
+          },
+          "widest_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widest Category"
+          },
+          "widest_share": {
+            "title": "Widest Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "choice",
+          "plan_level",
+          "option",
+          "widest_category",
+          "widest_share"
+        ],
+        "title": "AllocationVerdict",
+        "type": "object"
+      },
+      "AllocationWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "no_uncertainty",
+              "central_disagrees",
+              "central_outside",
+              "poor_consistency",
+              "few_samples",
+              "extrapolated"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "AllocationWarning",
+        "type": "object"
+      },
+      "AllocationWhatIfExplanation": {
+        "additionalProperties": false,
+        "properties": {
+          "after_choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Choice"
+          },
+          "after_plan": {
+            "title": "After Plan",
+            "type": "string"
+          },
+          "before_choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Choice"
+          },
+          "before_plan": {
+            "title": "Before Plan",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "choice_flipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Flipped"
+          },
+          "plan_handoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Handoff"
+          },
+          "plan_level_note": {
+            "title": "Plan Level Note",
+            "type": "string"
+          },
+          "plan_lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Plan Lines",
+            "type": "array"
+          },
+          "plan_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Title"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes",
+          "before_choice",
+          "after_choice",
+          "choice_flipped",
+          "before_plan",
+          "after_plan",
+          "plan_level_note",
+          "plan_handoff",
+          "plan_title",
+          "plan_lines",
+          "warnings"
+        ],
+        "title": "AllocationWhatIfExplanation",
+        "type": "object"
+      },
+      "AllocationWhatIfRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/AllocationModel"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/PatchOp"
+            },
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          },
+          "samples": {
+            "default": 10000,
+            "maximum": 1000000.0,
+            "minimum": 100.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "ops"
+        ],
+        "title": "AllocationWhatIfRequest",
+        "type": "object"
+      },
+      "AllocationWhatIfResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "explanation": {
+            "$ref": "#/components/schemas/AllocationWhatIfExplanation"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AllocationWhatIfResult"
+          }
+        },
+        "required": [
+          "result",
+          "explanation"
+        ],
+        "title": "AllocationWhatIfResponse",
+        "type": "object"
+      },
+      "AllocationWhatIfResult": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/AllocationResult"
+          },
+          "before": {
+            "$ref": "#/components/schemas/AllocationResult"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "level_changed": {
+            "title": "Level Changed",
+            "type": "boolean"
+          },
+          "plan_level_changed": {
+            "title": "Plan Level Changed",
+            "type": "boolean"
+          },
+          "win_rate_delta": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Win Rate Delta",
+            "type": "object"
+          },
+          "winner_changed": {
+            "title": "Winner Changed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "before",
+          "after",
+          "win_rate_delta",
+          "winner_changed",
+          "level_changed",
+          "plan_level_changed"
+        ],
+        "title": "AllocationWhatIfResult",
+        "type": "object"
+      },
+      "AllocationWhyPlanSection": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationMarginalLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "principle": {
+            "title": "Principle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "principle",
+          "lines"
+        ],
+        "title": "AllocationWhyPlanSection",
+        "type": "object"
+      },
       "AnchorOrigins": {
         "additionalProperties": false,
         "description": "Where the two reference values of a number criterion came from.",
@@ -148,6 +1398,32 @@
         "title": "BasisSnapshot",
         "type": "object"
       },
+      "ByOptionCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "by_option",
+            "default": "by_option",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ByOptionCategory",
+        "type": "object"
+      },
       "ByUser": {
         "additionalProperties": false,
         "description": "The value is the user's own.",
@@ -290,6 +1566,163 @@
           "carried"
         ],
         "title": "CarrySource",
+        "type": "object"
+      },
+      "CategoryPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "at_lower_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Lower Share"
+          },
+          "at_upper_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Upper Share"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "central": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central"
+          },
+          "endpoint_se": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Se"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "firm",
+                  "rough",
+                  "wide",
+                  "infeasible"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "p5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P5"
+          },
+          "p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lower",
+                  "interior",
+                  "upper"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "relative_marginal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Marginal"
+          },
+          "width_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Share"
+          }
+        },
+        "required": [
+          "category",
+          "central",
+          "p5",
+          "p50",
+          "p95",
+          "width_share",
+          "level",
+          "at_lower_share",
+          "at_upper_share",
+          "endpoint_se",
+          "position",
+          "relative_marginal"
+        ],
+        "title": "CategoryPlan",
         "type": "object"
       },
       "Change": {
@@ -658,6 +2091,60 @@
         "title": "ChoiceResult",
         "type": "object"
       },
+      "ChoiceVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "enum": [
+              "clear",
+              "leaning",
+              "toss_up",
+              "none_feasible"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "runner_up": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Up"
+          },
+          "std_error": {
+            "title": "Std Error",
+            "type": "number"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "level",
+          "winner",
+          "runner_up",
+          "win_rate",
+          "std_error"
+        ],
+        "title": "ChoiceVerdict",
+        "type": "object"
+      },
       "Constraint": {
         "additionalProperties": false,
         "properties": {
@@ -861,7 +2348,8 @@
           "kind": {
             "enum": [
               "choice",
-              "timing"
+              "timing",
+              "allocation"
             ],
             "title": "Kind",
             "type": "string"
@@ -926,7 +2414,8 @@
           "kind": {
             "enum": [
               "choice",
-              "timing"
+              "timing",
+              "allocation"
             ],
             "title": "Kind",
             "type": "string"
@@ -968,7 +2457,8 @@
           "kind": {
             "enum": [
               "choice",
-              "timing"
+              "timing",
+              "allocation"
             ],
             "title": "Kind",
             "type": "string"
@@ -1141,6 +2631,76 @@
           "fix"
         ],
         "title": "Finding",
+        "type": "object"
+      },
+      "FixedCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "fixed",
+            "default": "fixed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "amount"
+        ],
+        "title": "FixedCategory",
+        "type": "object"
+      },
+      "FlexibleCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "half": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "flexible",
+            "default": "flexible",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "upper": {
+            "title": "Upper",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lower",
+          "upper",
+          "half"
+        ],
+        "title": "FlexibleCategory",
         "type": "object"
       },
       "FoundCell": {
@@ -1782,6 +3342,159 @@
         "title": "Option",
         "type": "object"
       },
+      "OptionPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryPlan"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "central_allocatable": {
+            "title": "Central Allocatable",
+            "type": "number"
+          },
+          "central_contributions": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Central Contributions",
+            "type": "object"
+          },
+          "central_feasible": {
+            "title": "Central Feasible",
+            "type": "boolean"
+          },
+          "central_shortfall": {
+            "title": "Central Shortfall",
+            "type": "number"
+          },
+          "central_surplus": {
+            "title": "Central Surplus",
+            "type": "number"
+          },
+          "central_utility": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central Utility"
+          },
+          "enough_samples": {
+            "title": "Enough Samples",
+            "type": "boolean"
+          },
+          "feasible_count": {
+            "title": "Feasible Count",
+            "type": "integer"
+          },
+          "feasible_share": {
+            "title": "Feasible Share",
+            "type": "number"
+          },
+          "option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option"
+          },
+          "plan_level": {
+            "enum": [
+              "firm",
+              "rough",
+              "wide",
+              "infeasible"
+            ],
+            "title": "Plan Level",
+            "type": "string"
+          },
+          "surplus_p5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surplus P5"
+          },
+          "surplus_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surplus P50"
+          },
+          "surplus_p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surplus P95"
+          },
+          "surplus_share": {
+            "title": "Surplus Share",
+            "type": "number"
+          },
+          "widest_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widest Category"
+          },
+          "widest_share": {
+            "title": "Widest Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "option",
+          "feasible_share",
+          "feasible_count",
+          "enough_samples",
+          "central_feasible",
+          "central_allocatable",
+          "central_shortfall",
+          "central_surplus",
+          "central_utility",
+          "central_contributions",
+          "categories",
+          "surplus_share",
+          "surplus_p5",
+          "surplus_p50",
+          "surplus_p95",
+          "plan_level",
+          "widest_category",
+          "widest_share"
+        ],
+        "title": "OptionPlan",
+        "type": "object"
+      },
       "OriginLine": {
         "additionalProperties": false,
         "description": "Where one reference value, or one order of levels, came from.",
@@ -2004,6 +3717,40 @@
           "loss"
         ],
         "title": "PlanChange",
+        "type": "object"
+      },
+      "PlanSensitivity": {
+        "additionalProperties": false,
+        "properties": {
+          "high_amount": {
+            "title": "High Amount",
+            "type": "number"
+          },
+          "low_amount": {
+            "title": "Low Amount",
+            "type": "number"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "top_category": {
+            "title": "Top Category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "share",
+          "top_category",
+          "low_amount",
+          "high_amount"
+        ],
+        "title": "PlanSensitivity",
         "type": "object"
       },
       "PriceChange": {
@@ -4712,6 +6459,391 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/allocation/example": {
+      "get": {
+        "description": "The bundled allocation example, as a starting point.",
+        "operationId": "allocation_example_api_allocation_example_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Allocation Example Api Allocation Example Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Allocation Example"
+      }
+    },
+    "/api/allocation/solve": {
+      "post": {
+        "operationId": "allocation_solve_api_allocation_solve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocationSolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationSolveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Allocation Solve"
+      }
+    },
+    "/api/allocation/validate": {
+      "post": {
+        "operationId": "allocation_validate_api_allocation_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationValidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Allocation Validate"
+      }
+    },
+    "/api/allocation/whatif": {
+      "post": {
+        "operationId": "allocation_whatif_api_allocation_whatif_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocationWhatIfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationWhatIfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Allocation Whatif"
+      }
+    },
     "/api/decisions": {
       "get": {
         "operationId": "list_decisions_api_decisions_get",

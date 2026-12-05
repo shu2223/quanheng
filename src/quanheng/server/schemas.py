@@ -5,6 +5,10 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from quanheng._base import Model, Number
+from quanheng.allocation.explain import AllocationExplanation, AllocationWhatIfExplanation
+from quanheng.allocation.model import AllocationModel
+from quanheng.allocation.result import AllocationResult
+from quanheng.allocation.whatif import AllocationWhatIfResult
 from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult
@@ -26,7 +30,7 @@ from quanheng.whatif import PatchOp, WhatIfResult
 Samples = Annotated[int, Field(ge=MIN_SAMPLES, le=MAX_SAMPLES)]
 Seed = Annotated[int, Field(ge=0)]
 # What a saved decision is: the file's own `kind`; a file that says none is a choice.
-DecisionKind = Literal["choice", "timing"]
+DecisionKind = Literal["choice", "timing", "allocation"]
 
 
 class Issue(Model):
@@ -91,6 +95,35 @@ class TimingWhatIfRequest(Model):
 class TimingWhatIfResponse(Model):
     result: TimingWhatIfResult
     explanation: TimingWhatIfExplanation
+
+
+class AllocationSolveRequest(Model):
+    model: AllocationModel
+    samples: Samples = 10_000
+    seed: Seed = 0
+
+
+class AllocationSolveResponse(Model):
+    result: AllocationResult
+    explanation: AllocationExplanation
+
+
+class AllocationWhatIfRequest(Model):
+    model: AllocationModel
+    ops: Annotated[list[PatchOp], Field(min_length=1)]
+    samples: Samples = 10_000
+    seed: Seed = 0
+
+
+class AllocationWhatIfResponse(Model):
+    result: AllocationWhatIfResult
+    explanation: AllocationWhatIfExplanation
+
+
+class AllocationValidateResponse(Model):
+    valid: bool
+    issues: list[Issue]
+    missing: list[str]
 
 
 class PairwiseRequest(Model):

@@ -4,6 +4,77 @@
  */
 
 export interface paths {
+    "/api/allocation/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Allocation Example
+         * @description The bundled allocation example, as a starting point.
+         */
+        get: operations["allocation_example_api_allocation_example_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/allocation/solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allocation Solve */
+        post: operations["allocation_solve_api_allocation_solve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/allocation/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allocation Validate */
+        post: operations["allocation_validate_api_allocation_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/allocation/whatif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allocation Whatif */
+        post: operations["allocation_whatif_api_allocation_whatif_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions": {
         parameters: {
             query?: never;
@@ -457,6 +528,398 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AllocationChoice */
+        AllocationChoice: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["AllocationOption"][];
+        };
+        /** AllocationChoiceDiffLine */
+        AllocationChoiceDiffLine: {
+            /** Diff */
+            diff: number;
+            /** Name */
+            name: string;
+            /** Term */
+            term: string;
+            /** Text */
+            text: string;
+        };
+        /** AllocationChoiceWhySection */
+        AllocationChoiceWhySection: {
+            /** Allocatable Note */
+            allocatable_note: string;
+            /** Disagrees Note */
+            disagrees_note?: string | null;
+            /** Lines */
+            lines: components["schemas"]["AllocationChoiceDiffLine"][];
+            /** Title */
+            title: string;
+        };
+        /**
+         * AllocationExplanation
+         * @description Every sentence the engine says about an allocation result, in display order.
+         */
+        AllocationExplanation: {
+            assumptions: components["schemas"]["Section"];
+            choice_info: components["schemas"]["Section"] | null;
+            /** Choice Verdict */
+            choice_verdict: string | null;
+            headline_plan: components["schemas"]["AllocationPlanSection"] | null;
+            /** Inputs */
+            inputs?: components["schemas"]["AllocationInputInfo"][];
+            /** Meta */
+            meta: string;
+            /** Other Plans */
+            other_plans?: components["schemas"]["AllocationPlanSection"][];
+            plan_sensitivities: components["schemas"]["Section"] | null;
+            /** Plan Verdict */
+            plan_verdict: string;
+            /** Reminder */
+            reminder: string;
+            shortfalls: components["schemas"]["Section"] | null;
+            tipping: components["schemas"]["Section"] | null;
+            /** Title */
+            title: string;
+            /** Warnings */
+            warnings?: string[];
+            why_choice: components["schemas"]["AllocationChoiceWhySection"] | null;
+            why_plan: components["schemas"]["AllocationWhyPlanSection"] | null;
+            /** Win Meaning */
+            win_meaning: string | null;
+        };
+        /** AllocationInputInfo */
+        AllocationInputInfo: {
+            /** Name */
+            name: string;
+            /** Stated */
+            stated: string;
+            /** Target */
+            target: string;
+        };
+        /** AllocationMarginalLine */
+        AllocationMarginalLine: {
+            /** Category */
+            category: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: string | null;
+            /** Relative Marginal */
+            relative_marginal: number | null;
+            /** Text */
+            text: string;
+        };
+        /** AllocationMeta */
+        AllocationMeta: {
+            /** Engine Version */
+            engine_version: string;
+            /** Numpy Version */
+            numpy_version: string;
+            plan_thresholds: components["schemas"]["AllocationThresholds"];
+            /**
+             * Quantiles
+             * @default [
+             *       0.05,
+             *       0.5,
+             *       0.95
+             *     ]
+             */
+            quantiles: [
+                number,
+                number,
+                number
+            ];
+            /** Samples */
+            samples: number;
+            /** Scipy Version */
+            scipy_version: string;
+            /** Seed */
+            seed: number;
+            thresholds: components["schemas"]["Thresholds"];
+        };
+        /** AllocationModel */
+        AllocationModel: {
+            /** Categories */
+            categories: (components["schemas"]["FlexibleCategory"] | components["schemas"]["FixedCategory"] | components["schemas"]["ByOptionCategory"])[];
+            choice?: components["schemas"]["AllocationChoice"] | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Kind
+             * @default allocation
+             * @constant
+             */
+            kind: "allocation";
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Title */
+            title: string;
+            total: components["schemas"]["Quantity"];
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            weights: components["schemas"]["WeightSpec"];
+        };
+        /** AllocationOption */
+        AllocationOption: {
+            /** Amounts */
+            amounts?: {
+                [key: string]: components["schemas"]["Quantity"];
+            };
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            value: components["schemas"]["Quantity"];
+        };
+        /** AllocationPlanRow */
+        AllocationPlanRow: {
+            /** At Lower Share */
+            at_lower_share: number | null;
+            /** At Upper Share */
+            at_upper_share: number | null;
+            /** Category */
+            category: string;
+            /** Central */
+            central: number | null;
+            /** Level */
+            level: string | null;
+            /** Level Label */
+            level_label: string;
+            /** Name */
+            name: string;
+            /** P5 */
+            p5: number | null;
+            /** P50 */
+            p50: number | null;
+            /** P95 */
+            p95: number | null;
+            /** Position */
+            position: string | null;
+            /** Text */
+            text: string;
+        };
+        /** AllocationPlanSection */
+        AllocationPlanSection: {
+            /** Central Feasible */
+            central_feasible: boolean;
+            /** Feasible Share */
+            feasible_share: number;
+            /** Notes */
+            notes: string[];
+            /** Option */
+            option: string | null;
+            /** Option Name */
+            option_name: string | null;
+            /** Rows */
+            rows: components["schemas"]["AllocationPlanRow"][];
+            /** Title */
+            title: string;
+        };
+        /** AllocationResult */
+        AllocationResult: {
+            /** Assumptions */
+            assumptions: string[];
+            /** Info Values */
+            info_values?: components["schemas"]["InfoValue"][];
+            /**
+             * Kind
+             * @default allocation_result
+             * @constant
+             */
+            kind: "allocation_result";
+            meta: components["schemas"]["AllocationMeta"];
+            /** None Feasible Share */
+            none_feasible_share: number;
+            /** Plan Sensitivities */
+            plan_sensitivities?: components["schemas"]["PlanSensitivity"][];
+            /** Plans */
+            plans: components["schemas"]["OptionPlan"][];
+            /** Tipping Points */
+            tipping_points?: components["schemas"]["AllocationTippingPoint"][];
+            verdict: components["schemas"]["AllocationVerdict"];
+            /** Warnings */
+            warnings: components["schemas"]["AllocationWarning"][];
+            /** Win Rates */
+            win_rates: {
+                [key: string]: number;
+            };
+        };
+        /** AllocationSolveRequest */
+        AllocationSolveRequest: {
+            model: components["schemas"]["AllocationModel"];
+            /**
+             * Samples
+             * @default 10000
+             */
+            samples: number;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+        };
+        /** AllocationSolveResponse */
+        AllocationSolveResponse: {
+            explanation: components["schemas"]["AllocationExplanation"];
+            result: components["schemas"]["AllocationResult"];
+        };
+        /**
+         * AllocationThresholds
+         * @description Interval-width thresholds as a fraction of the central total (6.6).
+         */
+        AllocationThresholds: {
+            /**
+             * Firm
+             * @default 0.05
+             */
+            firm: number;
+            /**
+             * Rough
+             * @default 0.15
+             */
+            rough: number;
+        };
+        /** AllocationTippingPoint */
+        AllocationTippingPoint: {
+            /** Current */
+            current: number;
+            /** Flips At */
+            flips_at: number | null;
+            /** New Leader */
+            new_leader: string | null;
+            /** Search High */
+            search_high: number;
+            /** Search Low */
+            search_low: number;
+            /** Target */
+            target: string;
+            /** Within Stated Range */
+            within_stated_range: boolean;
+        };
+        /** AllocationValidateResponse */
+        AllocationValidateResponse: {
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
+            /** Missing */
+            missing: string[];
+            /** Valid */
+            valid: boolean;
+        };
+        /** AllocationVerdict */
+        AllocationVerdict: {
+            choice: components["schemas"]["ChoiceVerdict"] | null;
+            /** Option */
+            option: string | null;
+            /**
+             * Plan Level
+             * @enum {string}
+             */
+            plan_level: "firm" | "rough" | "wide" | "infeasible";
+            /** Widest Category */
+            widest_category: string | null;
+            /** Widest Share */
+            widest_share: number;
+        };
+        /** AllocationWarning */
+        AllocationWarning: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "no_uncertainty" | "central_disagrees" | "central_outside" | "poor_consistency" | "few_samples" | "extrapolated";
+            /** Target */
+            target?: string | null;
+        };
+        /** AllocationWhatIfExplanation */
+        AllocationWhatIfExplanation: {
+            /** After Choice */
+            after_choice: string | null;
+            /** After Plan */
+            after_plan: string;
+            /** Before Choice */
+            before_choice: string | null;
+            /** Before Plan */
+            before_plan: string;
+            /** Changes */
+            changes: string[];
+            /** Choice Flipped */
+            choice_flipped: string | null;
+            /** Plan Handoff */
+            plan_handoff: string | null;
+            /** Plan Level Note */
+            plan_level_note: string;
+            /** Plan Lines */
+            plan_lines: string[];
+            /** Plan Title */
+            plan_title: string | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** AllocationWhatIfRequest */
+        AllocationWhatIfRequest: {
+            model: components["schemas"]["AllocationModel"];
+            /** Ops */
+            ops: components["schemas"]["PatchOp"][];
+            /**
+             * Samples
+             * @default 10000
+             */
+            samples: number;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+        };
+        /** AllocationWhatIfResponse */
+        AllocationWhatIfResponse: {
+            explanation: components["schemas"]["AllocationWhatIfExplanation"];
+            result: components["schemas"]["AllocationWhatIfResult"];
+        };
+        /** AllocationWhatIfResult */
+        AllocationWhatIfResult: {
+            after: components["schemas"]["AllocationResult"];
+            before: components["schemas"]["AllocationResult"];
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            /** Level Changed */
+            level_changed: boolean;
+            /** Plan Level Changed */
+            plan_level_changed: boolean;
+            /** Win Rate Delta */
+            win_rate_delta: {
+                [key: string]: number;
+            };
+            /** Winner Changed */
+            winner_changed: boolean;
+        };
+        /** AllocationWhyPlanSection */
+        AllocationWhyPlanSection: {
+            /** Lines */
+            lines: components["schemas"]["AllocationMarginalLine"][];
+            /** Principle */
+            principle: string;
+            /** Title */
+            title: string;
+        };
         /**
          * AnchorOrigins
          * @description Where the two reference values of a number criterion came from.
@@ -502,6 +965,18 @@ export interface components {
             quotes?: components["schemas"]["BasisQuote"][];
             /** Reason */
             reason: string;
+        };
+        /** ByOptionCategory */
+        ByOptionCategory: {
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "by_option";
+            /** Name */
+            name: string;
         };
         /**
          * ByUser
@@ -562,6 +1037,33 @@ export interface components {
             title: string;
             /** Updated At */
             updated_at: string;
+        };
+        /** CategoryPlan */
+        CategoryPlan: {
+            /** At Lower Share */
+            at_lower_share: number | null;
+            /** At Upper Share */
+            at_upper_share: number | null;
+            /** Category */
+            category: string;
+            /** Central */
+            central: number | null;
+            /** Endpoint Se */
+            endpoint_se: number | null;
+            /** Level */
+            level: ("firm" | "rough" | "wide" | "infeasible") | null;
+            /** P5 */
+            p5: number | null;
+            /** P50 */
+            p50: number | null;
+            /** P95 */
+            p95: number | null;
+            /** Position */
+            position: ("lower" | "interior" | "upper") | null;
+            /** Relative Marginal */
+            relative_marginal: number | null;
+            /** Width Share */
+            width_share: number | null;
         };
         /** Change */
         Change: {
@@ -683,6 +1185,22 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** ChoiceVerdict */
+        ChoiceVerdict: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "clear" | "leaning" | "toss_up" | "none_feasible";
+            /** Runner Up */
+            runner_up: string | null;
+            /** Std Error */
+            std_error: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Winner */
+            winner: string | null;
+        };
         /** Constraint */
         Constraint: {
             /** Criterion */
@@ -755,7 +1273,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "choice" | "timing";
+            kind: "choice" | "timing" | "allocation";
             /** Model */
             model: {
                 [key: string]: unknown;
@@ -781,7 +1299,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "choice" | "timing";
+            kind: "choice" | "timing" | "allocation";
             /** Model */
             model: {
                 [key: string]: unknown;
@@ -799,7 +1317,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "choice" | "timing";
+            kind: "choice" | "timing" | "allocation";
             /** Problem Title */
             problem_title: string | null;
             /** Problem Version */
@@ -866,6 +1384,36 @@ export interface components {
             message: string;
             /** Rule */
             rule: string;
+        };
+        /** FixedCategory */
+        FixedCategory: {
+            amount: components["schemas"]["Quantity"];
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "fixed";
+            /** Name */
+            name: string;
+        };
+        /** FlexibleCategory */
+        FlexibleCategory: {
+            half: components["schemas"]["Quantity"];
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "flexible";
+            /** Lower */
+            lower: number;
+            /** Name */
+            name: string;
+            /** Upper */
+            upper: number;
         };
         /**
          * FoundCell
@@ -1087,6 +1635,50 @@ export interface components {
              */
             note: string;
         };
+        /** OptionPlan */
+        OptionPlan: {
+            /** Categories */
+            categories: components["schemas"]["CategoryPlan"][];
+            /** Central Allocatable */
+            central_allocatable: number;
+            /** Central Contributions */
+            central_contributions: {
+                [key: string]: number;
+            };
+            /** Central Feasible */
+            central_feasible: boolean;
+            /** Central Shortfall */
+            central_shortfall: number;
+            /** Central Surplus */
+            central_surplus: number;
+            /** Central Utility */
+            central_utility: number | null;
+            /** Enough Samples */
+            enough_samples: boolean;
+            /** Feasible Count */
+            feasible_count: number;
+            /** Feasible Share */
+            feasible_share: number;
+            /** Option */
+            option: string | null;
+            /**
+             * Plan Level
+             * @enum {string}
+             */
+            plan_level: "firm" | "rough" | "wide" | "infeasible";
+            /** Surplus P5 */
+            surplus_p5: number | null;
+            /** Surplus P50 */
+            surplus_p50: number | null;
+            /** Surplus P95 */
+            surplus_p95: number | null;
+            /** Surplus Share */
+            surplus_share: number;
+            /** Widest Category */
+            widest_category: string | null;
+            /** Widest Share */
+            widest_share: number;
+        };
         /**
          * OriginLine
          * @description Where one reference value, or one order of levels, came from.
@@ -1165,6 +1757,19 @@ export interface components {
              * @default false
              */
             relative: boolean;
+        };
+        /** PlanSensitivity */
+        PlanSensitivity: {
+            /** High Amount */
+            high_amount: number;
+            /** Low Amount */
+            low_amount: number;
+            /** Share */
+            share: number;
+            /** Target */
+            target: string;
+            /** Top Category */
+            top_category: string;
         };
         /**
          * PriceChange
@@ -2166,6 +2771,352 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    allocation_example_api_allocation_example_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    allocation_solve_api_allocation_solve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllocationSolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationSolveResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    allocation_validate_api_allocation_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationValidateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    allocation_whatif_api_allocation_whatif_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllocationWhatIfRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllocationWhatIfResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     list_decisions_api_decisions_get: {
         parameters: {
             query?: never;
