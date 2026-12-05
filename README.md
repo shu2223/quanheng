@@ -20,7 +20,8 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting, value extraction | Optional enhancement | Done |
 | 2a | Timing model: engine and command line (buy now or wait) | Solve a hand-written timing decision and ask "what if" | Done |
 | 2b | Timing model: service and interface | Decide between now and later in the browser | Done |
-| 3 | Allocation model | Designed separately | Not started |
+| 3a | Allocation model: logarithmic solver, Monte Carlo engine, and CLI | Solve resource-allocation decisions and run bounded what-if analyses | Done |
+| 3b | Allocation model: service and interface | Complete resource-allocation decisions in the browser with curve charts and intervals | Done |
 | 4 | File import | Designed separately | Not started |
 | 5 | Desktop shell | Later | Not started |
 
@@ -269,7 +270,7 @@ Written in Chinese.
 - Problem files: [docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
 - In-app LLM: [docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
 - Timing model: [docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
-- Allocation model (design): [docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
+- Allocation model: [docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 
 ## License
 

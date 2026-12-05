@@ -838,6 +838,8 @@ textarea.field {
 /* ---------- select ---------- */
 
 .select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   border: 0;
   border-radius: 7px;
@@ -1410,11 +1412,13 @@ textarea.field {
   color: var(--orange);
 }
 
-.level-clear {
+.level-clear,
+.level-firm {
   color: var(--green);
 }
 
-.level-leaning {
+.level-leaning,
+.level-rough {
   color: var(--accent);
 }
 
@@ -1422,7 +1426,13 @@ textarea.field {
   color: var(--label-2);
 }
 
-.level-mostly_infeasible {
+.level-wide {
+  color: var(--orange);
+}
+
+.level-mostly_infeasible,
+.level-infeasible,
+.level-none_feasible {
   color: var(--red);
 }
 
@@ -2094,7 +2104,7 @@ details.disclosure[open] > summary::after {
 
 .home-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
   gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
@@ -2164,7 +2174,186 @@ details.disclosure[open] > summary::after {
   white-space: nowrap;
 }
 
-/* Some engines draw their own arrow unless the prefixed name is given too. */
-.select {
-  -webkit-appearance: none;
+/* ---------- allocation: bounds, log curve preview, and plan interval track ---------- */
+
+.alloc-bounds-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 30rem) {
+  .alloc-bounds-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.alloc-bound-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.alloc-bound-cell > label {
+  font-size: 0.8125rem;
+  color: var(--label-2);
+}
+
+.alloc-bound-input {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.alloc-bound-input > .number-field {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.alloc-bounds-banner {
+  margin-top: 0.625rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.alloc-half-block {
+  margin-top: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.alloc-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.alloc-curve-box {
+  margin-top: 0.375rem;
+  padding: 0.625rem 0.75rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+}
+
+.alloc-curve-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 6.5rem;
+}
+
+.alloc-curve-axis {
+  stroke: var(--separator);
+  stroke-width: 1;
+}
+
+.alloc-curve-guide {
+  stroke: var(--label-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.alloc-curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.alloc-curve-dot {
+  fill: var(--accent);
+}
+
+.alloc-curve-tick {
+  fill: var(--label-2);
+  font-size: 10px;
+}
+
+.alloc-curve-tick-mid {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+.alloc-curve-caption {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--label-2);
+}
+
+.alloc-plan-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+}
+
+.alloc-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+
+.alloc-plan-name {
+  font-weight: 600;
+}
+
+.alloc-plan-numbers {
+  font-weight: 500;
+}
+
+.alloc-plan-band-text {
+  color: var(--label-2);
+  font-weight: 400;
+}
+
+.alloc-track {
+  position: relative;
+  height: 1.125rem;
+  display: flex;
+  align-items: center;
+}
+
+.alloc-track-rail {
+  width: 100%;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--fill);
+}
+
+.alloc-track-band {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
+}
+
+.alloc-track-tick {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 1rem;
+  border-radius: 2px;
+  background: var(--accent-fill);
+}
+
+.alloc-track-bounds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--label-3);
+}
+
+.alloc-plan-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }

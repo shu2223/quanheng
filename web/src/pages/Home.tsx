@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, failureText, type S } from "../api/client";
+import {
+  ALLOCATION_SCHEMA_VERSION,
+  allocationDamage,
+  allocationTooNew,
+  blankAllocationDraft,
+  writeAllocation,
+} from "../model/allocation";
 import { blankDraft, damage, SCHEMA_VERSION, tooNew, type Issue } from "../model/draft";
 import { fmtWhen } from "../model/format";
 import { useLlmSettings } from "../model/llm";
@@ -100,17 +107,21 @@ export function Home() {
     }
     // What the file says it is decides which checks it must pass: each kind of decision has its
     // own version and its own places that cannot be read faithfully.
-    if (kind !== undefined && kind !== "choice" && kind !== "timing") {
+    if (kind !== undefined && kind !== "choice" && kind !== "timing" && kind !== "allocation") {
       toast(zh.unknownKind(String(kind)));
       return;
     }
-    const newer = kind === "timing" ? timingTooNew(data) : tooNew(data);
+    const newer =
+      kind === "timing" ? timingTooNew(data) : kind === "allocation" ? allocationTooNew(data) : tooNew(data);
     if (newer !== null) {
-      toast(zh.tooNew(newer, kind === "timing" ? TIMING_SCHEMA_VERSION : SCHEMA_VERSION));
+      const known =
+        kind === "timing" ? TIMING_SCHEMA_VERSION : kind === "allocation" ? ALLOCATION_SCHEMA_VERSION : SCHEMA_VERSION;
+      toast(zh.tooNew(newer, known));
       return;
     }
     // A file this interface cannot read faithfully is not taken in: it could not be opened.
-    const unreadable = kind === "timing" ? timingDamage(data) : damage(data);
+    const unreadable =
+      kind === "timing" ? timingDamage(data) : kind === "allocation" ? allocationDamage(data) : damage(data);
     setRefused(unreadable.length > 0 ? unreadable : null);
     if (unreadable.length === 0) await open(data);
   }
@@ -217,6 +228,26 @@ export function Home() {
                     </button>
                   </div>
                 </section>
+                <section className="home-card" aria-labelledby="card-allocation">
+                  <div>
+                    <h3 className="home-card-title" id="card-allocation">
+                      {zh.allocation.cardTitle}
+                    </h3>
+                    <p className="home-card-lead">{zh.allocation.cardLead}</p>
+                  </div>
+                  <div className="btn-row">
+                    <button type="button" className="btn" onClick={() => open(writeAllocation(blankAllocationDraft()))}>
+                      {zh.allocation.newAllocation}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-tinted"
+                      onClick={() => api.allocationExample().then(open, () => toast(zh.networkError))}
+                    >
+                      {zh.allocation.allocationExample}
+                    </button>
+                  </div>
+                </section>
               </div>
               <div className="btn-row section-actions">
                 <button type="button" className="btn btn-plain" onClick={() => fileInput.current?.click()}>
@@ -268,6 +299,7 @@ export function Home() {
                           <span className="row-title-line">
                             <span className="row-title">{d.title || zh.untitled}</span>
                             {d.kind === "timing" && <span className="badge">{zh.timing.badge}</span>}
+                            {d.kind === "allocation" && <span className="badge">{zh.allocation.badge}</span>}
                           </span>
                           <span className="row-secondary">
                             {fmtWhen(d.updated_at, now, zh.justNow)}

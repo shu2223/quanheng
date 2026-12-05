@@ -27,6 +27,7 @@ from quanheng.text import (
     fmt_money,
     fmt_number,
     fmt_percent,
+    format_numbers,
     format_quantity,
     verdict_percent,
 )
@@ -769,11 +770,17 @@ def explain_allocation_whatif_sections(
 ) -> AllocationWhatIfExplanation:
     """Build structured before/after explanation for allocation what-if."""
     w = _Words(model)
+
+    def _side(target: str, numbers: list[float]) -> str:
+        if target.startswith("weights."):
+            return format_numbers(numbers, fmt_number)
+        return as_said(numbers)
+
     changes = [
         common.WHATIF_CHANGE.format(
             target=model.target_name(c.target),
-            before=as_said(c.before),
-            after=as_said(c.after),
+            before=_side(c.target, c.before),
+            after=_side(c.target, c.after),
         )
         for c in result.changes
     ]

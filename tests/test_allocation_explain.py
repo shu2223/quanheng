@@ -95,3 +95,23 @@ def test_explain_whatif_handoff_and_extrapolated_warning() -> None:
     assert ex.plan_handoff is not None
     assert any("外推" in w for w in ex.warnings)
     assert "之前" in txt and "之后" in txt and "外推" in txt
+
+
+def test_explain_whatif_rounds_fractional_weight_changes() -> None:
+    m = make(
+        raw(
+            TWO_HOMES_CHOICE,
+            total=[190_000, 210_000],
+            weights={"values": {"food": 4, "fun": 3, "home": 2}, "certainty": "high"},
+        )
+    )
+    cmp = compare_allocation(
+        m,
+        [PatchOp(target="weights.home", op="set", value=0.6)],
+        samples=300,
+        seed=0,
+    )
+    ex = explain_allocation_whatif_sections(m, cmp)
+    assert len(ex.changes) == 1
+    assert "0.2222" in ex.changes[0]
+    assert "0.222222" not in ex.changes[0]

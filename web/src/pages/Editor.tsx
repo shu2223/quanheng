@@ -1,19 +1,29 @@
 import { useEffect, useState } from "react";
 
 import { api, ApiFailure, type ProblemFile } from "../api/client";
+import {
+  ALLOCATION_SCHEMA_VERSION,
+  allocationDamage,
+  allocationTooNew,
+  normalizeAllocation,
+  writeAllocation,
+  type AllocationDraft,
+} from "../model/allocation";
 import { forget, reasonInDraft, recall } from "../model/carried";
 import { damage, normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
 import { normalizeTiming, TIMING_SCHEMA_VERSION, timingDamage, timingTooNew, writeTiming, type TimingDraft } from "../model/timing";
 import { go, replace, type Step } from "../router";
 import { Loading, NavBar, Segmented } from "../ui";
 import { zh } from "../zh";
+import { AllocationModelStep } from "./AllocationModelStep";
+import { AllocationResultStep } from "./AllocationResultStep";
 import { CarriedReport } from "./CarriedReport";
 import { DecisionShell, useShell, type EditorCodec } from "./DecisionShell";
 import { ModelStep } from "./ModelStep";
 import { ResultStep } from "./ResultStep";
 import { TimingModelStep } from "./TimingModelStep";
 import { TimingResultStep } from "./TimingResultStep";
-import { WeightsStep } from "./WeightsStep";
+import { AllocationWeightsStep, WeightsStep } from "./WeightsStep";
 
 export type Update = (change: (d: Draft) => Draft) => void;
 /** Where the problem file of a decision stands: being fetched, at hand, no longer in the
@@ -42,6 +52,18 @@ const TIMING: EditorCodec<TimingDraft> = {
   damage: timingDamage,
   read: normalizeTiming,
   write: writeTiming,
+  titleOf: (draft) => draft.title,
+};
+
+/** What an allocation decision says about its own file: the same version/damage checks. */
+const ALLOCATION: EditorCodec<AllocationDraft> = {
+  tooNew: (raw) => {
+    const newer = allocationTooNew(raw);
+    return newer === null ? null : zh.tooNew(newer, ALLOCATION_SCHEMA_VERSION);
+  },
+  damage: allocationDamage,
+  read: normalizeAllocation,
+  write: writeAllocation,
   titleOf: (draft) => draft.title,
 };
 
@@ -93,6 +115,13 @@ export function Editor(props: { id: string; step: Step }) {
       </DecisionShell>
     );
   }
+  if (kind === "allocation") {
+    return (
+      <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={ALLOCATION}>
+        <AllocationEditor id={props.id} step={props.step} />
+      </DecisionShell>
+    );
+  }
   if (kind !== undefined && kind !== "choice") {
     // A kind this interface does not know is not opened as a choice and saved back as one.
     return (
@@ -137,6 +166,41 @@ function TimingEditor(props: { id: string; step: Step }) {
       <main className="page" key={step}>
         {step === "model" && <TimingModelStep draft={draft} update={update} next={() => goto("result")} />}
         {step === "result" && <TimingResultStep draft={draft} edit={() => goto("model")} />}
+      </main>
+    </>
+  );
+}
+
+/** An allocation decision has three steps: filling in, setting weights, and reading the result. */
+function AllocationEditor(props: { id: string; step: Step }) {
+  const { draft, update, back, status } = useShell<AllocationDraft>();
+  const goto = (s: Step) => go({ page: "decision", id: props.id, step: s });
+  const steps = (
+    <Segmented<Step>
+      label={zh.allocation.steps.model}
+      value={props.step}
+      onChange={goto}
+      options={[
+        { value: "model", label: zh.allocation.steps.model },
+        { value: "weights", label: zh.allocation.steps.weights },
+        { value: "result", label: zh.allocation.steps.result },
+      ]}
+    />
+  );
+  return (
+    <>
+      <NavBar back={back} center={steps} end={status} />
+      <main className="page" key={props.step}>
+        {props.step === "model" && <AllocationModelStep draft={draft} update={update} next={() => goto("weights")} />}
+        {props.step === "weights" && (
+          <AllocationWeightsStep
+            draft={draft}
+            update={update}
+            back={() => goto("model")}
+            next={() => goto("result")}
+          />
+        )}
+        {props.step === "result" && <AllocationResultStep draft={draft} edit={() => goto("model")} />}
       </main>
     </>
   );

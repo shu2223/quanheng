@@ -153,8 +153,8 @@ test("a level on a number of a timing file is refused", async () => {
 
 test("a file of a kind this interface does not know is not imported", async () => {
   const create = vi.spyOn(api, "create");
-  await importing({ kind: "allocation", schema_version: 1, title: "x" });
-  expect(await screen.findByText(zh.unknownKind("allocation"))).toBeInTheDocument();
+  await importing({ kind: "unknown_kind", schema_version: 1, title: "x" });
+  expect(await screen.findByText(zh.unknownKind("unknown_kind"))).toBeInTheDocument();
   expect(create).not.toHaveBeenCalled();
 });
 
@@ -196,9 +196,9 @@ test("computing goes to the result, and the way back goes to the form", async ()
 
 test("a file of a kind this interface does not know is not opened, and nothing is saved", async () => {
   const save = vi.spyOn(api, "save");
-  vi.spyOn(api, "get").mockResolvedValue(made({ kind: "allocation", schema_version: 1, title: "x" }) as S["Decision"]);
+  vi.spyOn(api, "get").mockResolvedValue(made({ kind: "unknown_kind", schema_version: 1, title: "x" }) as S["Decision"]);
   show(`#/d/${ID}/model`);
-  expect(await screen.findByText(zh.unknownKind("allocation"))).toBeInTheDocument();
+  expect(await screen.findByText(zh.unknownKind("unknown_kind"))).toBeInTheDocument();
   expect(screen.getByRole("button", { name: zh.home })).toBeInTheDocument();
   expect(save).not.toHaveBeenCalled();
 });

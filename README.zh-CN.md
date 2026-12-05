@@ -20,7 +20,8 @@
 | 1d | 应用内的 LLM：讲解、自然语言假设追问、应用内起草、从文字提取数值 | 可选的增强 | 已完成 |
 | 2a | 时机模型：引擎、命令行（现在办，还是等一等） | 对手写的时机决策文件求解、做假设追问 | 已完成 |
 | 2b | 时机模型：服务层和界面 | 在浏览器里完成一次“现在办还是等” | 已完成 |
-| 3 | 分配模型 | 单独设计 | 未开始 |
+| 3a | 分配模型：对数求解、抽样引擎与命令行 | 对手写的资源分配文件求解、做假设追问 | 已完成 |
+| 3b | 分配模型：服务层与界面 | 在浏览器里完成资源分配（含曲线预览与建议区间） | 已完成 |
 | 4 | 文件导入 | 单独设计 | 未开始 |
 | 5 | 桌面壳 | 以后 | 未开始 |
 
@@ -267,7 +268,7 @@ uv run quanheng problem kit docs/problem-kit --force
 - 问题文件：[docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
 - 应用内的语言模型：[docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
 - 时机模型：[docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
-- 分配模型（设计中）：[docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
+- 分配模型：[docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 
 ## 许可证
 

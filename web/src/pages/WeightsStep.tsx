@@ -2,6 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { api, ApiFailure, type S } from "../api/client";
 import {
+  allocationIssues,
+  allocationUnconfirmed,
+  type AllocationDraft,
+  type AllocationFlexibleCategory,
+} from "../model/allocation";
+import {
   issues,
   recordOf,
   setWeightsByUser,
@@ -10,17 +16,24 @@ import {
   type Certainty,
   type Draft,
   type DraftCriterion,
+  type Num,
 } from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
 import { PageTitle, Section, Segmented, useToast } from "../ui";
 import { zh } from "../zh";
-import type { Update } from "./Editor";
+import type { Update as ChoiceUpdate } from "./Editor";
 import { waitingText } from "./ModelStep";
 
 const MAX_PAIRWISE = 10;
 // Slider positions, left to right: the left criterion 9× as important … equal … the right one 9×.
 export const RATIOS = [9, 7, 5, 3, 1, 1 / 3, 1 / 5, 1 / 7, 1 / 9];
 const DEGREE: Record<number, string> = { 3: zh.intensity[0], 5: zh.intensity[1], 7: zh.intensity[2], 9: zh.intensity[3] };
+
+export interface WeightedItem {
+  id: string;
+  name: string;
+  swing: string;
+}
 
 export function positionOf(ratio: number): number {
   let best = 4;
@@ -30,8 +43,8 @@ export function positionOf(ratio: number): number {
   return best;
 }
 
-export function pairs(criteria: DraftCriterion[]): [DraftCriterion, DraftCriterion][] {
-  const out: [DraftCriterion, DraftCriterion][] = [];
+export function pairs(criteria: { id: string }[]): [{ id: string }, { id: string }][] {
+  const out: [{ id: string }, { id: string }][] = [];
   for (let i = 0; i < criteria.length; i++) {
     for (let j = i + 1; j < criteria.length; j++) out.push([criteria[i]!, criteria[j]!]);
   }
@@ -39,7 +52,7 @@ export function pairs(criteria: DraftCriterion[]): [DraftCriterion, DraftCriteri
 }
 
 /** Judgments for exactly the current pairs, keeping any the person already made. */
-export function reconcile(criteria: DraftCriterion[], existing: S["PairwiseJudgment"][] | null): S["PairwiseJudgment"][] {
+export function reconcile(criteria: { id: string }[], existing: S["PairwiseJudgment"][] | null): S["PairwiseJudgment"][] {
   return pairs(criteria).map(([a, b]) => {
     const same = existing?.find((j) => j.a === a.id && j.b === b.id);
     if (same) return same;
@@ -53,9 +66,24 @@ export function reconcile(criteria: DraftCriterion[], existing: S["PairwiseJudgm
  * comparison can give. Null when a weight is missing or not positive.
  */
 export function judgmentsFrom(d: Draft): S["PairwiseJudgment"][] | null {
-  const weight = (c: DraftCriterion) => d.weights.values[c.id] ?? null;
-  if (d.criteria.some((c) => !((weight(c) ?? 0) > 0))) return null;
-  return pairs(d.criteria).map(([a, b]) => ({ a: a.id, b: b.id, ratio: RATIOS[positionOf(weight(a)! / weight(b)!)]! }));
+  return judgmentsFromWeights(d.criteria, d.weights.values);
+}
+
+function judgmentsFromWeights(items: { id: string }[], values: Record<string, Num>): S["PairwiseJudgment"][] | null {
+  const weight = (id: string) => values[id] ?? null;
+  if (items.some((c) => !((weight(c.id) ?? 0) > 0))) return null;
+  return pairs(items).map(([a, b]) => ({
+    a: a.id,
+    b: b.id,
+    ratio: RATIOS[positionOf(weight(a.id)! / weight(b.id)!)]!,
+  }));
+}
+
+function normalizedShares(items: { id: string }[], values: Record<string, Num>): Record<string, number> | null {
+  const nums = items.map((c) => values[c.id] ?? 0);
+  const sum = nums.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return null;
+  return recordOf(items.map((c, i) => [c.id, nums[i]! / sum] as const));
 }
 
 /** What a criterion's weight is about: the whole way from its worst to its best. */
@@ -71,17 +99,15 @@ export function swing(c: DraftCriterion): string {
 }
 
 function PairCard(props: {
-  a: DraftCriterion;
-  b: DraftCriterion;
-  ia: number;
-  ib: number;
+  a: WeightedItem;
+  b: WeightedItem;
   ratio: number;
   onChange: (ratio: number) => void;
 }) {
   const pos = positionOf(props.ratio);
   const ratio = RATIOS[pos]!;
-  const nameA = props.a.name || zh.criterionPlaceholder(props.ia + 1);
-  const nameB = props.b.name || zh.criterionPlaceholder(props.ib + 1);
+  const nameA = props.a.name;
+  const nameB = props.b.name;
   const verdict =
     ratio === 1
       ? zh.equal
@@ -94,11 +120,11 @@ function PairCard(props: {
       <div className="pair-sides">
         <div className="pair-side" data-favoured={ratio > 1}>
           <strong>{nameA}</strong>
-          {swing(props.a)}
+          {props.a.swing}
         </div>
         <div className="pair-side" data-favoured={ratio < 1}>
           <strong>{nameB}</strong>
-          {swing(props.b)}
+          {props.b.swing}
         </div>
       </div>
       <input
@@ -124,61 +150,71 @@ function PairCard(props: {
   );
 }
 
-export function WeightsStep(props: { draft: Draft; update: Update; next: () => void; back: () => void }) {
-  const { draft, update } = props;
+interface WeightsViewValue {
+  values: Record<string, Num>;
+  certainty: Certainty;
+  consistency_ratio?: number | null;
+  pairwise?: S["PairwiseJudgment"][] | null;
+  set_by_user?: boolean;
+}
+
+function WeightsPanel(props: {
+  items: WeightedItem[];
+  weights: WeightsViewValue;
+  share: Record<string, number> | null;
+  lead: string;
+  singleNote?: string;
+  emptyNote?: string;
+  blocked: number;
+  blockedText: string | null;
+  setWeights: (patch: Partial<WeightsViewValue>, rawUpdate?: boolean) => void;
+  next: () => void;
+  back: () => void;
+}) {
+  const { items, weights, share, setWeights } = props;
   const toast = useToast();
-  const n = draft.criteria.length;
-  const pairwiseMode = draft.weights.pairwise !== null && n >= 2 && n <= MAX_PAIRWISE;
+  const n = items.length;
+  const pairwiseMode = weights.pairwise !== null && weights.pairwise !== undefined && n >= 2 && n <= MAX_PAIRWISE;
   const [worst, setWorst] = useState<[string, string] | null>(null);
   const request = useRef(0);
 
-  // Pairwise judgments → weights, by the engine's AHP (geometric mean) and consistency ratio.
-  const judgments = pairwiseMode ? reconcile(draft.criteria, draft.weights.pairwise) : null;
+  const judgments = pairwiseMode ? reconcile(items, weights.pairwise ?? null) : null;
   const key = judgments ? JSON.stringify(judgments) : "";
   useEffect(() => {
     if (!judgments) return;
     const id = ++request.current;
     const timer = window.setTimeout(() => {
-      api.pairwise(draft.criteria.map((c) => c.id), judgments).then(
+      api.pairwise(items.map((c) => c.id), judgments).then(
         (r) => {
           if (id !== request.current) return;
           setWorst(r.most_inconsistent);
           const points = recordOf(Object.entries(r.weights).map(([k, w]) => [k, w * 100] as const));
-          update((d) => ({
-            ...d,
-            weights: { ...d.weights, values: points, consistency_ratio: r.consistency_ratio, pairwise: judgments },
-          }));
+          setWeights({ values: points, consistency_ratio: r.consistency_ratio, pairwise: judgments }, true);
         },
         (e: unknown) => toast(e instanceof ApiFailure ? e.message : zh.networkError),
       );
     }, 120);
     return () => window.clearTimeout(timer);
-    // `key` captures the judgments; the other values are stable for a given key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const share = shares(draft);
-  const nameOf = (id: string) => {
-    const i = draft.criteria.findIndex((c) => c.id === id);
-    return draft.criteria[i]?.name || zh.criterionPlaceholder(i + 1);
-  };
-  const ratio = draft.weights.consistency_ratio;
-  const blocked = unconfirmed(draft).length + issues(draft).length;
+  const nameOf = (id: string) => items.find((c) => c.id === id)?.name ?? id;
+  const ratio = weights.consistency_ratio;
 
   const certainties: { value: Certainty; label: string }[] = [
     { value: "high", label: zh.certainty.high },
     { value: "medium", label: zh.certainty.medium },
     { value: "low", label: zh.certainty.low },
   ];
-  if (draft.weights.certainty === "fixed") certainties.unshift({ value: "fixed", label: zh.certainty.fixed });
+  if (weights.certainty === "fixed") certainties.unshift({ value: "fixed", label: zh.certainty.fixed });
 
   return (
     <div className="fade-in">
       <PageTitle tab={null}>{zh.weightsTitle}</PageTitle>
-      <p className="lead">{zh.weightsLead}</p>
+      <p className="lead">{props.lead}</p>
 
-      {n === 0 && <div className="banner banner-neutral">{zh.noCriteriaYet}</div>}
-      {n === 1 && <div className="banner banner-neutral">{zh.singleCriterion}</div>}
+      {n === 0 && props.emptyNote && <div className="banner banner-neutral">{props.emptyNote}</div>}
+      {n === 1 && props.singleNote && <div className="banner banner-neutral">{props.singleNote}</div>}
 
       {n >= 2 && (
         <Section
@@ -187,17 +223,13 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
               label={zh.weightsTitle}
               value={pairwiseMode ? "pairwise" : "direct"}
               onChange={(m) =>
-                update((d) => ({
-                  ...d,
-                  weights: {
-                    ...d.weights,
-                    // Comparing in pairs starts from the weights as they stand, not from "all
-                    // equal": weights the person set are not thrown away by switching.
-                    pairwise:
-                      m === "pairwise" ? reconcile(d.criteria, d.weights.pairwise ?? judgmentsFrom(d)) : null,
-                    consistency_ratio: m === "pairwise" ? d.weights.consistency_ratio : null,
+                setWeights(
+                  {
+                    pairwise: m === "pairwise" ? reconcile(items, (weights.pairwise ?? null) ?? judgmentsFromWeights(items, weights.values)) : null,
+                    consistency_ratio: m === "pairwise" ? (weights.consistency_ratio ?? null) : null,
                   },
-                }))
+                  true,
+                )
               }
               options={[
                 { value: "pairwise", label: zh.methodPairwise, disabled: n > MAX_PAIRWISE },
@@ -207,7 +239,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
           }
           footer={
             pairwiseMode
-              ? ratio !== null && ratio > 0.1 && worst
+              ? ratio !== null && ratio !== undefined && ratio > 0.1 && worst
                 ? undefined
                 : zh.consistencyOk
               : n > MAX_PAIRWISE
@@ -215,42 +247,39 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
                 : zh.directHint
           }
         >
-          {pairwiseMode && judgments ? (
-            <div className="group">
-              {judgments.map((j) => {
-                const ia = draft.criteria.findIndex((c) => c.id === j.a);
-                const ib = draft.criteria.findIndex((c) => c.id === j.b);
-                return (
-                  <PairCard
-                    key={`${j.a}:${j.b}`}
-                    a={draft.criteria[ia]!}
-                    b={draft.criteria[ib]!}
-                    ia={ia}
-                    ib={ib}
-                    ratio={j.ratio}
-                    onChange={(r) =>
-                      update((d) =>
-                        setWeightsByUser(d, {
-                          pairwise: reconcile(d.criteria, d.weights.pairwise).map((x) =>
+          {
+            pairwiseMode && judgments ? (
+              <div className="group">
+                {judgments.map((j) => {
+                  const a = items.find((c) => c.id === j.a)!;
+                  const b = items.find((c) => c.id === j.b)!;
+                  return (
+                    <PairCard
+                      key={`${j.a}:${j.b}`}
+                      a={a}
+                      b={b}
+                      ratio={j.ratio}
+                      onChange={(r) =>
+                        setWeights({
+                          pairwise: reconcile(items, weights.pairwise ?? null).map((x) =>
                             x.a === j.a && x.b === j.b ? { ...x, ratio: r } : x,
                           ),
-                        }),
-                      )
-                    }
-                  />
-                );
-              })}
-            </div>
-          ) : (
+                        })
+                      }
+                    />
+                  );
+                })}
+              </div>
+            ) : (
             <div className="group">
-              {draft.criteria.map((c, i) => {
-                const w = draft.weights.values[c.id] ?? 0;
+              {items.map((c) => {
+                const w = weights.values[c.id] ?? 0;
                 return (
                   <div className="row-block" key={c.id}>
                     <div className="row" style={{ padding: 0, minHeight: 0 }}>
                       <span className="row-grow">
-                        <span style={{ display: "block" }}>{c.name || zh.criterionPlaceholder(i + 1)}</span>
-                        <span className="row-secondary">{swing(c)}</span>
+                        <span style={{ display: "block" }}>{c.name}</span>
+                        <span className="row-secondary">{c.swing}</span>
                       </span>
                       <span className="share-value">{share ? fmtPercent(share[c.id]!) : "—"}</span>
                     </div>
@@ -262,15 +291,13 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
                       max={Math.max(100, Math.ceil(w ?? 0))}
                       step={1}
                       value={Math.round(w ?? 0)}
-                      aria-label={c.name || zh.criterionPlaceholder(i + 1)}
+                      aria-label={c.name}
                       aria-valuetext={share ? fmtPercent(share[c.id]!) : undefined}
                       onChange={(e) =>
-                        update((d) =>
-                          setWeightsByUser(d, {
-                            values: { ...d.weights.values, [c.id]: Number(e.target.value) },
-                            consistency_ratio: null,
-                          }),
-                        )
+                        setWeights({
+                          values: { ...weights.values, [c.id]: Number(e.target.value) },
+                          consistency_ratio: null,
+                        })
                       }
                     />
                   </div>
@@ -278,7 +305,7 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
               })}
             </div>
           )}
-          {pairwiseMode && ratio !== null && ratio > 0.1 && worst && (
+          {pairwiseMode && ratio !== null && ratio !== undefined && ratio > 0.1 && worst && (
             <div className="banner" style={{ marginTop: "0.75rem" }}>
               {zh.consistencyPoor(nameOf(worst[0]), nameOf(worst[1]))}
             </div>
@@ -289,9 +316,9 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
       {n >= 2 && pairwiseMode && share && (
         <Section title={zh.resultingWeights}>
           <div className="group">
-            {draft.criteria.map((c, i) => (
+            {items.map((c) => (
               <div className="row" key={c.id}>
-                <span style={{ minWidth: "5rem" }}>{c.name || zh.criterionPlaceholder(i + 1)}</span>
+                <span style={{ minWidth: "5rem" }}>{c.name}</span>
                 <div className="share-bar row-grow" aria-hidden>
                   <span style={{ transform: `scaleX(${share[c.id]})` }} />
                 </div>
@@ -305,31 +332,114 @@ export function WeightsStep(props: { draft: Draft; update: Update; next: () => v
       <Section title={zh.certaintyTitle} footer={zh.certaintyFooter}>
         <Segmented<Certainty>
           label={zh.certaintyTitle}
-          value={draft.weights.certainty}
-          onChange={(certainty) => update((d) => setWeightsByUser(d, { certainty }))}
+          value={weights.certainty}
+          onChange={(certainty) => setWeights({ certainty })}
           options={certainties}
         />
       </Section>
 
       <div className="action-bar">
-        <span className="action-bar-note">
-          {unconfirmed(draft).length > 0
-            ? waitingText(unconfirmed(draft))
-            : issues(draft).length > 0
-              ? zh.problemsBlock(issues(draft).length)
-              : null}
-        </span>
+        <span className="action-bar-note">{props.blockedText}</span>
         <div className="btn-row">
-          {blocked > 0 && (
+          {props.blocked > 0 && (
             <button type="button" className="btn btn-tinted" onClick={props.back}>
               {zh.editModel}
             </button>
           )}
-          <button type="button" className="btn" disabled={blocked > 0} onClick={props.next}>
+          <button type="button" className="btn" disabled={props.blocked > 0} onClick={props.next}>
             {zh.compute}
           </button>
         </div>
       </div>
     </div>
+  );
+}
+
+export function WeightsStep(props: { draft: Draft; update: ChoiceUpdate; next: () => void; back: () => void }) {
+  const { draft, update } = props;
+  const items: WeightedItem[] = draft.criteria.map((c, i) => ({
+    id: c.id,
+    name: c.name || zh.criterionPlaceholder(i + 1),
+    swing: swing(c),
+  }));
+  const unconf = unconfirmed(draft);
+  const iss = issues(draft);
+  const blocked = unconf.length + iss.length;
+  const blockedText =
+    unconf.length > 0 ? waitingText(unconf) : iss.length > 0 ? zh.problemsBlock(iss.length) : null;
+  return (
+    <WeightsPanel
+      items={items}
+      weights={draft.weights}
+      share={shares(draft)}
+      lead={zh.weightsLead}
+      emptyNote={zh.noCriteriaYet}
+      singleNote={zh.singleCriterion}
+      blocked={blocked}
+      blockedText={blockedText}
+      setWeights={(patch, rawUpdate) =>
+        update((d) =>
+          rawUpdate
+            ? { ...d, weights: { ...d.weights, ...patch } }
+            : setWeightsByUser(d, patch as Partial<Draft["weights"]>),
+        )
+      }
+      next={props.next}
+      back={props.back}
+    />
+  );
+}
+
+function allocSwing(c: AllocationFlexibleCategory, unit: string): string {
+  if (c.lower === null || c.upper === null) return "";
+  return zh.allocation.swingRange(fmtNumber(c.lower), fmtNumber(c.upper), unit);
+}
+
+export function AllocationWeightsStep(props: {
+  draft: AllocationDraft;
+  update: (change: (d: AllocationDraft) => AllocationDraft) => void;
+  next: () => void;
+  back: () => void;
+}) {
+  const { draft, update } = props;
+  const flexibles = draft.categories.filter((c): c is AllocationFlexibleCategory => c.kind === "flexible");
+  const items: WeightedItem[] = flexibles.map((c, i) => ({
+    id: c.id,
+    name: c.name.trim() || zh.allocation.categoryNamePlaceholder(i + 1),
+    swing: allocSwing(c, draft.unit),
+  }));
+  if (draft.choice !== null) {
+    items.push({
+      id: draft.choice.id,
+      name: draft.choice.name.trim() || zh.allocation.defaultChoiceName,
+      swing: zh.allocation.swingSelf,
+    });
+  }
+  const unconf = allocationUnconfirmed(draft);
+  const iss = allocationIssues(draft);
+  const blocked = unconf.length + iss.length;
+  const blockedText =
+    unconf.length > 0
+      ? zh.allocation.unconfirmedBlock(unconf.length)
+      : iss.length > 0
+        ? zh.allocation.problemsBlock(iss.length)
+        : null;
+  return (
+    <WeightsPanel
+      items={items}
+      weights={draft.weights}
+      share={normalizedShares(items, draft.weights.values)}
+      lead={zh.allocation.weightsLead}
+      blocked={blocked}
+      blockedText={blockedText}
+      setWeights={(patch, rawUpdate) =>
+        update((d) => ({
+          ...d,
+          weights: { ...d.weights, ...(patch as Partial<S["WeightSpec"]>), ...(rawUpdate ? {} : { set_by_user: true }) },
+        }))
+      }
+      next={props.next}
+      back={props.back}
+    />
   );
 }
