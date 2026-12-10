@@ -721,6 +721,16 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "why_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllocationWhyPlanSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2957,31 +2967,6 @@
         "title": "Line",
         "type": "object"
       },
-      "LlmExplainResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "paragraphs": {
-            "items": {
-              "items": {
-                "$ref": "#/components/schemas/Segment"
-              },
-              "type": "array"
-            },
-            "title": "Paragraphs",
-            "type": "array"
-          }
-        },
-        "required": [
-          "paragraphs",
-          "model"
-        ],
-        "title": "LlmExplainResponse",
-        "type": "object"
-      },
       "LlmFillRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3178,43 +3163,6 @@
           }
         },
         "title": "LlmTestOk",
-        "type": "object"
-      },
-      "LlmWhatIfRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "model": {
-            "$ref": "#/components/schemas/ChoiceModel"
-          },
-          "question": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Question",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model",
-          "question"
-        ],
-        "title": "LlmWhatIfRequest",
-        "type": "object"
-      },
-      "LlmWhatIfResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "ops": {
-            "items": {
-              "$ref": "#/components/schemas/Translated"
-            },
-            "title": "Ops",
-            "type": "array"
-          }
-        },
-        "required": [
-          "ops"
-        ],
-        "title": "LlmWhatIfResponse",
         "type": "object"
       },
       "Margin": {
@@ -4851,41 +4799,6 @@
         "title": "Section",
         "type": "object"
       },
-      "Segment": {
-        "additionalProperties": false,
-        "description": "One piece of an explanation paragraph: model-written prose or a code-filled fact.",
-        "properties": {
-          "key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key"
-          },
-          "kind": {
-            "enum": [
-              "text",
-              "fact"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "text"
-        ],
-        "title": "Segment",
-        "type": "object"
-      },
       "SolveRequest": {
         "additionalProperties": false,
         "properties": {
@@ -6139,30 +6052,6 @@
         "title": "TippingPoint",
         "type": "object"
       },
-      "Translated": {
-        "additionalProperties": false,
-        "description": "One validated patch operation with its verbatim quote and engine before/after line.",
-        "properties": {
-          "op": {
-            "$ref": "#/components/schemas/PatchOp"
-          },
-          "quote": {
-            "title": "Quote",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "op",
-          "quote",
-          "text"
-        ],
-        "title": "Translated",
-        "type": "object"
-      },
       "Unavailable": {
         "additionalProperties": false,
         "properties": {
@@ -6191,35 +6080,6 @@
           }
         },
         "title": "UserInput",
-        "type": "object"
-      },
-      "ValidateResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "issues": {
-            "items": {
-              "$ref": "#/components/schemas/Issue"
-            },
-            "title": "Issues",
-            "type": "array"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
-          "valid": {
-            "title": "Valid",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "valid",
-          "issues"
-        ],
-        "title": "ValidateResponse",
         "type": "object"
       },
       "Verdict": {
@@ -7009,105 +6869,6 @@
         "summary": "Create Decision"
       }
     },
-    "/api/decisions/validate": {
-      "post": {
-        "description": "Validate a decision or draft of any kind using the model registry.",
-        "operationId": "validate_decision_route_api_decisions_validate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Validate Decision Route"
-      }
-    },
     "/api/decisions/{decision_id}": {
       "delete": {
         "operationId": "delete_decision_api_decisions__decision_id__delete",
@@ -7668,104 +7429,6 @@
         "summary": "Kit"
       }
     },
-    "/api/llm/explain": {
-      "post": {
-        "operationId": "explain_api_llm_explain_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SolveRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LlmExplainResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Explain"
-      }
-    },
     "/api/llm/fill": {
       "post": {
         "operationId": "fill_from_text_api_llm_fill_post",
@@ -8311,104 +7974,6 @@
           }
         },
         "summary": "Test Connection"
-      }
-    },
-    "/api/llm/whatif": {
-      "post": {
-        "operationId": "whatif_api_llm_whatif_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LlmWhatIfRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LlmWhatIfResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Whatif"
       }
     },
     "/api/problems": {

@@ -74,7 +74,7 @@ def _targets(model: ChoiceModel) -> list[_Target]:
             if q.level is not None and c.levels is not None:
                 levels = tuple((level.id, level.score) for level in c.levels)
                 held = [level.id for level in c.levels].index(q.level)
-            elif c.levels is None:
+            elif c.levels is None or q.level is None:
                 # What the person stated may lie outside the reference values, and so may a
                 # threshold: the search must reach them, or a flip inside the range is missed.
                 lo, hi = min(lo, q.bounds[0]), max(hi, q.bounds[1])

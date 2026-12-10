@@ -35,7 +35,7 @@ from quanheng.server.problems import (
     StoredProblem,
     same_version_twins,
 )
-from quanheng.server.registry import decision_kind
+from quanheng.server.registry import decision_kind, spec_for
 from quanheng.server.schemas import (
     ApiError,
     CarrySource,
@@ -95,7 +95,7 @@ def _made_from(decisions: list[Stored], problem_hash: str) -> list[Stored]:
     """The saved decisions that say they were built from this problem file."""
     made: list[Stored] = []
     for stored in decisions:
-        if decision_kind(stored.model) != "choice":  # a timing decision has no problem file
+        if not spec_for(decision_kind(stored.model)).supports_problems:
             continue
         reference = stored.model.get("problem")
         if isinstance(reference, dict) and reference.get("hash") == problem_hash:

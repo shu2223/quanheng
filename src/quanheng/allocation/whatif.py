@@ -197,7 +197,8 @@ def apply_allocation_patch(
                 float(curve_params(cat.lower, cat.upper, float(h))[3])
                 for h in _half_endpoints(cat.half)
             )
-            if new_lo <= max_zero:
+            min_safe = max_zero + 1e-12 * max(1.0, abs(float(cat.lower)), abs(max_zero))
+            if new_lo <= min_safe:
                 raise PatchError(
                     zh.PATCH_LOWER_BELOW_ZERO.format(
                         target=f"categories.{cid}.lower",

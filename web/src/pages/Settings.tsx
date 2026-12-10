@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
-import { getAutoExplain, providerMessage, setAutoExplain, UNCONFIGURED_LLM } from "../model/llm";
+import { providerMessage, UNCONFIGURED_LLM } from "../model/llm";
 import { go } from "../router";
 import { ConfirmButton, NavBar, PageTitle, Section, Switch, useToast } from "../ui";
 import { zh } from "../zh";
@@ -23,10 +23,8 @@ export function Settings() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string; provider?: string | null } | null>(null);
-  const [autoExplain, setAutoExplainState] = useState(() => getAutoExplain());
 
   const rememberNoteId = useId();
-  const autoExplainNoteId = useId();
   const apiKeyHintId = useId();
 
   function applyView(view: S["LlmSettings"]) {
@@ -303,28 +301,6 @@ export function Settings() {
                   </div>
                 </div>
               )}
-            </Section>
-
-            <Section title={zh.settingsSectionPrefs}>
-              <div className="group">
-                <label className="row carry-over">
-                  <span className="row-grow">
-                    <span className="row-title">{zh.settingsAutoExplain}</span>
-                    <span className="carry-over-note" id={autoExplainNoteId}>
-                      <span className="row-secondary">{zh.settingsAutoExplainNote}</span>
-                    </span>
-                  </span>
-                  <Switch
-                    label={zh.settingsAutoExplain}
-                    describedBy={autoExplainNoteId}
-                    checked={autoExplain}
-                    onChange={(on) => {
-                      setAutoExplainState(on);
-                      setAutoExplain(on);
-                    }}
-                  />
-                </label>
-              </div>
             </Section>
           </>
         )}

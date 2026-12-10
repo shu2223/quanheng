@@ -2,6 +2,7 @@
 
 import ipaddress
 import json
+import os
 import threading
 import urllib.parse
 from collections.abc import Mapping
@@ -9,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from quanheng.files import write_atomic
+from quanheng.files import read_regular, write_atomic
 from quanheng.llm.errors import EnvManaged, NotConfigured
 from quanheng.llm.zh import transport as zh
 from quanheng.problem import chars
@@ -181,20 +182,20 @@ class SettingsStore:
         if self._loaded:
             return
         self._loaded = True
-        try:
-            raw = self._path.read_bytes()
-        except FileNotFoundError:
+        if not os.path.lexists(self._path):
             self._config = None
             self._source = "none"
             self._remembered = False
             self._problem = None
             return
-        except OSError:
+        got = read_regular(self._path, max_bytes=64_000)
+        if got is None or len(got[0]) > 64_000:
             self._config = None
             self._source = "file"
             self._remembered = True
             self._problem = zh.SETTINGS_FILE_UNREADABLE
             return
+        raw = got[0]
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:

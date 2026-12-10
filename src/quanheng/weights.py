@@ -61,6 +61,8 @@ class WeightSpec(Model):
 
 def weights_from_pairwise(criteria: list[str], judgments: list[PairwiseJudgment]) -> PairwiseResult:
     n = len(criteria)
+    if n == 0:
+        raise ValueError("at least one criterion is required")
     if n > 10:
         raise ValueError("at most 10 criteria can be compared pairwise")
     index = {c: i for i, c in enumerate(criteria)}

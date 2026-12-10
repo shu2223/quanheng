@@ -1,6 +1,7 @@
 """Tipping points for allocation models with a choice group (design 7.4)."""
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -67,6 +68,7 @@ def _leader_at(
     target: str,
     value: float,
     cache: _BaseCache | None = None,
+    bounds_override: Mapping[str, tuple[float, float]] | None = None,
 ) -> str | None:
     if target.startswith("weights."):
         wid = target.split(".")[1]
@@ -78,7 +80,9 @@ def _leader_at(
         w_override = {
             wids[i]: (value if i == idx else float(base[i]) * scale) for i in range(len(wids))
         }
-        ev = evaluate_draws(model, draws, weight_override=w_override)
+        ev = evaluate_draws(
+            model, draws, weight_override=w_override, bounds_override=bounds_override
+        )
         return _leader(ev)
 
     if cache is not None and target.startswith("options.") and target.endswith(".value"):
@@ -89,7 +93,7 @@ def _leader_at(
         mat[:, idx] = mat[:, idx] + cache.w_choice * ((value - draws.values[target]) / 10.0)
         return _leader_from_mats(mat, cache.base_feas, cache.opt_ids)
 
-    ev = evaluate_draws(model, draws, overrides={target: value})
+    ev = evaluate_draws(model, draws, overrides={target: value}, bounds_override=bounds_override)
     return _leader(ev)
 
 
@@ -134,8 +138,9 @@ def _solve_one(
     winner: str,
     t: _Target,
     cache: _BaseCache | None,
+    bounds_override: Mapping[str, tuple[float, float]] | None = None,
 ) -> tuple[float | None, str | None]:
-    at_cur = _leader_at(model, draws, t.name, t.current, cache)
+    at_cur = _leader_at(model, draws, t.name, t.current, cache, bounds_override)
     if at_cur != winner:
         return t.current, at_cur
     if t.hi <= t.lo + 1e-15:
@@ -147,7 +152,7 @@ def _solve_one(
     )
     far: float | None = None
     for v in grid:
-        if _leader_at(model, draws, t.name, v, cache) != winner:
+        if _leader_at(model, draws, t.name, v, cache, bounds_override) != winner:
             far = v
             break
     if far is None:
@@ -155,11 +160,11 @@ def _solve_one(
     good, bad = t.current, far
     for _ in range(BISECTION_STEPS):
         mid = 0.5 * (good + bad)
-        if _leader_at(model, draws, t.name, mid, cache) == winner:
+        if _leader_at(model, draws, t.name, mid, cache, bounds_override) == winner:
             good = mid
         else:
             bad = mid
-    return 0.5 * (good + bad), _leader_at(model, draws, t.name, bad, cache)
+    return 0.5 * (good + bad), _leader_at(model, draws, t.name, bad, cache, bounds_override)
 
 
 def tipping_points(
@@ -168,6 +173,7 @@ def tipping_points(
     winner: str,
     *,
     base_ev: Evaluation | None = None,
+    bounds_override: Mapping[str, tuple[float, float]] | None = None,
 ) -> list[AllocationTippingPoint]:
     """Search single-input tipping points for the choice verdict (design 7.4)."""
     if model.choice is None or not winner:
@@ -184,7 +190,7 @@ def tipping_points(
         )
     ranked: list[tuple[AllocationTippingPoint, float]] = []
     for t in _targets(model, draws):
-        flips_at, new_leader = _solve_one(model, draws, winner, t, cache)
+        flips_at, new_leader = _solve_one(model, draws, winner, t, cache, bounds_override)
         within = flips_at is not None and (t.stated[0] <= flips_at <= t.stated[1])
         span = max(t.hi - t.lo, 1e-12)
         dist = math.inf if flips_at is None else abs(flips_at - t.current) / span

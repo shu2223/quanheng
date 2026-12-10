@@ -122,23 +122,6 @@ def test_allocation_whatif_bounds_and_errors(client: TestClient) -> None:
         assert "Traceback" not in err.text and "pydantic" not in err.text
 
 
-def test_allocation_validate_returns_valid_issues_and_missing(client: TestClient) -> None:
-    good = client.post("/api/decisions/validate", json={"model": budget()}).json()
-    assert good == {"valid": True, "issues": [], "missing": []}
-
-    draft = raw(MONTHLY_NO_CHOICE)
-    draft["total"] = {"value": {"kind": "exact", "value": None}}
-    d_resp = client.post("/api/decisions/validate", json={"model": draft}).json()
-    assert d_resp["valid"] is False
-    assert d_resp["missing"] == ["total"]
-
-    bad = client.post(
-        "/api/decisions/validate", json={"model": raw(MONTHLY_NO_CHOICE, total=0)}
-    ).json()
-    assert bad["valid"] is False and bad["issues"]
-    assert all(i["code"] for i in bad["issues"])
-
-
 def test_allocation_decisions_save_list_load_and_problem_isolation(
     client: TestClient, data_dir: Path
 ) -> None:
@@ -171,3 +154,10 @@ def test_allocation_decisions_save_list_load_and_problem_isolation(
     assert [p["decisions"] for p in client.get("/api/problems").json()] == [0]
     detail = client.get(f"/api/problems/{RENT_HASH}").json()
     assert detail["decisions"] == [] and detail["carry_over"] is None
+
+
+def test_allocation_solve_rejects_over_budget_request(client: Any) -> None:
+    m = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    res = client.post("/api/allocation/solve", json={"model": m, "samples": 1_000_000, "seed": 0})
+    assert res.status_code == 400
+    assert res.json()["code"] == "invalid"

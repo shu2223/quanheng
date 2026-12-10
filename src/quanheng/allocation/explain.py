@@ -63,16 +63,6 @@ class AllocationPlanRow(Model):
     text: str
 
 
-class AllocationPlanSection(Model):
-    option: str | None
-    option_name: str | None
-    title: str
-    rows: list[AllocationPlanRow]
-    notes: list[str]
-    feasible_share: float
-    central_feasible: bool
-
-
 class AllocationMarginalLine(Model):
     category: str
     name: str
@@ -87,6 +77,17 @@ class AllocationWhyPlanSection(Model):
     subtitle: str = ""
     principle: str
     lines: list[AllocationMarginalLine]
+
+
+class AllocationPlanSection(Model):
+    option: str | None
+    option_name: str | None
+    title: str
+    rows: list[AllocationPlanRow]
+    notes: list[str]
+    feasible_share: float
+    central_feasible: bool
+    why_plan: AllocationWhyPlanSection | None = None
 
 
 class AllocationChoiceDiffLine(Model):
@@ -267,6 +268,7 @@ def _build_plan_section(
     w: _Words,
     *,
     is_other: bool = False,
+    bounds_override: dict[str, tuple[float, float]] | None = None,
 ) -> AllocationPlanSection:
     opt_name = w.option_name(plan.option) if plan.option is not None else None
     alloc_str = w.money(plan.central_allocatable)
@@ -344,12 +346,17 @@ def _build_plan_section(
     for cp in plan.categories:
         cname = w.category_name(cp.category)
         flex = cat_map[cp.category]
+        eff_lo, eff_hi = (
+            bounds_override[cp.category]
+            if bounds_override and cp.category in bounds_override
+            else (flex.lower, flex.upper)
+        )
         if cp.at_lower_share is not None and cp.at_lower_share >= 0.5:
             notes.append(
                 zh.PLAN_PINNED_LOWER.format(
                     name=cname,
                     share=fmt_percent(cp.at_lower_share),
-                    limit=w.money(flex.lower),
+                    limit=w.money(eff_lo),
                 )
             )
         if cp.at_upper_share is not None and cp.at_upper_share >= 0.5:
@@ -357,7 +364,7 @@ def _build_plan_section(
                 zh.PLAN_PINNED_UPPER.format(
                     name=cname,
                     share=fmt_percent(cp.at_upper_share),
-                    limit=w.money(flex.upper),
+                    limit=w.money(eff_hi),
                 )
             )
     if plan.surplus_share > 0 and plan.surplus_p5 is not None and plan.surplus_p95 is not None:
@@ -385,11 +392,22 @@ def _build_plan_section(
         notes=notes,
         feasible_share=plan.feasible_share,
         central_feasible=plan.central_feasible,
+        why_plan=_why_plan_section(plan, w),
     )
 
 
-def _shortfall_section(model: AllocationModel, result: AllocationResult, w: _Words) -> Section:
-    sum_lo = sum(float(c.lower) for c in model.flexible())
+def _shortfall_section(
+    model: AllocationModel,
+    result: AllocationResult,
+    w: _Words,
+    bounds_override: dict[str, tuple[float, float]] | None = None,
+) -> Section:
+    sum_lo = sum(
+        float(bounds_override[c.id][0])
+        if bounds_override and c.id in bounds_override
+        else float(c.lower)
+        for c in model.flexible()
+    )
     items: list[Line] = []
     for p in result.plans:
         prefix = f"选 {w.option_name(p.option)}：" if p.option is not None else ""
@@ -439,9 +457,14 @@ def _why_plan_section(plan: OptionPlan, w: _Words) -> AllocationWhyPlanSection |
                 text=text,
             )
         )
-    why_heading, _, why_rest = zh.WHY_PLAN_TITLE.partition("（")
+    title = (
+        zh.WHY_PLAN_TITLE_FOR_OPTION.format(option=w.option_name(plan.option))
+        if plan.option is not None
+        else zh.WHY_PLAN_TITLE
+    )
+    why_heading, _, why_rest = title.partition("（")
     return AllocationWhyPlanSection(
-        title=zh.WHY_PLAN_TITLE,
+        title=title,
         heading=why_heading,
         subtitle=why_rest.removesuffix("）") if why_rest else "",
         principle=zh.WHY_PLAN_PRINCIPLE,
@@ -663,7 +686,10 @@ def _meta_line(result: AllocationResult) -> str:
 
 
 def explain_allocation_sections(
-    model: AllocationModel, result: AllocationResult
+    model: AllocationModel,
+    result: AllocationResult,
+    *,
+    bounds_override: dict[str, tuple[float, float]] | None = None,
 ) -> AllocationExplanation:
     """Build structured explanation sections for the web UI and CLI renderer."""
     w = _Words(model)
@@ -687,14 +713,20 @@ def explain_allocation_sections(
     other_secs: list[AllocationPlanSection] = []
 
     if none_feas_mode or single_infeas:
-        shortfalls_sec = _shortfall_section(model, result, w)
+        shortfalls_sec = _shortfall_section(model, result, w, bounds_override)
     else:
         head_plan = result.plan_for(result.verdict.option)
-        headline_sec = _build_plan_section(model, head_plan, w, is_other=False)
+        headline_sec = _build_plan_section(
+            model, head_plan, w, is_other=False, bounds_override=bounds_override
+        )
         why_plan_sec = _why_plan_section(head_plan, w)
         for p in result.plans:
             if p.option != head_plan.option:
-                other_secs.append(_build_plan_section(model, p, w, is_other=True))
+                other_secs.append(
+                    _build_plan_section(
+                        model, p, w, is_other=True, bounds_override=bounds_override
+                    )
+                )
 
     assumptions = Section(
         title=common.ASSUMPTIONS_TITLE,
@@ -748,9 +780,14 @@ def _render_plan_block(sec: AllocationPlanSection) -> list[str]:
     return lines
 
 
-def explain_allocation(model: AllocationModel, result: AllocationResult) -> str:
+def explain_allocation(
+    model: AllocationModel,
+    result: AllocationResult,
+    *,
+    bounds_override: dict[str, tuple[float, float]] | None = None,
+) -> str:
     """Render plain-text CLI explanation matching design section 9."""
-    ex = explain_allocation_sections(model, result)
+    ex = explain_allocation_sections(model, result, bounds_override=bounds_override)
     blocks: list[list[str]] = []
 
     top = [ex.title]

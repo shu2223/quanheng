@@ -188,7 +188,7 @@ class DecisionStore:
     def save(self, decision_id: str, model: dict[str, Any]) -> Stored:
         path = self._path(decision_id)
         with self._lock:
-            if not path.is_file():
+            if path.is_symlink() or not path.is_file():
                 raise NotFound
             write_atomic(path, _encode(model))
             return self.get(decision_id)
@@ -197,7 +197,7 @@ class DecisionStore:
         """Move the file to ``trash/`` rather than deleting it, so it can be recovered."""
         path = self._path(decision_id)
         with self._lock:
-            if not path.is_file():
+            if path.is_symlink() or not path.is_file():
                 raise NotFound
             if not move_to_trash(path, self.trash, decision_id, ".json"):
                 raise NotFound

@@ -415,7 +415,7 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
     return (
       <div className="center-state fade-in">
         <div>
-          {pending.length > 0 ? A.unconfirmedBlock(pending.length) : A.problemsBlock(allocationIssues(draft).length)}
+          {pending.length > 0 ? A.unconfirmedBlock(pending.length) : A.problemsSummary(allocationIssues(draft).length)}
         </div>
         {back}
       </div>
@@ -568,17 +568,23 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
 
       {e.shortfalls && <SentenceLines section={e.shortfalls} />}
 
-      {e.why_plan && (
-        <Section title={e.why_plan.title} footer={e.why_plan.principle}>
-          <div className="group">
-            {e.why_plan.lines.map((line) => (
-              <div className="row" key={line.category}>
-                {line.text}
+      {(() => {
+        const activeWhyPlan =
+          activePlan?.why_plan ?? (activePlan?.option === e.headline_plan?.option ? e.why_plan : null);
+        return (
+          activeWhyPlan && (
+            <Section title={activeWhyPlan.title} footer={activeWhyPlan.principle}>
+              <div className="group">
+                {activeWhyPlan.lines.map((line) => (
+                  <div className="row" key={line.category}>
+                    {line.text}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </Section>
-      )}
+            </Section>
+          )
+        );
+      })()}
 
       {whyChoice && whyChoice.lines.length > 0 && (
         <DivergingBars

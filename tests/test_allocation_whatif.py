@@ -146,3 +146,44 @@ def test_a_patch_that_leaves_the_numbers_a_decision_may_hold_is_refused(op: Patc
         apply_allocation_patch(m, [op])
     with pytest.raises(PatchError):
         compare_allocation(m, [op], samples=200, seed=0)
+
+
+def test_lower_too_close_to_zero_point_raises_patch_error() -> None:
+    from quanheng.allocation.curve import curve_params
+
+    d = raw(
+        MONTHLY_NO_CHOICE,
+        total=10500,
+        categories=[
+            {
+                "id": "a",
+                "name": "A",
+                "kind": "flexible",
+                "lower": 10000,
+                "upper": 10832.986,
+                "half": 10408.16,
+            },
+            {"id": "b", "name": "B", "kind": "flexible", "lower": 0, "upper": 5000, "half": 1000},
+        ],
+        weights={"values": {"a": 1, "b": 1}, "certainty": "fixed"},
+    )
+    m = make(d)
+    zero = float(curve_params(10000.0, 10832.986, 10408.16)[3])
+    with pytest.raises(PatchError):
+        compare_allocation(
+            m, [PatchOp(target="categories.a.lower", op="set", value=zero + 1e-15)], samples=200
+        )
+
+
+def test_compare_allocation_with_bounds_override_threads_into_tipping() -> None:
+    d = raw(TWO_HOMES_CHOICE)
+    m = make(d)
+    res = compare_allocation(
+        m,
+        [PatchOp(target="categories.fun.lower", op="set", value=25_000)],
+        samples=200,
+        seed=0,
+        analyses=True,
+    )
+    for tp in res.after.tipping_points:
+        assert tp.flips_at is None or tp.flips_at != tp.current or tp.new_leader is not None

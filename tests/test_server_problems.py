@@ -48,7 +48,6 @@ def test_add_keeps_the_bytes_as_imported_under_the_content_hash(
     assert stored.warnings == []
     path = tmp_path / "problems" / f"{stored.hash}.problem.json"
     assert path.read_bytes() == data
-    assert store.raw(stored.hash) == data
     assert store.get(stored.hash) == stored
 
 
@@ -61,7 +60,7 @@ def test_the_same_content_laid_out_differently_is_one_problem(
     assert (created, created_again) == (True, False)
     assert again == stored
     assert [p.name for p in (tmp_path / "problems").iterdir()] == [f"{stored.hash}.problem.json"]
-    assert store.raw(stored.hash) == first  # the first import is the one kept
+    assert (tmp_path / "problems" / f"{stored.hash}.problem.json").read_bytes() == first
 
 
 def test_same_id_and_version_with_other_content_are_both_kept_and_marked(
@@ -130,8 +129,6 @@ def test_delete_moves_the_file_to_the_trash(
     assert store.list_all() == []
     with pytest.raises(ProblemNotFound):
         store.get(stored.hash)
-    with pytest.raises(ProblemNotFound):
-        store.raw(stored.hash)
     with pytest.raises(ProblemNotFound):
         store.delete(stored.hash)
     trashed = list((tmp_path / "trash" / "problems").glob(f"{stored.hash}-*.problem.json"))
@@ -241,7 +238,7 @@ def test_nothing_but_its_hash_reaches_a_problem(
         trashed=trashed.name.removesuffix(".problem.json"),
         root=tmp_path.as_posix(),
     )
-    for call in (store.get, store.raw, store.delete):
+    for call in (store.get, store.delete):
         with pytest.raises(ProblemNotFound):
             call(name)
     assert files_under(tmp_path) == before  # nothing was moved, nothing was made
@@ -425,7 +422,7 @@ def test_what_cannot_be_opened_cannot_be_deleted_either(
     links = sorted(p.name for p in folder.iterdir() if p.is_symlink())
 
     for name in names:
-        for call in (store.get, store.raw, store.delete):
+        for call in (store.get, store.delete):
             with pytest.raises(ProblemNotFound):
                 call(name)
     assert [s.hash for s in store.list_all()] == [good.hash]

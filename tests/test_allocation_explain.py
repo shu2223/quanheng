@@ -42,7 +42,7 @@ def test_explain_choice_allocation_includes_all_required_sections_and_reminder()
     assert len(sec.other_plans) == 1
     assert "曲线和权重是你的偏好" in txt
     assert "不能每类都取下端或都取上端" in txt
-    assert "再多一元的好处相等" in txt
+    assert "再多一份的好处相等" in txt
     assert "如果选" in txt
     # Threshold safety wording check: intervals never called "保证"
     assert "保证" not in txt

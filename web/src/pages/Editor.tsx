@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { api, ApiFailure, type ProblemFile } from "../api/client";
 import type { AllocationDraft } from "../model/allocation";
-import { forget, reasonInDraft, recall } from "../model/carried";
 import type { Draft } from "../model/draft";
 import { kindOf, resolveKind, specFor } from "../model/registry";
 import type { TimingDraft } from "../model/timing";
@@ -11,7 +10,6 @@ import { Loading, NavBar, Segmented } from "../ui";
 import { zh } from "../zh";
 import { AllocationModelStep } from "./AllocationModelStep";
 import { AllocationResultStep } from "./AllocationResultStep";
-import { CarriedReport } from "./CarriedReport";
 import { DecisionShell, useShell } from "./DecisionShell";
 import { ModelStep } from "./ModelStep";
 import { ResultStep } from "./ResultStep";
@@ -160,9 +158,6 @@ function AllocationEditor(props: { id: string; step: Step }) {
 
 function ChoiceEditor(props: { id: string; step: Step }) {
   const { draft, update, back, status } = useShell<Draft>();
-  // What this decision brought from the last one when it was made, if the person has not
-  // read that yet. It is shown before the decision itself, once.
-  const [carried, setCarried] = useState(() => recall(props.id));
   // The problem file the decision was built from, for the notes its author wrote. Null while
   // it is loading, when the decision has none, and when it could not be had; `problemState`
   // says which, because "not in the library any more" is a claim and must be true.
@@ -188,22 +183,6 @@ function ChoiceEditor(props: { id: string; step: Step }) {
       live = false;
     };
   }, [hash]);
-
-  if (carried) {
-    return (
-      <>
-        <NavBar back={back} />
-        <CarriedReport
-          report={carried}
-          reasonOf={reasonInDraft(draft)}
-          onContinue={() => {
-            forget(props.id);
-            setCarried(null);
-          }}
-        />
-      </>
-    );
-  }
 
   const goto = (step: Step) => go({ page: "decision", id: props.id, step });
   const steps = (

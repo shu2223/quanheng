@@ -1,42 +1,16 @@
-"""What a model's own words may hold, and what numbers a person's words state.
+"""What numbers a person's words state.
 
-Two things live here because the four checks of this layer share them:
-
-- An explanation is the only place where a model's own sentences are shown. They may hold
-  Chinese characters, Chinese punctuation and spaces, and nothing else; no numeral, no word
-  for a quantity, no word for who wins (design 8.4, rules E3 to E6).
-- A change a model translates, and a value it reads from a text, must be a number the
-  person wrote. `stated_in` reads the numbers out of a piece of text, and the two
-  `reads_as_…` functions say whether a value is one of the few fixed readings of them
-  (design 9.4 rule W6, 11.4 rule F3).
+A value a model reads from a text must be a number the person wrote. `stated_in` reads the
+numbers out of a piece of text, and `reads_as_amount` says whether a value is one of the few
+fixed readings of them (design 11.4 rule F3).
 
 Everything here is a list or a table on purpose: the same answer on every Python version.
 """
 
 import math
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
-
-from quanheng import zh as engine_zh
-from quanheng.problem import zh as problem_zh
-
-# ---------- E3: the characters a model's own words may use ----------
-
-# CJK Unified Ideographs and Extension A. Everything a Chinese sentence is written with.
-_HAN = re.compile(r"[一-鿿㐀-䶿]")
-PUNCTUATION = "，。；：、！？“”‘’（）《》—…·"
-_ALLOWED = re.compile(rf"[一-鿿㐀-䶿{re.escape(PUNCTUATION)} ]")
-
-
-def foreign_char(text: str) -> str | None:
-    """The first character that is neither Chinese, nor Chinese punctuation, nor a space."""
-    for char in text:
-        if not _ALLOWED.fullmatch(char):
-            return char
-    return None
-
 
 # ---------- E4: numerals written in Chinese ----------
 
@@ -76,106 +50,43 @@ IDIOMS = (
 )
 
 
-def _without_idioms(text: str) -> str:
+_NUMERAL_CHARS = "".join(sorted(NUMERALS))
+_NOT_NUMERAL_BEFORE = rf"(?<![{_NUMERAL_CHARS}\d])"
+_NOT_NUMERAL_AFTER = rf"(?![{_NUMERAL_CHARS}\d])"
+_IDIOM_EXTRA_GUARDS: dict[str, tuple[str, str]] = {
+    "十分": (r"(?<!满分)(?<!满)", r"(?![钟分])"),
+    "一点": ("", r"(?![钟半])"),
+    "千万": ("", r"(?![元块万美日人次份])"),
+}
+
+
+def _compile_idioms() -> tuple[re.Pattern[str], ...]:
+    patterns: list[re.Pattern[str]] = []
     for word in IDIOMS:
-        text = text.replace(word, " " * len(word))
+        extra_before, extra_after = _IDIOM_EXTRA_GUARDS.get(word, ("", ""))
+        patterns.append(
+            re.compile(
+                f"{_NOT_NUMERAL_BEFORE}{extra_before}{re.escape(word)}{extra_after}{_NOT_NUMERAL_AFTER}"
+            )
+        )
+    return tuple(patterns)
+
+
+_IDIOM_PATTERNS = _compile_idioms()
+
+
+def _without_idioms(text: str) -> str:
+    for pattern in _IDIOM_PATTERNS:
+        text = pattern.sub(lambda m: " " * len(m.group(0)), text)
     return text
-
-
-def numeral_in(text: str) -> str | None:
-    """The first Chinese numeral in the text that is not part of a word that states no number."""
-    for char in _without_idioms(text):
-        if char in NUMERALS:
-            return char
-    return None
-
-
-# ---------- E5, E6: words for a quantity, words for an outcome ----------
-
-QUANTITY_WORDS = (
-    "几乎都",
-    "几成",
-    "成倍",
-    "多数",
-    "少数",
-    "每次",
-    "总是",
-    "从不",
-    "半",
-    "倍",
-    "番",
-)
-
-# Who wins and who loses: only the engine's verdict sentence may say.
-OUTCOME_WORDS = (
-    "占上风",
-    "胜出",
-    "获胜",
-    "领先",
-    "落后",
-    "占优",
-    "更好",
-    "更优",
-    "更差",
-    "更值",
-    "划算",
-    "最好",
-    "最优",
-    "最佳",
-    "首选",
-    "不如",
-    "更强",
-    "优势",
-    "压倒",
-    "淘汰",
-    "赢",
-    "输",
-)
-# Deciding for the person, and vouching for the result.
-ADVICE_WORDS = (
-    *problem_zh.RANKING_WORDS,
-    "该选",
-    "就选",
-    "直接选",
-    "果断选",
-    "我会选",
-    "毫无疑问",
-    "毋庸置疑",
-    "万无一失",
-    "肯定",
-    "必然",
-    "绝对",
-    "稳赢",
-    "必胜",
-    "保证",
-)
-
-
-def _first_of(words: Sequence[str], text: str) -> str | None:
-    # A space is a character a model may write, so "胜 出" must read as "胜出".
-    for candidate in (text, text.replace(" ", "")):
-        found = [(candidate.find(word), word) for word in words if word in candidate]
-        if found:
-            return min(found)[1]
-    return None
-
-
-def quantity_word_in(text: str) -> str | None:
-    """The first word in the text that states a quantity without a numeral."""
-    return _first_of(QUANTITY_WORDS, text)
-
-
-def verdict_word_in(text: str) -> str | None:
-    """The first word that says who wins, how sure that is, or what to choose."""
-    levels = tuple(engine_zh.LEVEL_NAMES.values())
-    return _first_of((*levels, *OUTCOME_WORDS, *ADVICE_WORDS), text)
 
 
 # ---------- W6, F3: the numbers a person wrote ----------
 
 _FULL_WIDTH = str.maketrans("０１２３４５６７８９．，％", "0123456789.,%")
 _CHINESE = "".join(sorted(set(_DIGITS) | set(_UNITS) | set(_BIG)))
-_NUMBER = rf"(?:\d[\d,]*(?:\.\d+)?|[{_CHINESE}]+)"
+_ARABIC = r"(?:(?<![\d,])\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?"
+_NUMBER = rf"(?:{_ARABIC}|[{_CHINESE}]+)"
 # A number, with "百分之" before it or one of % 成 折 倍 after it when it has one.
 _STATED = re.compile(rf"(?P<per>百分之)?\s*(?P<number>{_NUMBER})\s*(?P<mark>[%成折倍])?")
 _DOUBLING = ("翻倍", "翻番", "加倍")
@@ -271,25 +182,12 @@ def _same(a: float, b: float) -> bool:
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
 
 
-def _factors(stated: Stated) -> tuple[float, ...]:
-    n = stated.value
-    if stated.kind == "percent":  # 涨 20%、降 15%、原来的 60%
-        return (1 + n / 100, 1 - n / 100, n / 100)
-    if stated.kind == "tenth":  # 涨两成、降三成
-        return (1 + n / 10, 1 - n / 10, n / 10)
-    if stated.kind == "discount":  # 八折 is 0.8, 八五折 is 0.85
-        return (n / 10 if n < 10 else n / 100,)
-    if stated.kind == "times":  # 两倍 is 2, 涨一倍 is 2 as well
-        return (n, 1 + n)
-    return (n,)
-
-
 _SCALE_UNITS = {"十": 10.0, "百": 100.0, "千": 1_000.0, "万": 10_000.0, "亿": 100_000_000.0}
 _AMOUNT_TABLE = str.maketrans("０１２３４５６７８９．，％－−", "0123456789.,%--")
 # A minus is a sign only when no digit stands right before it: 20-30 is a range.
 _AMOUNT = re.compile(
     r"(?P<neg>(?<![\d.,])(?<![\d.,] )-|负)?\s*(?P<per>百分之)?\s*"
-    rf"(?P<number>\d[\d,]*(?:\.\d+)?|[{_CHINESE}]+)\s*"
+    rf"(?P<number>{_ARABIC}|[{_CHINESE}]+)\s*"
     r"(?:(?P<mark>[%成折倍])|(?P<scale>[十百千万亿]))?"
 )
 
@@ -310,7 +208,7 @@ def _amount_readings(text: str) -> list[tuple[float, bool]]:
     for match in _AMOUNT.finditer(text):
         written = match.group("number")
         digits = written[0].isdigit()
-        if not digits and all(char in _SCALE_UNITS for char in written) and len(written) == 1:
+        if not digits and written in ("百", "千", "万", "亿"):
             continue
         n = float(written.replace(",", "")) if digits else _read_chinese(written)
         negative = match.group("neg") is not None
@@ -330,16 +228,6 @@ def _amount_readings(text: str) -> list[tuple[float, bool]]:
     if "半" in text:
         add(0.5, False)
     return found
-
-
-def reads_as_factor(value: float, said: str) -> bool:
-    """Whether "multiply by `value`" is a reading of a number `said` states.
-
-    Which readings a number has depends on what it was a number of: a percentage reads as
-    that share or as one plus or minus it, a number of 成 as tenths, 折 as the price left,
-    倍 as that many times or that many more, and a bare number only as itself.
-    """
-    return any(r > 0 and _same(value, r) for stated in stated_in(said) for r in _factors(stated))
 
 
 def reads_as_amount(value: float, said: str, *, match_sign: bool = False) -> bool:

@@ -341,3 +341,19 @@ def test_a_previous_draft_too_large_to_send_is_refused() -> None:
         )
     assert caught.value.rule == "R1"
     assert client.calls == []
+
+
+def test_lone_surrogate_in_previous_or_reply_is_rejected_without_unicode_error() -> None:
+    client = _FakeClient([json.dumps(_sample_problem_dict(), ensure_ascii=False)])
+    with pytest.raises(OutputRejected) as caught:
+        draft(
+            client,
+            "租房",
+            previous="\ud800",
+            model_name="gpt-4o",
+            today=_TODAY,
+            suffix=_SUFFIX,
+            deadline=240.0,
+        )
+    assert caught.value.rule == "R2"
+    assert client.calls == []

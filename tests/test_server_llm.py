@@ -139,8 +139,6 @@ def test_unconfigured_refuses_all_four_features_with_409_and_never_calls_client(
     assert client.get("/api/llm/settings").json()["configured"] is False
     for method, path, payload in [
         ("POST", "/api/llm/test", None),
-        ("POST", "/api/llm/explain", {"model": example()}),
-        ("POST", "/api/llm/whatif", {"model": example(), "question": "如果 A 的房租涨 20%"}),
         ("POST", "/api/llm/problem", {"text": "帮我选一个方案"}),
         ("POST", "/api/llm/fill", {"hash": RENT_HASH, "text": "甲和乙两个方案"}),
     ]:
@@ -284,22 +282,6 @@ def test_test_explain_and_whatif_routes(make_client: Any) -> None:
 
     assert client.post("/api/llm/test").json() == {"ok": True}
     assert seen[-1][1] == 30.0
-
-    ex = client.post("/api/llm/explain", json={"model": example(), "samples": 500, "seed": 0})
-    assert ex.status_code == 200
-    assert ex.json()["model"] == "test-model"
-    assert any(seg["kind"] == "fact" for seg in ex.json()["paragraphs"][0])
-
-    wi = client.post(
-        "/api/llm/whatif", json={"model": example(), "question": "如果 A 的房租涨 20%"}
-    )
-    assert wi.status_code == 200
-    assert wi.json()["ops"][0]["op"]["target"] == "scores.a.rent"
-    assert "→" in wi.json()["ops"][0]["text"]
-
-    # Too-long question rejected at validation (422)
-    too_long = client.post("/api/llm/whatif", json={"model": example(), "question": "a" * 301})
-    assert too_long.status_code == 422
 
 
 def test_llm_error_handler_maps_refused_provider_message_without_secret(make_client: Any) -> None:
@@ -473,17 +455,4 @@ def test_end_to_end_with_local_http_provider_draft_import_fill_create_refused_so
         assert len(received) == 3
 
 
-def test_llm_explain_enforces_compute_budget(tmp_path: Path) -> None:
-    app = create_app(Settings(data_dir=tmp_path / "data", token=TOKEN, allowed_origins=ORIGINS))
-    client = TestClient(app, headers={"X-Quanheng-Token": TOKEN, "Origin": BASE}, base_url=BASE)
-    big = example()
-    big["options"] = [{"id": f"o{i}", "name": f"Opt {i}"} for i in range(10)]
-    big["criteria"] = [
-        {"id": f"c{j}", "name": f"Crit {j}", "bad": 0, "good": 10} for j in range(10)
-    ]
-    big["scores"] = {f"o{i}": {f"c{j}": 5 for j in range(10)} for i in range(10)}
-    big["weights"] = {"values": {f"c{j}": 1 for j in range(10)}, "certainty": "medium"}
-    big["constraints"] = []
-    # 10 * 10 * 100_000 = 10_000_000 > MAX_CHOICE_CELL_DRAWS (5_000_000)
-    r = client.post("/api/llm/explain", json={"model": big, "samples": 100_000})
-    assert r.status_code == 400 and r.json()["code"] == "invalid"
+

@@ -57,6 +57,11 @@ test("the first page has a group of problems and a group of decisions", async ()
   expect(within(problems).queryByText("租 A 还是租 B？")).not.toBeInTheDocument();
   expect(within(decisions).getByText("租 A 还是租 B？")).toBeInTheDocument();
   expect(within(problems).queryByText(/资料较早|版本号相同/)).not.toBeInTheDocument();
+  // The three decision cards sit above both the Decisions and Problems sections.
+  const firstCard = screen.getByRole("heading", { name: "几个里面选一个" });
+  expect(firstCard.compareDocumentPosition(decisions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(decisions.compareDocumentPosition(problems) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText(/二选一/)).not.toBeInTheDocument();
 
   await userEvent.click(within(problems).getByText("买哪台二手手机？"));
   expect(window.location.hash).toBe(`#/p/${"b".repeat(64)}`);

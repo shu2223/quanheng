@@ -90,15 +90,16 @@ OTHER_OPTION_INFEASIBLE = (
 
 # ---- 为什么（7.3） ----
 WHY_PLAN_TITLE = "为什么这样分（按中心值计算）"
-WHY_PLAN_PRINCIPLE = "在中间的几类，再多一元的好处相等：从哪一类挪一元到另一类，都不会更好"
+WHY_PLAN_TITLE_FOR_OPTION = "选 {option} 时，为什么这样分（按中心值计算）"
+WHY_PLAN_PRINCIPLE = "在中间的几类，再多一份的好处相等：从哪一类挪一份到另一类，都不会更好"
 WHY_INTERIOR = "“{name}”{amount}：在上下限之间"
 WHY_AT_LOWER = (
-    "“{name}”{amount}：顶着下限。再多一元的好处只有中间各类的 {ratio} 倍，"
+    "“{name}”{amount}：顶着下限。再多一份的好处只有中间各类的 {ratio} 倍，"
     "按曲线它该更少，是下限托着"
 )
 WHY_AT_LOWER_ALL_FIXED = "“{name}”{amount}：顶着下限"
 WHY_AT_UPPER = (
-    "“{name}”{amount}：顶着上限。再多一元的好处是中间各类的 {ratio} 倍，放宽这个上限最有用"
+    "“{name}”{amount}：顶着上限。再多一份的好处是中间各类的 {ratio} 倍，放宽这个上限最有用"
 )
 WHY_AT_UPPER_SURPLUS = "“{name}”{amount}：顶着上限，各类都已到上限"
 WHY_CHOICE_TITLE = "为什么是 {winner}（按中心值计算，{winner} 相对 {other} 的各项差别）"
@@ -147,12 +148,14 @@ EXTRAPOLATED = (
 
 # ---- 假设（7.7） ----
 ASSUMPTION_LOG_CURVE = (
-    "每个可调类别的好处按对数曲线计算：给得越多，再多一元的好处越小；曲线的弯度由你给的半程点决定"
+    "每个可调类别的好处按对数曲线计算：给得越多，再多一份的好处越小；曲线的弯度由你给的半程点决定"
 )
 ASSUMPTION_ADDITIVE = "总的好处是各类好处按权重相加，类别之间互不影响"
 ASSUMPTION_SUBJECTIVE = "半程点和权重是你的偏好，不是事实"
 ASSUMPTION_FIXED_CATEGORIES = "固定类别只从总量里扣掉，不计好处"
-ASSUMPTION_CHOICE_VALUE = "候选本身的好处按你打的分线性计入；花在随候选而定的类别上的钱本身不算好处"
+ASSUMPTION_CHOICE_VALUE = (
+    "候选本身的好处按你打的分线性计入；花在随候选而定的类别上的消耗本身不算好处"
+)
 
 # ---- 假设追问（第 8 节） ----
 PATCH_NO_SUCH_TARGET = "目标不存在: {target}"

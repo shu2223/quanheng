@@ -190,14 +190,6 @@ class ProblemStore:
             raise ProblemNotFound
         return stored
 
-    def raw(self, problem_hash: str) -> bytes:
-        """The bytes as they were imported."""
-        self.get(problem_hash)  # only what `get` would return can be fetched
-        found = _read_regular(self._path(problem_hash))
-        if found is None:
-            raise ProblemNotFound
-        return found[0]
-
     def delete(self, problem_hash: str) -> None:
         """Move the file to ``trash/problems/`` rather than deleting it.
 

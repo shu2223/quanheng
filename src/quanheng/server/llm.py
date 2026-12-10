@@ -6,32 +6,24 @@ from datetime import date
 
 from fastapi import APIRouter, Request, Response
 
-from quanheng.choice.explain import explain_sections
-from quanheng.choice.solve import solve_choice
 from quanheng.llm.chat import ChatClient, Message
 from quanheng.llm.draft import draft as run_draft
-from quanheng.llm.explain import explain as run_explain
 from quanheng.llm.fill import fill as run_fill
 from quanheng.llm.settings import LlmConfig, SettingsProblem, SettingsStore, SettingsView
-from quanheng.llm.translate import translate as run_translate
 from quanheng.llm.zh import transport as transport_zh
-from quanheng.server.common import ERRORS, Refused, invalid, within_budget
+from quanheng.server.common import ERRORS, Refused, invalid
 from quanheng.server.problem_routes import problem_check_of
 from quanheng.server.problems import ProblemStore
 from quanheng.server.schemas import (
     ApiError,
     Issue,
-    LlmExplainResponse,
     LlmFillRequest,
     LlmFillResponse,
     LlmProblemRequest,
     LlmProblemResponse,
     LlmSettings,
     LlmTestOk,
-    LlmWhatIfRequest,
-    LlmWhatIfResponse,
     PutLlmSettings,
-    SolveRequest,
 )
 
 router = APIRouter(prefix="/api/llm", responses=ERRORS)
@@ -106,25 +98,6 @@ def test_connection(request: Request) -> LlmTestOk:
         [Message(role="user", content=transport_zh.TEST_PROMPT)], deadline=_TEST_DEADLINE
     )
     return LlmTestOk()
-
-
-@router.post("/explain")
-def explain(request: Request, body: SolveRequest) -> LlmExplainResponse:
-    within_budget(body.model, body.samples)
-    cfg, client = _client(request)
-    result = solve_choice(body.model, samples=body.samples, seed=body.seed)
-    explanation = explain_sections(body.model, result)
-    paragraphs = run_explain(client, body.model, result, explanation, budget=_TASK_BUDGET)
-    return LlmExplainResponse(paragraphs=paragraphs, model=cfg.model)
-
-
-@router.post("/whatif")
-def whatif(request: Request, body: LlmWhatIfRequest) -> LlmWhatIfResponse:
-    _, client = _client(request)
-    if not body.question.strip():
-        raise invalid(transport_zh.WHATIF_QUESTION_BLANK)
-    ops = run_translate(client, body.model, body.question, budget=_TASK_BUDGET)
-    return LlmWhatIfResponse(ops=ops)
 
 
 @router.post("/problem")

@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
-import { reasonInProblem, remember } from "../model/carried";
 import { fmtDayTime } from "../model/format";
 import {
   clearDescription,
@@ -16,8 +15,35 @@ import { OPTION_LIMITS, optionNames } from "../model/problem";
 import { go } from "../router";
 import { Loading, NavBar, PageTitle, Section, Switch } from "../ui";
 import { zh } from "../zh";
-import { CarriedLines } from "./CarriedReport";
 import { Captioned, Prose } from "./problemParts";
+
+type ReasonOf = (target: string) => string | null;
+
+function reasonInProblem(problem: S["ProblemFile"]): ReasonOf {
+  return (target) => {
+    const match = /^criteria\.([^.]+)\.(bad|good)$/.exec(target);
+    if (!match) return null;
+    const criterion = problem.criteria.find((c) => c.id === match[1]);
+    return criterion && criterion.input.type === "number" ? criterion.input[match[2] as "bad" | "good"].basis.reason : null;
+  };
+}
+
+function CarriedLines(props: { items: S["Carried"][]; reasonOf: ReasonOf; empty?: string }) {
+  return (
+    <ul className="group lines">
+      {props.items.length === 0 && props.empty && <li className="row row-secondary">{props.empty}</li>}
+      {props.items.map((item) => {
+        const reason = item.carried ? props.reasonOf(item.target) : null;
+        return (
+          <li className="row-block" key={item.target} data-target={item.target}>
+            <div className="line-text carried-line">{item.text}</div>
+            {reason && <div className="row-secondary row-gap">{zh.carriedReason(reason)}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** A saved decision as the form names it, and as the request to carry over from it does. */
 type Named = { id: string; updated_at: string };
@@ -163,12 +189,6 @@ export function NewFromProblem(props: { hash: string }) {
             })
           : await api.newFromProblem(props.hash, names, carryArg);
       clearDescription(props.hash);
-      // The list of what was carried is kept for the decision's own page, which shows it
-      // before anything else. Someone who has gone elsewhere meanwhile is not pulled back:
-      // they find the decision in the list, and the list of what it carried when they open it.
-      if (decision.carried_from) {
-        remember(decision.id, { from: decision.carried_from, items: decision.carried });
-      }
       if (here.current) go({ page: "decision", id: decision.id, step: "model" });
     } catch (e) {
       if (!here.current) return;

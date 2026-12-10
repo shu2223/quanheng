@@ -9,7 +9,8 @@ import type { DraftValue, Issue, Kind, Num, Source } from "./draft";
 import { fmtRate } from "./format";
 
 export const TIMING_SCHEMA_VERSION = 1;
-export const PROBABILITY_SUM_TOLERANCE = 1e-12;
+export const PROBABILITY_SUM_TOLERANCE = 1e-9;
+const MAX_ABS_NUMBER = 1e15;
 
 /** A number of a timing decision: like a cell of a choice, but it never holds a level. */
 export interface TimingQuantity {
@@ -74,7 +75,7 @@ function isRecord(x: unknown): x is Record<string, unknown> {
 }
 
 function num(x: unknown): Num {
-  return typeof x === "number" && Number.isFinite(x) ? x : null;
+  return typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= MAX_ABS_NUMBER ? x : null;
 }
 
 function str(x: unknown, fallback = ""): string {

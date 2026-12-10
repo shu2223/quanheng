@@ -50,6 +50,18 @@ def curve_utility(amount: Any, curve_lower: Any, d: Any, ln1pa: Any) -> Any:
     Valid for any ``amount > curve_lower - d`` (including what-if extrapolation outside the
     original ``[curve_lower, curve_upper]``).
     """
+    zero = curve_lower - d
+    if (
+        isinstance(amount, np.ndarray)
+        or isinstance(curve_lower, np.ndarray)
+        or isinstance(d, np.ndarray)
+    ):
+        below = amount < curve_lower
+        safe_above = np.where(below, 0.0, (amount - curve_lower) / d)
+        safe_below = np.where(below, (amount - zero) / d, 1.0)
+        return np.where(below, np.log(safe_below), np.log1p(safe_above)) / ln1pa
+    if amount < curve_lower:
+        return np.log((amount - zero) / d) / ln1pa
     return np.log1p((amount - curve_lower) / d) / ln1pa
 
 
@@ -161,15 +173,16 @@ def _solve_chunk(
         # Sum(pts): total allocation at each breakpoint mu.
         pts_finite = np.isfinite(pts)[:, :, None]
         pts_val = np.where(pts_finite, pts[:, :, None], 0.0)
-        delta = np.where(
-            pos_m[:, None, :],
-            np.where(
-                pts_finite,
-                np.clip(c_m[:, None, :] * pts_val - d_m[:, None, :], 0.0, span_m[:, None, :]),
-                span_m[:, None, :],
-            ),
-            0.0,
-        )
+        with np.errstate(over="ignore"):
+            delta = np.where(
+                pos_m[:, None, :],
+                np.where(
+                    pts_finite,
+                    np.clip(c_m[:, None, :] * pts_val - d_m[:, None, :], 0.0, span_m[:, None, :]),
+                    span_m[:, None, :],
+                ),
+                0.0,
+            )
         sums = lo_m.sum(axis=1)[:, None] + delta.sum(axis=2)
 
         idx = np.clip((sums <= r_m[:, None]).sum(axis=1) - 1, 0, 2 * k - 2)
@@ -179,7 +192,9 @@ def _solve_chunk(
 
         # Test midpoint of the active breakpoint interval [mu_a, mu_b] to classify every category.
         valid_interval = np.isfinite(mu_b) & (mu_b > mu_a)
-        mu_mid = np.where(valid_interval, 0.5 * (mu_a + mu_b), mu_a)[:, None]
+        with np.errstate(over="ignore"):
+            mu_mid_1d = np.where(valid_interval, 0.5 * mu_a + 0.5 * mu_b, mu_a)
+        mu_mid = mu_mid_1d[:, None]
         is_lo = (~pos_m) | (mu_lo >= mu_mid)
         is_hi = pos_m & (mu_hi <= mu_mid)
         is_mid = (~is_lo) & (~is_hi)
@@ -190,9 +205,12 @@ def _solve_chunk(
             + ((lo_m - d_m) * is_mid).sum(axis=1)
         )
         slope = (c_m * is_mid).sum(axis=1)
-        mu = np.where(slope > 0.0, (r_m - fixed_sum) / np.where(slope > 0.0, slope, 1.0), mu_a)
+        with np.errstate(over="ignore", invalid="ignore"):
+            mu = np.where(slope > 0.0, (r_m - fixed_sum) / np.where(slope > 0.0, slope, 1.0), mu_a)
+        overflowed = overflowed | (~np.isfinite(mu)) | (~np.isfinite(mu_mid_1d))
 
-        alloc = lo_m + np.where(pos_m, np.clip(c_m * mu[:, None] - d_m, 0.0, span_m), 0.0)
+        with np.errstate(over="ignore"):
+            alloc = lo_m + np.where(pos_m, np.clip(c_m * mu[:, None] - d_m, 0.0, span_m), 0.0)
         level = np.where(mu > 0.0, 1.0 / mu, 0.0)
         for row in np.flatnonzero(overflowed):
             alloc[row], level[row] = _solve_row_in_logs(

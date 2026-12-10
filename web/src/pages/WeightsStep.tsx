@@ -166,6 +166,8 @@ function WeightsPanel(props: {
   singleNote?: string;
   emptyNote?: string;
   blocked: number;
+  modelBlocked: number;
+  weightError: string | null;
   blockedText: string | null;
   setWeights: (patch: Partial<WeightsViewValue>, rawUpdate?: boolean) => void;
   next: () => void;
@@ -338,10 +340,16 @@ function WeightsPanel(props: {
         />
       </Section>
 
+      {props.weightError && (
+        <div className="banner banner-red" role="alert">
+          {props.weightError}
+        </div>
+      )}
+
       <div className="action-bar">
         <span className="action-bar-note">{props.blockedText}</span>
         <div className="btn-row">
-          {props.blocked > 0 && (
+          {props.modelBlocked > 0 && (
             <button type="button" className="btn btn-tinted" onClick={props.back}>
               {zh.editModel}
             </button>
@@ -363,10 +371,13 @@ export function WeightsStep(props: { draft: Draft; update: ChoiceUpdate; next: (
     swing: swing(c),
   }));
   const unconf = unconfirmed(draft);
-  const iss = issues(draft);
-  const blocked = unconf.length + iss.length;
+  const allIssues = issues(draft);
+  const weightIssues = allIssues.filter((i) => i.path === "weights" || i.path.startsWith("weights."));
+  const modelIssues = allIssues.filter((i) => i.path !== "weights" && !i.path.startsWith("weights."));
+  const modelBlocked = unconf.length + modelIssues.length;
+  const blocked = unconf.length + allIssues.length;
   const blockedText =
-    unconf.length > 0 ? waitingText(unconf) : iss.length > 0 ? zh.problemsBlock(iss.length) : null;
+    unconf.length > 0 ? waitingText(unconf) : modelIssues.length > 0 ? zh.problemsBlock(modelIssues.length) : null;
   return (
     <WeightsPanel
       items={items}
@@ -376,6 +387,8 @@ export function WeightsStep(props: { draft: Draft; update: ChoiceUpdate; next: (
       emptyNote={zh.noCriteriaYet}
       singleNote={zh.singleCriterion}
       blocked={blocked}
+      modelBlocked={modelBlocked}
+      weightError={weightIssues[0]?.message ?? null}
       blockedText={blockedText}
       setWeights={(patch, rawUpdate) =>
         update((d) =>
@@ -416,13 +429,16 @@ export function AllocationWeightsStep(props: {
     });
   }
   const unconf = allocationUnconfirmed(draft);
-  const iss = allocationIssues(draft);
-  const blocked = unconf.length + iss.length;
+  const allIssues = allocationIssues(draft);
+  const weightIssues = allIssues.filter((i) => i.path === "weights" || i.path.startsWith("weights."));
+  const modelIssues = allIssues.filter((i) => i.path !== "weights" && !i.path.startsWith("weights."));
+  const modelBlocked = unconf.length + modelIssues.length;
+  const blocked = unconf.length + allIssues.length;
   const blockedText =
     unconf.length > 0
       ? zh.allocation.unconfirmedBlock(unconf.length)
-      : iss.length > 0
-        ? zh.allocation.problemsBlock(iss.length)
+      : modelIssues.length > 0
+        ? zh.allocation.problemsSummary(modelIssues.length)
         : null;
   return (
     <WeightsPanel
@@ -431,6 +447,8 @@ export function AllocationWeightsStep(props: {
       share={normalizedShares(items, draft.weights.values)}
       lead={zh.allocation.weightsLead}
       blocked={blocked}
+      modelBlocked={modelBlocked}
+      weightError={weightIssues[0]?.message ?? null}
       blockedText={blockedText}
       setWeights={(patch, rawUpdate) =>
         update((d) => ({

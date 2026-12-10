@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
 
-const AUTO_EXPLAIN_KEY = "quanheng.llm.autoExplain";
 const DESCRIPTION_PREFIX = "quanheng.llm.description.";
 
 export const UNCONFIGURED_LLM: S["LlmSettings"] = {
@@ -45,23 +44,6 @@ export function rejectedReason(e: unknown): string | null {
 export function failureWithReason(e: unknown): string {
   const reason = rejectedReason(e);
   return reason ? `${failureText(e)}（${reason}）` : failureText(e);
-}
-
-export function getAutoExplain(): boolean {
-  try {
-    return window.localStorage.getItem(AUTO_EXPLAIN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function setAutoExplain(on: boolean): void {
-  try {
-    if (on) window.localStorage.setItem(AUTO_EXPLAIN_KEY, "1");
-    else window.localStorage.removeItem(AUTO_EXPLAIN_KEY);
-  } catch {
-    // Storage unavailable (private browsing or disabled): ignore.
-  }
 }
 
 export function saveDescription(hash: string, text: string): void {

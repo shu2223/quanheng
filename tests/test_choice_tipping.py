@@ -161,3 +161,31 @@ def test_a_threshold_outside_the_reference_values_is_found():
     tp = by_target(solve_choice(m))["scores.a.rent"]
     assert tp.flips_at == pytest.approx(95000, abs=1.0)
     assert tp.new_leader is None
+
+
+def test_non_level_numeric_cell_on_levels_criterion_expands_to_bounds() -> None:
+    m = ChoiceModel.model_validate(
+        {
+            "schema_version": 2,
+            "title": "t",
+            "options": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}],
+            "criteria": [
+                {
+                    "id": "grade",
+                    "name": "档次",
+                    "bad": 0,
+                    "good": 10,
+                    "level_order": {"origin": "user"},
+                    "levels": [
+                        {"id": "low", "label": "低", "score": 0},
+                        {"id": "high", "label": "高", "score": 10},
+                    ],
+                }
+            ],
+            "scores": {"a": {"grade": [-5, 15]}, "b": {"grade": 12}},
+            "weights": {"values": {"grade": 1}, "certainty": "fixed"},
+        }
+    )
+    tp = by_target(solve_choice(m))["scores.a.grade"]
+    assert tp.flips_at == pytest.approx(12.0, abs=0.5)
+    assert tp.within_stated_range is True

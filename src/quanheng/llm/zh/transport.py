@@ -74,5 +74,4 @@ SETTINGS_API_KEY_BAD_CHARS = "密钥只能包含可打印的 ASCII 字符，不�
 
 SETTINGS_FILE_UNREADABLE = "数据目录里的 llm.json 读不了。"
 SETTINGS_FILE_CORRUPT = "数据目录里的 llm.json 格式不对。"
-WHATIF_QUESTION_BLANK = "请先写一句假设的问题。"
 TEXT_BLANK = "请先输入描述。"

@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { api } from "../api/client";
 import type { Issue } from "../model/draft";
+import type { ModelCodec } from "../model/registry";
 import { go } from "../router";
 import { NavBar, PageTitle, saveBlob, useTabTitle } from "../ui";
 import { zh } from "../zh";
@@ -13,19 +14,6 @@ export type SaveState = "saved" | "saving" | "error";
 
 const SAVE_DELAY_MS = 500;
 const RETRY_MS = 3000; // a save that failed is tried again after this, until one succeeds
-
-/** What a kind of decision says about its own file. */
-export interface EditorCodec<T> {
-  /** Why the file is not opened because it is from a newer version; null when it is not. */
-  tooNew: (raw: unknown) => string | null;
-  /** The places the interface cannot read faithfully. Such a file is not opened at all. */
-  damage: (raw: unknown) => Issue[];
-  /** The draft of a file that passed both checks. */
-  read: (raw: unknown) => T;
-  /** The file a draft is saved and exported as. */
-  write: (draft: T) => unknown;
-  titleOf: (draft: T) => string;
-}
 
 export type Update<T> = (change: (d: T) => T) => void;
 
@@ -54,7 +42,7 @@ export function DecisionShell<T>(props: {
   /** What the page shows now; when it changes the page starts at the top. */
   stepKey: string;
   raw: unknown;
-  codec: EditorCodec<T>;
+  codec: ModelCodec<T>;
   children: ReactNode;
 }) {
   const { id, codec } = props;

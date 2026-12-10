@@ -437,7 +437,9 @@ def solve_allocation(
     infos = []
     if result.verdict.choice is not None and result.verdict.choice.winner is not None:
         winner = result.verdict.choice.winner
-        tips = tipping_points(model, draws, winner, base_ev=ev)
+        tips = tipping_points(
+            model, draws, winner, base_ev=ev, bounds_override=bounds_override
+        )
         infos = choice_info_values(model, draws, ev, winner)
     no_headline = (
         result.verdict.choice is not None and result.verdict.choice.level == "none_feasible"

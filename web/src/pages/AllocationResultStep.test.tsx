@@ -153,3 +153,14 @@ test("when the top two candidates cannot be compared line by line, what the engi
   expect(await screen.findByText("为什么是 公寓 B")).toBeInTheDocument();
   expect(screen.getByText("按中心值，公寓 A 的下限不够分")).toBeInTheDocument();
 });
+
+test("switching candidates updates the why_plan explanation to the selected candidate", async () => {
+  const ans = JSON.parse(JSON.stringify(budgetAns)) as S["AllocationSolveResponse"];
+  const runnerUpPlan = ans.explanation.other_plans![0]!;
+  const runnerUp = runnerUpPlan.option_name!;
+  vi.spyOn(api, "allocationSolve").mockResolvedValue(ans);
+  render(<AllocationResultStep draft={normalizeAllocation(budgetExample)} edit={() => {}} />);
+  expect(await screen.findByText(ans.explanation.why_plan!.title)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: `选 ${runnerUp}` }));
+  expect(screen.getByText(runnerUpPlan.why_plan!.title)).toBeInTheDocument();
+});

@@ -492,3 +492,12 @@ def test_a_key_too_short_to_match_in_pieces_is_masked_where_it_stands_whole() ->
     assert _scrub_key('{"key": "sk"}', "sk") == '{"key": ***}'
     assert _scrub_key("nothing here", "sk") == "nothing here"
     assert _scrub_key("Bearer x", "") == "Bearer x"
+
+
+def test_lone_surrogate_in_completion_raises_bad_answer() -> None:
+    from quanheng.llm.client import _parse_completion
+
+    raw = b'{"choices": [{"message": {"content": "\\ud800"}}]}'
+    with pytest.raises(BadAnswer) as exc:
+        _parse_completion(raw)
+    assert exc.value.what == zh.BAD_ANSWER_NOT_JSON

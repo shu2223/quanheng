@@ -128,104 +128,70 @@ export function Home() {
         {!loaded && !error && <Loading />}
         {loaded && (
           <div className="fade-in">
-            <Section title={zh.problemsTitle} lead={zh.problemsLead}>
-              <div className="btn-row section-actions">
-                <button type="button" className="btn btn-tinted" onClick={() => go({ page: "import" })}>
-                  {zh.importProblem}
-                </button>
-                {llm.configured && (
-                  <button type="button" className="btn btn-tinted" onClick={() => go({ page: "describe" })}>
-                    {zh.describeDecision}
-                  </button>
-                )}
-                <button type="button" className="btn btn-plain" onClick={() => void downloadKit(toast)}>
-                  {zh.downloadKit}
-                </button>
-              </div>
-              {loaded.problems.length === 0 ? (
-                <div className="group">
-                  <div className="row-block">
-                    <strong>{zh.noProblemsTitle}</strong>
-                    <div className="row-secondary row-gap">{zh.noProblemsBody}</div>
-                  </div>
+            <div className="home-cards">
+              <section className="home-card" aria-labelledby="card-choice">
+                <div>
+                  <h3 className="home-card-title" id="card-choice">
+                    {zh.timing.choiceCardTitle}
+                  </h3>
+                  <p className="home-card-lead">{zh.timing.choiceCardLead}</p>
                 </div>
-              ) : (
-                <ul className="group lines">
-                  {loaded.problems.map((p) => (
-                    <ProblemRow
-                      key={p.hash}
-                      problem={p}
-                      today={now}
-                      showId={loaded.problems.some((q) => q.hash !== p.hash && q.title === p.title)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </Section>
+                <div className="btn-row">
+                  <button type="button" className="btn" onClick={() => open(specFor("choice").blank())}>
+                    {zh.timing.newChoice}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-tinted"
+                    onClick={() => api.example().then(open, () => toast(zh.networkError))}
+                  >
+                    {zh.timing.choiceExample}
+                  </button>
+                </div>
+              </section>
+              <section className="home-card" aria-labelledby="card-timing">
+                <div>
+                  <h3 className="home-card-title" id="card-timing">
+                    {zh.timing.timingCardTitle}
+                  </h3>
+                  <p className="home-card-lead">{zh.timing.timingCardLead}</p>
+                </div>
+                <div className="btn-row">
+                  <button type="button" className="btn" onClick={() => open(specFor("timing").blank())}>
+                    {zh.timing.newTiming}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-tinted"
+                    onClick={() => api.timingExample().then(open, () => toast(zh.networkError))}
+                  >
+                    {zh.timing.timingExample}
+                  </button>
+                </div>
+              </section>
+              <section className="home-card" aria-labelledby="card-allocation">
+                <div>
+                  <h3 className="home-card-title" id="card-allocation">
+                    {zh.allocation.cardTitle}
+                  </h3>
+                  <p className="home-card-lead">{zh.allocation.cardLead}</p>
+                </div>
+                <div className="btn-row">
+                  <button type="button" className="btn" onClick={() => open(specFor("allocation").blank())}>
+                    {zh.allocation.newAllocation}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-tinted"
+                    onClick={() => api.allocationExample().then(open, () => toast(zh.networkError))}
+                  >
+                    {zh.allocation.allocationExample}
+                  </button>
+                </div>
+              </section>
+            </div>
 
             <Section title={zh.decisionsTitle}>
-              <div className="home-cards">
-                <section className="home-card" aria-labelledby="card-choice">
-                  <div>
-                    <h3 className="home-card-title" id="card-choice">
-                      {zh.timing.choiceCardTitle}
-                    </h3>
-                    <p className="home-card-lead">{zh.timing.choiceCardLead}</p>
-                  </div>
-                  <div className="btn-row">
-                    <button type="button" className="btn" onClick={() => open(specFor("choice").blank())}>
-                      {zh.timing.newChoice}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-tinted"
-                      onClick={() => api.example().then(open, () => toast(zh.networkError))}
-                    >
-                      {zh.timing.choiceExample}
-                    </button>
-                  </div>
-                </section>
-                <section className="home-card" aria-labelledby="card-timing">
-                  <div>
-                    <h3 className="home-card-title" id="card-timing">
-                      {zh.timing.timingCardTitle}
-                    </h3>
-                    <p className="home-card-lead">{zh.timing.timingCardLead}</p>
-                  </div>
-                  <div className="btn-row">
-                    <button type="button" className="btn" onClick={() => open(specFor("timing").blank())}>
-                      {zh.timing.newTiming}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-tinted"
-                      onClick={() => api.timingExample().then(open, () => toast(zh.networkError))}
-                    >
-                      {zh.timing.timingExample}
-                    </button>
-                  </div>
-                </section>
-                <section className="home-card" aria-labelledby="card-allocation">
-                  <div>
-                    <h3 className="home-card-title" id="card-allocation">
-                      {zh.allocation.cardTitle}
-                    </h3>
-                    <p className="home-card-lead">{zh.allocation.cardLead}</p>
-                  </div>
-                  <div className="btn-row">
-                    <button type="button" className="btn" onClick={() => open(specFor("allocation").blank())}>
-                      {zh.allocation.newAllocation}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-tinted"
-                      onClick={() => api.allocationExample().then(open, () => toast(zh.networkError))}
-                    >
-                      {zh.allocation.allocationExample}
-                    </button>
-                  </div>
-                </section>
-              </div>
               <div className="btn-row section-actions">
                 <button type="button" className="btn btn-plain" onClick={() => fileInput.current?.click()}>
                   {zh.importFile}
@@ -310,6 +276,41 @@ export function Home() {
                   </button>
                 </li>
               </ul>
+            </Section>
+
+            <Section title={zh.problemsTitle} lead={zh.problemsLead}>
+              <div className="btn-row section-actions">
+                <button type="button" className="btn btn-tinted" onClick={() => go({ page: "import" })}>
+                  {zh.importProblem}
+                </button>
+                {llm.configured && (
+                  <button type="button" className="btn btn-tinted" onClick={() => go({ page: "describe" })}>
+                    {zh.describeDecision}
+                  </button>
+                )}
+                <button type="button" className="btn btn-plain" onClick={() => void downloadKit(toast)}>
+                  {zh.downloadKit}
+                </button>
+              </div>
+              {loaded.problems.length === 0 ? (
+                <div className="group">
+                  <div className="row-block">
+                    <strong>{zh.noProblemsTitle}</strong>
+                    <div className="row-secondary row-gap">{zh.noProblemsBody}</div>
+                  </div>
+                </div>
+              ) : (
+                <ul className="group lines">
+                  {loaded.problems.map((p) => (
+                    <ProblemRow
+                      key={p.hash}
+                      problem={p}
+                      today={now}
+                      showId={loaded.problems.some((q) => q.hash !== p.hash && q.title === p.title)}
+                    />
+                  ))}
+                </ul>
+              )}
             </Section>
           </div>
         )}

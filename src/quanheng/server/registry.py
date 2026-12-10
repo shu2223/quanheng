@@ -97,14 +97,9 @@ def spec_for(kind: DecisionKind) -> ModelSpec:
     return MODEL_REGISTRY[kind]
 
 
-def validate_decision(model: dict[str, Any]) -> tuple[list[Issue], list[str]]:
-    """Validate a decision object using the spec for its kind."""
-    return spec_for(decision_kind(model)).validate(model)
-
-
 def check_decision(model: dict[str, Any]) -> list[Issue]:
     """What is wrong with a saved decision, by the rules of its own kind."""
-    issues, _ = validate_decision(model)
+    issues, _ = spec_for(decision_kind(model)).validate(model)
     return issues
 
 

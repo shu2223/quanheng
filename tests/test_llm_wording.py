@@ -1,204 +1,9 @@
 import pytest
 
 from quanheng.llm import wording
-from quanheng.llm.wording import (
-    foreign_char,
-    numbers_in,
-    numeral_in,
-    quantity_word_in,
-    reads_as_amount,
-    reads_as_factor,
-    verdict_word_in,
-)
+from quanheng.llm.wording import numbers_in, reads_as_amount
 
-# ---------- E3: the characters a model's own words may use ----------
-
-
-def test_chinese_and_its_punctuation_and_spaces_are_all_a_model_may_write() -> None:
-    assert (
-        foreign_char("主要的原因是通勤，而房租抵消了其中的大部分；（见上）“这样”——好吗？") is None
-    )
-    assert foreign_char(" 和 ") is None
-
-
-@pytest.mark.parametrize(
-    ("text", "char"),
-    [
-        ("胜出率是 84", "8"),
-        ("胜出率是８４", "８"),  # full-width digits
-        ("大约 ninety percent", "n"),
-        ("第Ⅳ项", "Ⅳ"),
-        ("第④项", "④"),
-        ("八成﹪", "﹪"),
-        ("九成%", "%"),
-        ("万分之‱", "‱"),
-        ("见 http", "h"),
-        ("<b>", "<"),
-        ("占位符 {", "{"),
-        ("一行\n两行", "\n"),
-        ("㏨", "㏨"),  # a telegraph symbol for a day of the month
-        ("好‮", "‮"),  # a bidirectional override
-        ("１", "１"),
-        ("½", "½"),
-        ("a", "a"),
-        ("=", "="),
-    ],
-)
-def test_anything_else_is_foreign(text: str, char: str) -> None:
-    assert foreign_char(text) == char
-
-
-# ---------- E4: numerals written in Chinese ----------
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "八成的情况",
-        "十次里有九次",
-        "两个候选",
-        "三条准则",
-        "涨了两倍",
-        "百分之八十",
-        "三十五",
-        "九割",
-        "玖成",
-        "廿",
-        "兩倍",
-        "萬",
-        "第一",
-        "七比三",
-        "〇",
-    ],
-)
-def test_a_chinese_numeral_is_found(text: str) -> None:
-    assert numeral_in(text) is not None
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "有一些差别",
-        "看一下",
-        "和上面一样",
-        "一起看",
-        "一直如此",
-        "不一定",
-        "一般来说",
-        "一旦确认",
-        "一方面",
-        "另一边",
-        "差一点",
-        "统一的口径",
-        "唯一的区别",
-        "同一条准则",
-        "进一步确认",
-        "原因之一",
-        "万一出错",
-        "千万留意",
-        "没有数字的一句话".replace("一句话", "句子"),
-    ],
-)
-def test_words_that_hold_a_numeral_and_state_no_number_pass(text: str) -> None:
-    assert numeral_in(text) is None
-
-
-def test_a_numeral_beside_such_a_word_is_still_found() -> None:
-    assert numeral_in("一定有八成") == "八"
-    assert numeral_in("万一有两个") == "两"
-
-
-# ---------- E5, E6 ----------
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "减半",
-        "一半",
-        "成倍增长",
-        "翻番",
-        "几成把握",
-        "多数情况下",
-        "少数情况",
-        "每次都",
-        "总是",
-        "从不",
-        "几乎都",
-    ],
-)
-def test_words_for_a_quantity_are_found(text: str) -> None:
-    assert quantity_word_in(text) is not None
-
-
-def test_ordinary_words_are_not_quantities() -> None:
-    assert quantity_word_in("主要的原因是通勤，房租抵消了其中的大部分") is None
-    assert quantity_word_in("这项成立，已经完成") is None  # 成 alone is no quantity
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "明确",
-        "倾向于",
-        "难分高下",
-        "胜出",
-        "获胜",
-        "赢了",
-        "会输",
-        "领先",
-        "落后",
-        "占优",
-        "占上风",
-        "更好",
-        "更优",
-        "更差",
-        "更值",
-        "划算",
-        "最好",
-        "最优",
-        "最佳",
-        "首选",
-        "不如另一个",
-        "应该选",
-        "该选",
-        "就选它",
-        "我会选",
-        "建议选",
-        "推荐选",
-        "最重要",
-        "肯定",
-        "必然",
-        "绝对",
-        "毫无疑问",
-        "毋庸置疑",
-        "稳赢",
-        "必胜",
-        "保证",
-        "万无一失",
-    ],
-)
-def test_words_for_who_wins_and_what_to_choose_are_found(text: str) -> None:
-    assert verdict_word_in(text) is not None
-
-
-def test_connecting_words_are_not_verdicts() -> None:
-    assert verdict_word_in("主要的原因是通勤，而房租抵消了其中的大部分，所以值得先核对这项") is None
-    assert verdict_word_in("候选之间的差别来自这里") is None  # 选 alone is no advice
-
-
-def test_a_space_does_not_hide_a_word() -> None:
-    assert quantity_word_in("多 数情况") == "多数"
-    assert verdict_word_in("最终胜 出") == "胜出"
-    assert verdict_word_in("建 议 选它") == "建议选"
-    assert verdict_word_in("主要的原因是 通勤，所以值得先核对这项") is None
-
-
-def test_the_first_word_in_the_text_is_the_one_reported() -> None:
-    assert verdict_word_in("先说领先，再说胜出") == "领先"
-
-
-# ---------- W6, F3: the numbers a person wrote ----------
+# ---------- F3: the numbers a person wrote ----------
 
 
 @pytest.mark.parametrize(
@@ -240,39 +45,6 @@ def test_a_text_that_states_no_number(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("said", "factor"),
-    [
-        ("涨 20%", 1.2),
-        ("降 15%", 0.85),
-        ("打八折", 0.8),
-        ("涨两成", 1.2),
-        ("降三成", 0.7),
-        ("翻倍", 2.0),
-        ("涨一倍", 2.0),
-        ("两倍", 2.0),
-        ("减半", 0.5),
-        ("变成原来的 60%", 0.6),
-        ("乘以 1.5", 1.5),
-    ],
-)
-def test_a_factor_that_reads_from_what_was_said(said: str, factor: float) -> None:
-    assert reads_as_factor(factor, said)
-
-
-@pytest.mark.parametrize(
-    ("said", "factor"),
-    [("涨 20%", 3.0), ("涨 20%", 1.5), ("涨 20%", 2.0), ("打八折", 0.5), ("", 1.2)],
-)
-def test_a_factor_nobody_stated(said: str, factor: float) -> None:
-    assert not reads_as_factor(factor, said)
-
-
-def test_a_factor_is_never_zero_or_negative() -> None:
-    assert not reads_as_factor(0.0, "降 100%")
-    assert not reads_as_factor(-0.5, "降 150%")
-
-
-@pytest.mark.parametrize(
     ("said", "amount"),
     [
         ("月租 7.8 万", 78_000.0),
@@ -303,14 +75,8 @@ def test_an_amount_nobody_stated(said: str, amount: float) -> None:
     assert not reads_as_amount(amount, said)
 
 
-def test_the_lists_hold_no_word_twice_and_idioms_are_longest_first() -> None:
-    for words in (
-        wording.QUANTITY_WORDS,
-        wording.OUTCOME_WORDS,
-        wording.ADVICE_WORDS,
-        wording.IDIOMS,
-    ):
-        assert len(set(words)) == len(words)
+def test_the_idioms_list_has_no_word_twice_and_is_longest_first() -> None:
+    assert len(set(wording.IDIOMS)) == len(wording.IDIOMS)
     lengths = [len(word) for word in wording.IDIOMS]
     assert lengths == sorted(lengths, reverse=True)
     # Every idiom holds a numeral; otherwise it has no business in the list.
@@ -330,26 +96,6 @@ def test_what_a_number_is_a_number_of_is_read_from_what_stands_beside_it() -> No
     assert stated_in("加 5000") == [Stated(5000.0, "plain")]
 
 
-@pytest.mark.parametrize(
-    ("said", "factor"),
-    [
-        ("涨 20%", 3.0),  # 1 + 20/10: the reading of 成, not of %
-        ("涨 20%", 2.0),
-        ("涨 20%", 20.0),  # a percentage is never the bare number
-        ("涨 20%", 21.0),
-        ("涨两成", 1.02),
-        ("涨两成", 3.0),
-        ("打八折", 1.8),
-        ("打八五折", 8.5),
-        ("两倍", 1.2),
-        ("乘以 1.5", 2.5),
-        ("加 5000", 1.5),
-    ],
-)
-def test_a_number_has_only_the_readings_of_its_own_kind(said: str, factor: float) -> None:
-    assert not reads_as_factor(factor, said)
-
-
 def test_a_share_written_as_a_percentage_is_an_amount() -> None:
     assert reads_as_amount(0.3, "权重设为 30%")
     assert reads_as_amount(65.0, "价格是 65%")  # a criterion whose unit is %
@@ -359,7 +105,6 @@ def test_a_share_written_as_a_percentage_is_an_amount() -> None:
 
 def test_very_is_not_ten() -> None:
     assert numbers_in("十分接近") == []
-    assert numeral_in("十分接近") is None
 
 
 # ---------- an amount is read as written, not as any power of ten of it ----------
@@ -388,3 +133,22 @@ def test_with_the_sign_asked_for_a_minus_must_have_been_written() -> None:
     assert reads_as_amount(0.0, "设为 0", match_sign=True)
     # Left alone, as before, the sign is the direction of a change.
     assert reads_as_amount(-5000.0, "减 5000")
+
+
+def test_idiom_stripping_preserves_adjacent_chinese_numerals_and_time_units() -> None:
+    assert reads_as_amount(30.0, "方案A通勤三十分钟")
+    assert not reads_as_amount(3.0, "方案A通勤三十分钟")
+    assert reads_as_amount(10.0, "十分钟")
+    assert reads_as_amount(11000.0, "租金一万一千元")
+    assert reads_as_amount(20_000_000.0, "预算两千万元")
+    assert numbers_in("十分满意") == []
+    assert numbers_in("万一涨价") == []
+
+
+def test_comma_separated_numbers_do_not_merge_adjacent_amounts() -> None:
+    assert numbers_in("公寓A,4500,30") == [4500.0, 30.0]
+    assert numbers_in("租金5000,6000") == [5000.0, 6000.0]
+    assert reads_as_amount(4500.0, "公寓A,4500,30")
+    assert reads_as_amount(30.0, "公寓A,4500,30")
+    assert not reads_as_amount(450030.0, "公寓A,4500,30")
+    assert reads_as_amount(1_200_000.0, "预算 1,200,000 元")

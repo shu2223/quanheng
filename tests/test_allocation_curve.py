@@ -311,3 +311,22 @@ def test_the_logarithmic_fallback_agrees_with_the_ordinary_solver() -> None:
         in_logs, log_level = _solve_row_in_logs(budget, lower, upper, c, d)
         assert np.allclose(in_logs, ordinary, rtol=1e-9, atol=1e-9)
         assert math.isclose(log_level, level, rel_tol=1e-6)
+
+
+def test_midpoint_overflow_falls_back_to_log_solver_and_conserves_budget() -> None:
+    lower = np.array([0.0, 0.0])
+    upper = np.array([1e15, 1e15])
+    half = np.array([0.49e15, 0.49e15])
+    _a, d, ln1pa, _z = curve_params(lower, upper, half)
+    c = np.array([1e-293, 1.0]) / ln1pa
+    amt, feas, surplus, _wl = solve_single(1.5e15, lower, upper, c, d)
+    assert feas and surplus == 0.0
+    assert np.all(np.isfinite(amt))
+    assert math.isclose(float(amt.sum()), 1.5e15, rel_tol=1e-12)
+    assert math.isclose(amt[0], 0.5e15, rel_tol=1e-12)
+
+
+def test_curve_utility_near_zero_below_lower_stays_finite() -> None:
+    _a, d, ln1pa, zero = curve_params(10000.0, 10832.986, 10408.16314)
+    u = float(curve_utility(zero + 1e-6, 10000.0, d, ln1pa))
+    assert math.isfinite(u) and u < 0.0

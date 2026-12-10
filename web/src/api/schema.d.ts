@@ -76,26 +76,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decisions/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Validate Decision Route
-         * @description Validate a decision or draft of any kind using the model registry.
-         */
-        post: operations["validate_decision_route_api_decisions_validate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/decisions/{decision_id}": {
         parameters: {
             query?: never;
@@ -172,23 +152,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/llm/explain": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Explain */
-        post: operations["explain_api_llm_explain_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/llm/fill": {
         parameters: {
             query?: never;
@@ -253,23 +216,6 @@ export interface paths {
         put?: never;
         /** Test Connection */
         post: operations["test_connection_api_llm_test_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/llm/whatif": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Whatif */
-        post: operations["whatif_api_llm_whatif_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -715,6 +661,7 @@ export interface components {
             rows: components["schemas"]["AllocationPlanRow"][];
             /** Title */
             title: string;
+            why_plan?: components["schemas"]["AllocationWhyPlanSection"] | null;
         };
         /** AllocationResult */
         AllocationResult: {
@@ -1491,13 +1438,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** LlmExplainResponse */
-        LlmExplainResponse: {
-            /** Model */
-            model: string;
-            /** Paragraphs */
-            paragraphs: components["schemas"]["Segment"][][];
-        };
         /** LlmFillRequest */
         LlmFillRequest: {
             /** Hash */
@@ -1565,17 +1505,6 @@ export interface components {
              * @constant
              */
             ok: true;
-        };
-        /** LlmWhatIfRequest */
-        LlmWhatIfRequest: {
-            model: components["schemas"]["ChoiceModel"];
-            /** Question */
-            question: string;
-        };
-        /** LlmWhatIfResponse */
-        LlmWhatIfResponse: {
-            /** Ops */
-            ops: components["schemas"]["Translated"][];
         };
         /** Margin */
         Margin: {
@@ -2169,21 +2098,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /**
-         * Segment
-         * @description One piece of an explanation paragraph: model-written prose or a code-filled fact.
-         */
-        Segment: {
-            /** Key */
-            key?: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "text" | "fact";
-            /** Text */
-            text: string;
-        };
         /** SolveRequest */
         SolveRequest: {
             model: components["schemas"]["ChoiceModel"];
@@ -2647,17 +2561,6 @@ export interface components {
             /** Within Stated Range */
             within_stated_range: boolean;
         };
-        /**
-         * Translated
-         * @description One validated patch operation with its verbatim quote and engine before/after line.
-         */
-        Translated: {
-            op: components["schemas"]["PatchOp"];
-            /** Quote */
-            quote: string;
-            /** Text */
-            text: string;
-        };
         /** Unavailable */
         Unavailable: {
             cost: components["schemas"]["Quantity"];
@@ -2670,15 +2573,6 @@ export interface components {
              * @enum {string}
              */
             type: "user_input";
-        };
-        /** ValidateResponse */
-        ValidateResponse: {
-            /** Issues */
-            issues: components["schemas"]["Issue"][];
-            /** Missing */
-            missing?: string[];
-            /** Valid */
-            valid: boolean;
         };
         /** Verdict */
         Verdict: {
@@ -3164,93 +3058,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Decision"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    validate_decision_route_api_decisions_validate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidateResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3826,93 +3633,6 @@ export interface operations {
             };
         };
     };
-    explain_api_llm_explain_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SolveRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LlmExplainResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
     fill_from_text_api_llm_fill_post: {
         parameters: {
             query?: never;
@@ -4354,93 +4074,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LlmTestOk"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    whatif_api_llm_whatif_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LlmWhatIfRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LlmWhatIfResponse"];
                 };
             };
             /** @description Bad Request */

@@ -16,39 +16,15 @@ from quanheng.allocation.whatif import compare_allocation
 from quanheng.choice.explain import explain_sections, explain_whatif_sections
 from quanheng.choice.solve import solve_choice
 from quanheng.server.common import (
-    ERRORS as ERRORS,
-)
-from quanheng.server.common import (
-    MAX_CHOICE_CELL_DRAWS as MAX_CHOICE_CELL_DRAWS,
-)
-from quanheng.server.common import (
-    Refused as Refused,
-)
-from quanheng.server.common import (
+    ERRORS,
     decision_view,
+    invalid,
     store_from,
     summary_of_decision,
+    within_allocation_budget,
     within_budget,
 )
-from quanheng.server.common import (
-    invalid as invalid,
-)
-from quanheng.server.problem_routes import (
-    MAX_FINDINGS as MAX_FINDINGS,
-)
-from quanheng.server.problem_routes import (
-    problem_check_of as problem_check_of,
-)
-from quanheng.server.registry import (
-    check_decision as check_decision,
-)
-from quanheng.server.registry import (
-    decision_kind as decision_kind,
-)
-from quanheng.server.registry import (
-    load_example,
-    validate_decision,
-)
+from quanheng.server.registry import load_example
 from quanheng.server.schemas import (
     AllocationSolveRequest,
     AllocationSolveResponse,
@@ -67,7 +43,6 @@ from quanheng.server.schemas import (
     TimingSolveResponse,
     TimingWhatIfRequest,
     TimingWhatIfResponse,
-    ValidateResponse,
     WhatIfRequest,
     WhatIfResponse,
 )
@@ -127,6 +102,7 @@ def timing_example() -> dict[str, Any]:
 
 @router.post("/allocation/solve")
 def allocation_solve(body: AllocationSolveRequest) -> AllocationSolveResponse:
+    within_allocation_budget(body.model, body.samples)
     result = solve_allocation(body.model, samples=body.samples, seed=body.seed)
     return AllocationSolveResponse(
         result=result, explanation=explain_allocation_sections(body.model, result)
@@ -135,6 +111,7 @@ def allocation_solve(body: AllocationSolveRequest) -> AllocationSolveResponse:
 
 @router.post("/allocation/whatif")
 def allocation_whatif(body: AllocationWhatIfRequest) -> AllocationWhatIfResponse:
+    within_allocation_budget(body.model, body.samples)
     # Verdicts and plans only: slow sensitivity/tipping searches are skipped.
     result = compare_allocation(
         body.model, body.ops, samples=body.samples, seed=body.seed, analyses=False
@@ -188,17 +165,6 @@ def rescale(body: RescaleRequest) -> RescaleResponse:
 def example() -> dict[str, Any]:
     """The bundled example decision, as a starting point."""
     return load_example("choice")
-
-
-@router.post("/decisions/validate")
-def validate_decision_route(body: DraftBody) -> ValidateResponse:
-    """Validate a decision or draft of any kind using the model registry."""
-    issues, missing_list = validate_decision(body.model)
-    return ValidateResponse(
-        valid=not issues and not missing_list,
-        issues=issues,
-        missing=missing_list,
-    )
 
 
 @router.get("/decisions")

@@ -94,7 +94,7 @@ class _Pages(Mount):
         path = scope.get("path", "")
         # The page is served at "/" only, with the token in it: the template that lies in the
         # folder under another name has the placeholder, and no security headers.
-        if _under_api(path) or path.rstrip("/").lower() == "/index.html":
+        if _under_api(path) or path.strip("/").lower() == "index.html":
             return Match.NONE, {}
         return super().matches(scope)
 

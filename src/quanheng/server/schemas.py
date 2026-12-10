@@ -12,10 +12,8 @@ from quanheng.allocation.whatif import AllocationWhatIfResult
 from quanheng.choice.explain import ChoiceExplanation, WhatIfExplanation
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import ChoiceResult
-from quanheng.llm.explain import Segment
 from quanheng.llm.fill import FoundCell, SubmittedCell
 from quanheng.llm.settings import SettingsSource
-from quanheng.llm.translate import Translated
 from quanheng.problem import limits
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried
@@ -141,12 +139,6 @@ class RescaleRequest(Model):
 
 class RescaleResponse(Model):
     values: dict[str, float]
-
-
-class ValidateResponse(Model):
-    valid: bool
-    issues: list[Issue]
-    missing: list[str] = Field(default_factory=list)
 
 
 class DraftBody(Model):
@@ -291,20 +283,6 @@ class PutLlmSettings(Model):
 
 class LlmTestOk(Model):
     ok: Literal[True] = True
-
-
-class LlmExplainResponse(Model):
-    paragraphs: list[list[Segment]]
-    model: str
-
-
-class LlmWhatIfRequest(Model):
-    model: ChoiceModel
-    question: Annotated[str, Field(min_length=1, max_length=300)]
-
-
-class LlmWhatIfResponse(Model):
-    ops: list[Translated]
 
 
 class LlmProblemRequest(Model):

@@ -48,3 +48,18 @@ test("comparing in pairs starts from the weights the person set, not from all eq
   expect(rent.ratio).toBe(3); // 90 : 30
   expect(judgmentsFrom({ ...set, weights: { ...set.weights, values: { ...set.weights.values, rent: 0 } } })).toBeNull();
 });
+
+test("setting all weights to zero shows an inline error banner and hides the edit-model button", () => {
+  const d = normalize(rooms);
+  const zeroed = {
+    ...d,
+    weights: {
+      ...d.weights,
+      values: Object.fromEntries(d.criteria.map((c) => [c.id, 0])),
+    },
+  };
+  render(<Harness initial={zeroed} onDraft={() => {}} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("权重合计必须大于 0");
+  expect(screen.getByRole("button", { name: "计算" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "修改模型" })).not.toBeInTheDocument();
+});

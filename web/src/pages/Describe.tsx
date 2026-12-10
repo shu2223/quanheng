@@ -94,6 +94,19 @@ export function Describe() {
         <PageTitle>{zh.describeTitle}</PageTitle>
         <p className="lead">{zh.describeLead}</p>
 
+        {!settings.configured && (
+          <div className="banner banner-neutral" role="status">
+            <div>
+              <div>{zh.describeNeedSettings}</div>
+              <div className="btn-row row-gap">
+                <button type="button" className="btn btn-tinted" onClick={() => go({ page: "settings" })}>
+                  {zh.describeGoSettings}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <Section footer={zh.describeLimitsNote}>
           <div className="group">
             <div className="row-block">

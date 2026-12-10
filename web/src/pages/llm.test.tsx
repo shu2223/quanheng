@@ -2,21 +2,17 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import example from "../../../examples/rent-a-or-b.json";
 import detailFile from "../../../tests/data/interface/rent-one-room-tokyo.problem-detail.json";
 import solveFile from "../../../tests/data/interface/rent-three-rooms.solve.json";
 import { api, ApiFailure, type S } from "../api/client";
 import { App } from "../App";
-import { normalize } from "../model/draft";
 import {
   clearDescription,
   failureWithReason,
   rejectedReason,
   saveDescription,
-  setAutoExplain,
   UNCONFIGURED_LLM,
 } from "../model/llm";
-import { forgetResults, ResultStep } from "./ResultStep";
 
 const detail = detailFile as unknown as S["ProblemDetail"];
 const HASH = detail.summary.hash;
@@ -41,7 +37,6 @@ beforeEach(() => {
   vi.restoreAllMocks();
   window.localStorage.clear();
   window.sessionStorage.clear();
-  forgetResults();
   vi.spyOn(api, "problems").mockResolvedValue([detail.summary]);
   vi.spyOn(api, "list").mockResolvedValue([]);
   vi.spyOn(api, "problem").mockResolvedValue(detail);
@@ -61,13 +56,6 @@ test("when unconfigured, all four LLM entries are absent while home still links 
   render(<App />);
   expect(await screen.findByRole("button", { name: "新建决策" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "找出候选和数值" })).not.toBeInTheDocument();
-
-  cleanup();
-  const plain = normalize(example);
-  render(<ResultStep draft={plain} edit={() => {}} />);
-  expect(await screen.findByRole("heading", { name: "如果……会怎样？" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "生成补充说明" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "翻译成改动" })).not.toBeInTheDocument();
 });
 
 // ---------- 2. settings page & provider folded secret-safe error ----------
@@ -123,92 +111,7 @@ test("env-managed settings are read-only", async () => {
   expect(screen.queryByRole("button", { name: "忘掉这些设置" })).not.toBeInTheDocument();
 });
 
-// ---------- 3. explain: facts separated from prose, never displays rejected output ----------
-
-test("llm explain marks code-filled facts distinctly and shows nothing from rejected model text", async () => {
-  const user = userEvent.setup();
-  vi.spyOn(api, "llmSettings").mockResolvedValue(CONFIGURED);
-  const explain = vi
-    .spyOn(api, "llmExplain")
-    .mockRejectedValueOnce(
-      new ApiFailure(422, {
-        code: "llm_output_rejected",
-        message: "语言模型的回答没有通过检查，已经丢弃。",
-        issues: [{ loc: "E4", message: "占位符之外出现了中文数字", code: "E4" }],
-      }),
-    )
-    .mockResolvedValueOnce({
-      model: "deepseek-chat",
-      paragraphs: [
-        [
-          { kind: "fact", key: "verdict", text: "倾向 A" },
-          { kind: "text", key: null, text: "主要原因很清楚。" },
-        ],
-      ],
-    });
-
-  render(<ResultStep draft={normalize(example)} edit={() => {}} />);
-  const btn = await screen.findByRole("button", { name: "生成补充说明" });
-  await user.click(btn);
-  expect(await screen.findByText(/语言模型的说明没有通过检查，已丢弃/)).toBeInTheDocument();
-  expect(screen.getByText(/占位符之外出现了中文数字/)).toBeInTheDocument();
-
-  await user.click(screen.getByRole("button", { name: "再试一次" }));
-  const mark = await screen.findByText("倾向 A");
-  expect(mark.tagName).toBe("MARK");
-  expect(mark).toHaveClass("llm-fact");
-  const prose = screen.getByText("主要原因很清楚。");
-  expect(prose.tagName).toBe("SPAN");
-  expect(prose).toHaveClass("llm-prose");
-  expect(explain).toHaveBeenCalledTimes(2);
-});
-
-test("auto explain fires on fresh solve only when local preference is enabled", async () => {
-  setAutoExplain(true);
-  vi.spyOn(api, "llmSettings").mockResolvedValue(CONFIGURED);
-  const explain = vi.spyOn(api, "llmExplain").mockResolvedValue({
-    model: "deepseek-chat",
-    paragraphs: [[{ kind: "text", key: null, text: "这是自动生成的说明。" }]],
-  });
-
-  render(<ResultStep draft={normalize(example)} edit={() => {}} />);
-  expect(await screen.findByText("这是自动生成的说明。")).toBeInTheDocument();
-  expect(explain).toHaveBeenCalledTimes(1);
-});
-
-// ---------- 4. ask whatif: fills form without calling whatif, editing clears marker ----------
-
-test("ask whatif fills the form without running compare, and editing a row drops its LLM marker", async () => {
-  const user = userEvent.setup();
-  vi.spyOn(api, "llmSettings").mockResolvedValue(CONFIGURED);
-  const whatifSpy = vi.spyOn(api, "whatif");
-  vi.spyOn(api, "llmWhatIf").mockResolvedValue({
-    ops: [
-      {
-        op: { target: "scores.a.rent", op: "scale", value: 1.2, level: null },
-        quote: "A 的房租涨 20%",
-        text: "A 的“房租”：78,000 → 93,600",
-      },
-    ],
-  });
-
-  render(<ResultStep draft={normalize(example)} edit={() => {}} />);
-  const box = await screen.findByLabelText("用自然语言描述改动");
-  await user.click(screen.getByRole("button", { name: "A" }));
-  await user.type(box, " 的房租涨 20%");
-  await user.click(screen.getByRole("button", { name: "翻译成改动" }));
-
-  expect(await screen.findByText("这是语言模型按你的话填的，核对之后再点“对比”。")).toBeInTheDocument();
-  expect(screen.getByText(/依据“A 的房租涨 20%”/)).toBeInTheDocument();
-  expect(whatifSpy).not.toHaveBeenCalled();
-
-  const valInput = screen.getByLabelText("数值") as HTMLInputElement;
-  await user.clear(valInput);
-  await user.type(valInput, "1.3");
-  await waitFor(() => expect(screen.queryByText(/依据“A 的房租涨 20%”/)).not.toBeInTheDocument());
-});
-
-// ---------- 5. describe: up to 3 attempts, stops on leave, requires clicking import ----------
+// ---------- 3. describe: up to 3 attempts, stops on leave, requires clicking import ----------
 
 test("describe retries up to 3 times, stops on leaving page, and imports only when clicked", async () => {
   const user = userEvent.setup();
@@ -407,17 +310,9 @@ test("the kind of check that rejected an answer is named, and only for a rejecte
   expect(rejectedReason(new Error("x"))).toBeNull();
 });
 
-test("ask whatif and describe show which check rejected the answer", async () => {
+test("describe shows which check rejected the answer", async () => {
   const user = userEvent.setup();
   vi.spyOn(api, "llmSettings").mockResolvedValue(CONFIGURED);
-  vi.spyOn(api, "llmWhatIf").mockRejectedValue(REJECTED);
-  const view = render(<ResultStep draft={normalize(example)} edit={() => {}} />);
-  const box = await screen.findByLabelText("用自然语言描述改动");
-  await user.type(box, "房租涨两成");
-  await user.click(screen.getByRole("button", { name: "翻译成改动" }));
-  expect((await screen.findAllByText(/引文在你的话里找不到/)).length).toBeGreaterThan(0);
-  view.unmount();
-
   vi.spyOn(api, "llmProblem").mockRejectedValue(REJECTED);
   show("#/describe");
   await user.type(await screen.findByLabelText("描述一个决策"), "比较两套房子");

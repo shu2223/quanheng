@@ -144,8 +144,12 @@ function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 
+const MAX_ABS_NUMBER = 1e15;
+const MAX_OPTIONS = 50;
+const MAX_CRITERIA = 20;
+
 function num(x: unknown): Num {
-  return typeof x === "number" && Number.isFinite(x) ? x : null;
+  return typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= MAX_ABS_NUMBER ? x : null;
 }
 
 function str(x: unknown, fallback = ""): string {
@@ -628,10 +632,12 @@ export function issues(d: Draft): Issue[] {
   const out: Issue[] = [];
   if (!d.title.trim()) out.push({ path: "title", message: zh.titleRequired });
   if (d.options.length < 2) out.push({ path: "options", message: zh.atLeastTwoOptions });
+  else if (d.options.length > MAX_OPTIONS) out.push({ path: "options", message: zh.tooManyOptions });
   d.options.forEach((o) => {
     if (!o.name.trim()) out.push({ path: `options.${o.id}`, message: zh.nameRequired });
   });
   if (d.criteria.length < 1) out.push({ path: "criteria", message: zh.atLeastOneCriterion });
+  else if (d.criteria.length > MAX_CRITERIA) out.push({ path: "criteria", message: zh.tooManyCriteria });
   for (const c of d.criteria) {
     if (!c.name.trim()) out.push({ path: `criteria.${c.id}.name`, message: zh.nameRequired });
     if (c.levels !== null) {

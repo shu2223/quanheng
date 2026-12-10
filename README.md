@@ -299,10 +299,8 @@ uv run quanheng problem kit docs/problem-kit --force
 
 ## Optional in-app LLM
 
-Without any language-model configuration, all manual forms, the problem library, and every deterministic calculation remain complete. The helpers work on choice decisions and the problem files for them, not yet on timing or allocation decisions. Opening "语言模型（可选）" (`#/settings`) from the bottom of the home page — or setting `QUANHENG_LLM_BASE_URL`, `QUANHENG_LLM_MODEL`, and `QUANHENG_LLM_API_KEY` in the environment — enables four click-triggered helpers (the explanation can also be made to run by itself after each fresh result, with a switch on the settings page that is kept in this browser only):
+Without any language-model configuration, all manual forms, the problem library, and every deterministic calculation remain complete. The helpers work on choice decisions and the problem files for them, not yet on timing or allocation decisions. Opening "语言模型（可选）" (`#/settings`) from the bottom of the home page — or setting `QUANHENG_LLM_BASE_URL`, `QUANHENG_LLM_MODEL`, and `QUANHENG_LLM_API_KEY` in the environment — enables two click-triggered helpers:
 
-- **Explanation**: adds up to three connecting paragraphs below the engine's deterministic output using placeholders only; prose outside placeholders is restricted by a Chinese character/punctuation whitelist with no numerals or verdict/ranking words, and code fills subject-bearing facts.
-- **Natural-language what-if**: translates a question into form patches whose quotes appear verbatim in your question and whose magnitudes derive from numbers stated there; populates the form and stops until you click compare.
 - **In-app problem drafting**: drafts a problem file from a short description, stamps identity (`id`, `version`, `authoring`) and strips `sources`/`quotes` in code, and runs the same problem-file checker (up to 3 page-driven attempts) before manual import.
 - **Candidate and value extraction**: extracts candidate names and numeric criterion values from text; entries become `quoted` only when verbatim option name, quote, and numeric value and sign match (a bare number counts as itself, and as a multiple of ten only where the quote writes a unit such as 万), otherwise downgrading to `llm_inferred` with fixed code-written reasons — all entering unconfirmed.
 

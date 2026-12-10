@@ -74,8 +74,9 @@ def _central(
     leader: str | None = None
     if feasible.any():
         best = float(totals[feasible].max())
+        tol = TIE_TOLERANCE * max(1.0, abs(best))
         for i, o in enumerate(model.options):
-            if feasible[i] and totals[i] >= best - TIE_TOLERANCE:
+            if feasible[i] and totals[i] >= best - tol:
                 leader = o.id
                 break
     return contributions, central_scores, leader, raw[0]

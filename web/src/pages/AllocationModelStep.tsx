@@ -178,6 +178,17 @@ export function AllocationModelStep(props: {
       return syncAllocationStructure({ ...d, categories: [...d.categories, added] });
     });
 
+  const enableChoiceComparison = () =>
+    update((d) => {
+      if (d.choice !== null || d.categories.length >= MAX_CATEGORIES) return d;
+      const used = new Set(d.categories.map((c) => c.id));
+      const id = nextId("cat", used);
+      return syncAllocationStructure({
+        ...d,
+        categories: [...d.categories, { kind: "by_option", id, name: "" }],
+      });
+    });
+
   const removeCategory = (idx: number) => {
     const curCat = draft.categories[idx];
     if (draft.categories.length > 2 && curCat) {
@@ -252,7 +263,7 @@ export function AllocationModelStep(props: {
 
   return (
     <div className="fade-in">
-      <PageTitle>{A.titleLabel}</PageTitle>
+      <PageTitle>{draft.title.trim() || A.defaultTitle}</PageTitle>
 
       <Section>
         <div className="group">
@@ -487,7 +498,25 @@ export function AllocationModelStep(props: {
         )}
       </Section>
 
-      {draft.choice !== null && (
+      {draft.choice === null ? (
+        <Section title={A.enableChoiceSection}>
+          <div className="group">
+            <div className="row-block">
+              <div className="row-secondary">{A.enableChoiceLead}</div>
+              <div className="btn-row row-gap">
+                <button
+                  type="button"
+                  className="btn btn-tinted"
+                  disabled={draft.categories.length >= MAX_CATEGORIES}
+                  onClick={enableChoiceComparison}
+                >
+                  {A.enableChoiceBtn}
+                </button>
+              </div>
+            </div>
+          </div>
+        </Section>
+      ) : (
         <Section title={A.choiceSection} data-path="choice">
           <div className="group" style={{ marginBottom: "0.75rem" }}>
             <div className="row">

@@ -89,6 +89,13 @@ def _sanitize_author(model_name: str) -> str:
     return zh.DRAFT_AUTHOR
 
 
+def _utf8_bytes(text: str, rejected: OutputRejected) -> bytes:
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise rejected from exc
+
+
 def _unreadable_draft(reply: str, rejected: OutputRejected) -> Drafted:
     """What a reply that holds an object that will not read (a trailing comma, a comment, a
     cut-off end) comes to: the object as written, for the checker to find the fault in and the
@@ -98,7 +105,7 @@ def _unreadable_draft(reply: str, rejected: OutputRejected) -> Drafted:
     if at == -1:
         raise rejected
     candidate = text[at:].rstrip().removesuffix("```").rstrip()
-    raw = candidate.encode("utf-8")
+    raw = _utf8_bytes(candidate, rejected)
     if len(raw) > limits.MAX_BYTES:
         raise rejected
     return Drafted(cannot=False, text=candidate, report=check_bytes(raw))
@@ -111,10 +118,11 @@ def settle(reply: str, *, model_name: str, today: date, suffix: str) -> Drafted:
     except OutputRejected as rejected:
         return _unreadable_draft(reply, rejected)
 
+    raw_bytes = _utf8_bytes(raw, OutputRejected("R2", zh_transport.REJECTED_BAD_JSON))
     # D1: run phase-one reader first so duplicate keys, NaN/Infinity, and reading errors surface.
-    parsed, _ = problem_reading.read(raw.encode("utf-8"))
+    parsed, _ = problem_reading.read(raw_bytes)
     if parsed is None:
-        return Drafted(cannot=False, text=raw, report=check_bytes(raw.encode("utf-8")))
+        return Drafted(cannot=False, text=raw, report=check_bytes(raw_bytes))
 
     if len(parsed) == 1 and parsed.get("cannot") is True:
         return Drafted(cannot=True, text=None, report=None)
@@ -156,13 +164,14 @@ def draft(
     """Draft or revise a problem file in a single model call."""
     prev_drafted: Drafted | None = None
     if previous is not None:
-        if len(previous.encode("utf-8")) > limits.MAX_BYTES:
+        prev_bytes = _utf8_bytes(previous, OutputRejected("R2", zh_transport.REJECTED_BAD_JSON))
+        if len(prev_bytes) > limits.MAX_BYTES:
             raise OutputRejected("R1", zh_transport.REJECTED_TOO_LONG)
         try:
             prev_drafted = settle(previous, model_name=model_name, today=today, suffix=suffix)
         except OutputRejected:
             prev_drafted = Drafted(
-                cannot=False, text=previous, report=check_bytes(previous.encode("utf-8"))
+                cannot=False, text=previous, report=check_bytes(prev_bytes)
             )
     reply = client.complete(messages(text, previous=prev_drafted), deadline=deadline)
     return settle(reply, model_name=model_name, today=today, suffix=suffix)

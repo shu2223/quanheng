@@ -5,14 +5,16 @@ from typing import Any
 from fastapi import Request
 
 from quanheng import zh
+from quanheng.allocation.model import AllocationModel
 from quanheng.choice.model import ChoiceModel
 from quanheng.server.problems import ProblemStore
-from quanheng.server.registry import check_decision, decision_kind
+from quanheng.server.registry import check_decision, decision_kind, spec_for
 from quanheng.server.schemas import ApiError, Decision, DecisionSummary, Issue
 from quanheng.server.store import DecisionStore, Stored
 
 # Samples x options x criteria one request may ask for: the draws a solve holds in memory.
 MAX_CHOICE_CELL_DRAWS = 5_000_000
+MAX_ALLOCATION_CELL_DRAWS = 2_000_000
 
 
 class Refused(Exception):
@@ -29,6 +31,13 @@ def invalid(message: str, issues: list[Issue] | None = None) -> Refused:
 
 def within_budget(model: ChoiceModel, samples: int) -> None:
     if samples * len(model.options) * len(model.criteria) > MAX_CHOICE_CELL_DRAWS:
+        raise invalid(zh.API_SOLVE_TOO_LARGE)
+
+
+def within_allocation_budget(model: AllocationModel, samples: int) -> None:
+    n_options = len(model.choice.options) if model.choice is not None else 1
+    n_flexible = len(model.flexible())
+    if samples * n_options * n_flexible > MAX_ALLOCATION_CELL_DRAWS:
         raise invalid(zh.API_SOLVE_TOO_LARGE)
 
 
@@ -61,7 +70,7 @@ def problems_from(request: Request) -> ProblemStore:
 
 def problem_named(model: dict[str, Any]) -> tuple[str | None, int | None]:
     """The title and version of the problem file a saved decision names, as far as it does."""
-    if decision_kind(model) != "choice":  # only choices are made from problem files
+    if not spec_for(decision_kind(model)).supports_problems:
         return None, None
     reference = model.get("problem")
     if not isinstance(reference, dict):

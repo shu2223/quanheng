@@ -117,3 +117,13 @@ test("a half point given as a range is drawn at the middle of the range, not at 
   expect(within(chart as unknown as HTMLElement).getByText("30")).toBeInTheDocument();
   expect(within(chart as unknown as HTMLElement).queryByText("20")).not.toBeInTheDocument();
 });
+
+test("shows decision title in header and lets users enable candidate comparison with one click", async () => {
+  let latest = blankAllocationDraft();
+  render(<Harness initial={latest} onDraft={(d) => (latest = d)} />);
+  expect(screen.getByRole("heading", { level: 1, name: A.defaultTitle })).toBeInTheDocument();
+  expect(screen.queryByText(A.choiceSection)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: A.enableChoiceBtn }));
+  expect(screen.getByText(A.choiceSection)).toBeInTheDocument();
+  expect(latest.choice).not.toBeNull();
+});

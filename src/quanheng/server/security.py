@@ -27,10 +27,17 @@ def _hostname(host: str) -> str:
     if host.startswith("["):  # [::1]:8765
         name, closed, rest = host.partition("]")
         # Nothing may follow the bracket but a port: "[::1]evil" is not "[::1]".
-        if not closed or not (rest == "" or (rest.startswith(":") and rest[1:].isdigit())):
+        if not closed or not (
+            rest == "" or (rest.startswith(":") and rest[1:].isascii() and rest[1:].isdigit())
+        ):
             return ""
         return name + "]"
-    return host.rsplit(":", 1)[0].lower()
+    name, sep, port = host.rpartition(":")
+    if sep:
+        if not (port.isascii() and port.isdigit()):
+            return ""
+        return name.lower()
+    return host.lower()
 
 
 class LocalOnly:

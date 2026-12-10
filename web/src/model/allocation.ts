@@ -83,8 +83,10 @@ function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 
+const MAX_ABS_NUMBER = 1e15;
+
 function num(x: unknown): Num {
-  return typeof x === "number" && Number.isFinite(x) ? x : null;
+  return typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= MAX_ABS_NUMBER ? x : null;
 }
 
 function str(x: unknown, fallback = ""): string {
@@ -265,10 +267,10 @@ export function normalizeAllocation(raw: unknown): AllocationDraft {
       const amtsRaw = isRecord(rec.amounts) ? rec.amounts : {};
       const amounts: Record<string, AllocationQuantity> = {};
       for (const cid of byOptIds) {
-        amounts[cid] = cid in amtsRaw ? readAllocationQuantity(amtsRaw[cid]) : emptyAllocationQuantity("exact");
+        amounts[cid] = Object.hasOwn(amtsRaw, cid) ? readAllocationQuantity(amtsRaw[cid]) : emptyAllocationQuantity("exact");
       }
       for (const [cid, v] of Object.entries(amtsRaw)) {
-        if (!(cid in amounts)) amounts[cid] = readAllocationQuantity(v);
+        if (!Object.hasOwn(amounts, cid)) amounts[cid] = readAllocationQuantity(v);
       }
       return {
         id: str(rec.id, `opt_${i + 1}`),
@@ -448,7 +450,7 @@ export function allocationIssues(d: AllocationDraft): Issue[] {
   if (byOptIds.length > 0 && d.choice === null) {
     out.push({ path: "choice", message: zh.allocation.byOptionNeedsChoice });
   } else if (byOptIds.length === 0 && d.choice !== null) {
-    out.push({ path: "choice", message: zh.allocation.byOptionNeedsChoice });
+    out.push({ path: "choice", message: zh.allocation.choiceNeedsByOption });
   }
 
   if (d.choice !== null) {
@@ -459,7 +461,7 @@ export function allocationIssues(d: AllocationDraft): Issue[] {
     d.choice.options.forEach((o, i) => {
       const keys = Object.keys(o.amounts);
       if (keys.length !== expectedSet.size || keys.some((k) => !expectedSet.has(k))) {
-        out.push({ path: `choice.options.${i}.amounts`, message: zh.allocation.weightsMismatch });
+        out.push({ path: `choice.options.${i}.amounts`, message: zh.allocation.optionAmountsMismatch });
       }
       for (const cid of byOptIds) {
         const q = o.amounts[cid];
@@ -541,7 +543,7 @@ export function allocationIssues(d: AllocationDraft): Issue[] {
   // Rule 12: weights keys & positivity
   const expectedWeights = weightedIds(d);
   const wKeys = Object.keys(d.weights.values);
-  if (wKeys.length !== expectedWeights.length || expectedWeights.some((k) => !(k in d.weights.values))) {
+  if (wKeys.length !== expectedWeights.length || expectedWeights.some((k) => !Object.hasOwn(d.weights.values, k))) {
     out.push({ path: "weights.values", message: zh.allocation.weightsMismatch });
   } else {
     const vals = Object.values(d.weights.values);

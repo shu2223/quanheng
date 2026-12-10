@@ -136,10 +136,6 @@ export const api = {
     call<S["LlmSettings"]>("PUT", "/api/llm/settings", body),
   forgetLlmSettings: () => call<void>("DELETE", "/api/llm/settings"),
   testLlm: () => call<S["LlmTestOk"]>("POST", "/api/llm/test"),
-  llmExplain: (model: ChoiceModel, samples: number, seed: number) =>
-    call<S["LlmExplainResponse"]>("POST", "/api/llm/explain", { model, samples, seed }),
-  llmWhatIf: (model: ChoiceModel, question: string) =>
-    call<S["LlmWhatIfResponse"]>("POST", "/api/llm/whatif", { model, question }),
   llmProblem: (text: string, previous: string | null) =>
     call<S["LlmProblemResponse"]>("POST", "/api/llm/problem", { text, previous }),
   llmFill: (hash: string, text: string) =>

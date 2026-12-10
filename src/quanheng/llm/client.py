@@ -238,6 +238,8 @@ def _parse_completion(raw: bytes) -> str:
     content = message.get("content")
     if not isinstance(content, str) or not content:
         raise BadAnswer(zh.BAD_ANSWER_NO_CONTENT)
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in content):
+        raise BadAnswer(zh.BAD_ANSWER_NOT_JSON)
     return content
 
 
