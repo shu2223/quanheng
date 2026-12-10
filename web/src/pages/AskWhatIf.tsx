@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 
-import { api, ApiFailure, failureText, type ChoiceModel } from "../api/client";
-import { hostOf, providerMessage } from "../model/llm";
+import { api, ApiFailure, type ChoiceModel } from "../api/client";
+import { hostOf, providerMessage, failureWithReason } from "../model/llm";
 import { zh } from "../zh";
 import type { OpDraft } from "./ResultStep";
 
@@ -57,7 +57,7 @@ export function AskWhatIf(props: {
       );
     } catch (e) {
       const said = e instanceof ApiFailure ? providerMessage(e.error.issues) : null;
-      setError({ message: failureText(e), provider: said });
+      setError({ message: failureWithReason(e), provider: said });
     } finally {
       setBusy(false);
     }

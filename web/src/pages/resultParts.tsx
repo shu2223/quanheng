@@ -8,12 +8,6 @@ import { fmtPercent } from "../model/format";
 import { Section, useFocusOnArrival } from "../ui";
 import { zh } from "../zh";
 
-/** Split "倾向 A<U+3000>A 在 81% 的情况下胜出（±0.8%）" at the ideographic space: headline, detail. */
-export function splitVerdict(text: string): [string, string] {
-  const at = text.indexOf("　");
-  return at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at + 1)];
-}
-
 /** A what-if value just past a tipping point, so that trying it actually flips the leader. */
 export function pastTippingPoint(flipsAt: number, current: number): number {
   const step = Math.abs(flipsAt - current) * 0.02 || Math.abs(flipsAt) * 0.01 || 0.01;
@@ -38,7 +32,8 @@ export interface VerdictSegment {
 
 export function VerdictCardView(props: {
   title: string;
-  verdict: string;
+  headline: string;
+  detail?: string;
   level: string;
   reminder: string;
   segments?: VerdictSegment[];
@@ -47,7 +42,7 @@ export function VerdictCardView(props: {
   showBar?: boolean;
   notes?: string[];
 }) {
-  const [headline, detail] = splitVerdict(props.verdict);
+  const { headline, detail } = props;
   const segments = props.segments ?? [];
   const heading = useRef<HTMLHeadingElement>(null);
   useFocusOnArrival(heading); // the result is where reading starts after "next step"

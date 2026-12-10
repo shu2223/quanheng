@@ -11,9 +11,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.routing import Match, Mount
-from starlette.types import Scope
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import quanheng
 from quanheng import zh
@@ -22,9 +23,11 @@ from quanheng.llm.client import OpenAIClient
 from quanheng.llm.errors import LlmError, OutputRejected
 from quanheng.llm.errors import Refused as LlmRefused
 from quanheng.llm.settings import LlmConfig, SettingsProblem, SettingsStore
-from quanheng.server.api import Refused, router
+from quanheng.server.api import router
 from quanheng.server.body import BodyLimit
+from quanheng.server.common import Refused
 from quanheng.server.llm import router as llm_router
+from quanheng.server.problem_routes import router as problem_router
 from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
 from quanheng.server.security import LocalOnly
@@ -88,9 +91,29 @@ class _Pages(Mount):
     """
 
     def matches(self, scope: Scope) -> tuple[Match, Scope]:
-        if _under_api(scope.get("path", "")):
+        path = scope.get("path", "")
+        # The page is served at "/" only, with the token in it: the template that lies in the
+        # folder under another name has the placeholder, and no security headers.
+        if _under_api(path) or path.rstrip("/").lower() == "/index.html":
             return Match.NONE, {}
         return super().matches(scope)
+
+
+class _WithStaticHeaders:
+    """Adds to every file the interface serves the headers that stop a browser guessing."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_with(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("Referrer-Policy", "no-referrer")
+            await send(message)
+
+        await self.app(scope, receive, send_with)
 
 
 def _not_built_page() -> str:
@@ -124,15 +147,16 @@ def create_app(settings: Settings) -> FastAPI:
         cfg, user_agent=f"quanheng/{quanheng.__version__}"
     )
     app.include_router(router)
+    app.include_router(problem_router)
     app.include_router(llm_router)
 
     @app.exception_handler(LlmError)
     async def _llm_error(_: Request, exc: LlmError) -> JSONResponse:
         issues: list[Issue] = []
         if isinstance(exc, LlmRefused) and exc.said:
-            issues = [Issue(loc="provider", message=exc.said)]
+            issues = [Issue(loc="provider", message=exc.said, code="llm_refused")]
         elif isinstance(exc, OutputRejected):
-            issues = [Issue(loc=exc.rule, message=exc.reason)]
+            issues = [Issue(loc=exc.rule, message=exc.reason, code=exc.rule)]
         return _error(exc.status, ApiError(code=exc.code, message=exc.message, issues=issues))
 
     @app.exception_handler(Refused)
@@ -149,13 +173,13 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.exception_handler(PatchError)
     async def _patch(_: Request, exc: PatchError) -> JSONResponse:
-        issues = [Issue(loc=loc, message=message) for loc, message in exc.issues]
+        issues = [Issue(loc=loc, message=message, code="patch") for loc, message in exc.issues]
         return _error(400, ApiError(code="patch", message=exc.message, issues=issues))
 
     @app.exception_handler(ScaleError)
     async def _scale(_: Request, exc: ScaleError) -> JSONResponse:
         issues = [
-            Issue(loc=target, message=message)
+            Issue(loc=target, message=message, code="scale")
             for target, message in zip(exc.targets, exc.messages, strict=True)
         ]
         return _error(400, ApiError(code="invalid", message=zh.API_SCALE, issues=issues))
@@ -194,7 +218,7 @@ def create_app(settings: Settings) -> FastAPI:
         """The methods the routes at this path answer, as the Allow header lists them."""
         methods = {
             method
-            for route in (*router.routes, *llm_router.routes)
+            for route in (*router.routes, *problem_router.routes, *llm_router.routes)
             if isinstance(route, APIRoute) and route.path_regex.fullmatch(path)
             for method in route.methods or ()
         }
@@ -221,7 +245,7 @@ def create_app(settings: Settings) -> FastAPI:
             if loc[:1] == ["body"]:
                 loc = loc[1:]
             message = str(err.get("msg", "")).removeprefix(_VALUE_ERROR_PREFIX)
-            issues.append(Issue(loc=".".join(loc), message=message))
+            issues.append(Issue(loc=".".join(loc), message=message, code=str(err.get("type", ""))))
         return _error(422, ApiError(code="invalid", message=zh.API_INVALID, issues=issues))
 
     index = settings.static_dir / "index.html"
@@ -238,7 +262,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     if settings.static_dir.is_dir():
         app.router.routes.append(
-            _Pages("/", app=StaticFiles(directory=settings.static_dir), name="static")
+            _Pages(
+                "/",
+                app=_WithStaticHeaders(StaticFiles(directory=settings.static_dir)),
+                name="static",
+            )
         )
 
     # The last one added is the first to see a request: the access checks come before all.

@@ -21,10 +21,17 @@ _VALUE_ERROR_PREFIX = "Value error, "
 
 def validation_issues(exc: ValidationError) -> list[tuple[str, str]]:
     """(location, message) for each problem, the location written like ``scores.a.rent``."""
-    issues: list[tuple[str, str]] = []
+    return [(loc, msg) for loc, msg, _ in validation_issue_details(exc)]
+
+
+def validation_issue_details(exc: ValidationError) -> list[tuple[str, str, str]]:
+    """(location, message, code) for each Pydantic validation error."""
+    issues: list[tuple[str, str, str]] = []
     for err in exc.errors():
         msg = err["msg"].removeprefix(_VALUE_ERROR_PREFIX)
-        issues.append((".".join(str(part) for part in err["loc"]), msg))
+        loc = ".".join(str(part) for part in err["loc"])
+        code = str(err.get("type", ""))
+        issues.append((loc, msg, code))
     return issues
 
 

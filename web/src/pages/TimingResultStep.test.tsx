@@ -123,6 +123,8 @@ test("when every draw gives the same answer there is no bar, only the sentences"
   const fixed = copy();
   fixed.result.verdict.level = "fixed";
   fixed.explanation.verdict = "按你填的数 现在买　按这些数算，现在买 的期望成本更低。每一组算出来都一样，所以没有稳健度可报";
+  fixed.explanation.verdict_headline = "按你填的数 现在买";
+  fixed.explanation.verdict_detail = "按这些数算，现在买 的期望成本更低。每一组算出来都一样，所以没有稳健度可报";
   fixed.explanation.caveats = ["你填的数里没有会改变结论的范围。"];
   const { container } = show(fixed);
   expect(await screen.findByRole("heading", { level: 1, name: "按你填的数 现在买" })).toBeInTheDocument();
@@ -240,7 +242,7 @@ test("a change the service refuses is said, with where", async () => {
   const refused = new ApiFailure(400, {
     code: "patch",
     message: "改过之后的决策不成立，没有计算",
-    issues: [{ loc: "drop.size", message: "降价的幅度不能超过现价" }],
+    issues: [{ loc: "drop.size", message: "降价的幅度不能超过现价", code: "patch" }],
     targets: [],
     findings: [],
   });
@@ -294,7 +296,7 @@ test("a request the service finds wrong is shown with its places", async () => {
     new ApiFailure(422, {
       code: "invalid",
       message: "请求的内容有误",
-      issues: [{ loc: "model.drop.probability", message: "概率必须在 0 到 1 之间" }],
+      issues: [{ loc: "model.drop.probability", message: "概率必须在 0 到 1 之间", code: "value_error" }],
       targets: [],
       findings: [],
     }),

@@ -129,3 +129,20 @@ def test_bounds_below_zero_point_no_change_level_and_invalid_are_rejected() -> N
     # Half pushed out of [0.01, 0.49] rejected by model validation.
     with pytest.raises(PatchError):
         apply_allocation_patch(m, [PatchOp(target="categories.food.half", op="set", value=70000)])
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        PatchOp(target="categories.food.upper", op="scale", value=1e308),
+        PatchOp(target="categories.food.upper", op="shift", value=1e16),
+        PatchOp(target="categories.food.lower", op="shift", value=-1e308),
+        PatchOp(target="weights.food", op="scale", value=1e308),
+    ],
+)
+def test_a_patch_that_leaves_the_numbers_a_decision_may_hold_is_refused(op: PatchOp) -> None:
+    m = make(MONTHLY_NO_CHOICE)
+    with pytest.raises(PatchError):
+        apply_allocation_patch(m, [op])
+    with pytest.raises(PatchError):
+        compare_allocation(m, [op], samples=200, seed=0)

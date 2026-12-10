@@ -10,6 +10,7 @@ import {
   emptyTimingQuantity,
   emptyUnavailable,
   outcomeShares,
+  setTimingUnit,
   timingIssues,
   timingQuantityAt,
   timingUnconfirmed,
@@ -141,7 +142,7 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
     const q = timingQuantityAt(draft, target)!;
     const issue = issueAt(target);
     // The sum of the three is said once, under the bar; the inputs only show they are in it.
-    const said = issue !== undefined && shares.overLimit && issue.message.includes("加起来");
+    const said = issue !== undefined && shares.overLimit && issue.code === "probability_sum";
     return (
       <NumberRow
         draft={draft}
@@ -256,7 +257,7 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
               aria-label={T.unitLabel}
               placeholder={T.unitPlaceholder}
               value={draft.unit}
-              onChange={(e) => update((d) => ({ ...d, unit: e.target.value }))}
+              onChange={(e) => update((d) => setTimingUnit(d, e.target.value))}
             />
           </div>
         </div>

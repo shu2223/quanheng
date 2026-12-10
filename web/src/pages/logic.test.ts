@@ -1,12 +1,7 @@
 import { normalize } from "../model/draft";
 import { href, parse, type Route } from "../router";
-import { pastTippingPoint, splitVerdict } from "./ResultStep";
+import { pastTippingPoint } from "./ResultStep";
 import { positionOf, RATIOS, reconcile } from "./WeightsStep";
-
-test("the verdict splits at the ideographic space", () => {
-  expect(splitVerdict("倾向 A　A 在 81% 的情况下胜出（±0.8%）")).toEqual(["倾向 A", "A 在 81% 的情况下胜出（±0.8%）"]);
-  expect(splitVerdict("没有空格")).toEqual(["没有空格", ""]);
-});
 
 test("a suggested what-if value lies past the tipping point", () => {
   expect(pastTippingPoint(73050, 70000)).toBeGreaterThan(73050);

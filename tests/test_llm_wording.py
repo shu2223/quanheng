@@ -187,6 +187,13 @@ def test_connecting_words_are_not_verdicts() -> None:
     assert verdict_word_in("候选之间的差别来自这里") is None  # 选 alone is no advice
 
 
+def test_a_space_does_not_hide_a_word() -> None:
+    assert quantity_word_in("多 数情况") == "多数"
+    assert verdict_word_in("最终胜 出") == "胜出"
+    assert verdict_word_in("建 议 选它") == "建议选"
+    assert verdict_word_in("主要的原因是 通勤，所以值得先核对这项") is None
+
+
 def test_the_first_word_in_the_text_is_the_one_reported() -> None:
     assert verdict_word_in("先说领先，再说胜出") == "领先"
 
@@ -353,3 +360,31 @@ def test_a_share_written_as_a_percentage_is_an_amount() -> None:
 def test_very_is_not_ten() -> None:
     assert numbers_in("十分接近") == []
     assert numeral_in("十分接近") is None
+
+
+# ---------- an amount is read as written, not as any power of ten of it ----------
+
+
+def test_a_bare_number_is_not_a_power_of_ten_of_itself() -> None:
+    assert reads_as_amount(5000.0, "公寓A 月租 5000 元")
+    assert not reads_as_amount(50_000.0, "公寓A 月租 5000 元")
+    assert not reads_as_amount(500_000_000_000.0, "公寓A 月租 5000 元")
+
+
+def test_a_unit_that_is_written_scales_the_number_before_it_and_stands_alone_for_nothing() -> None:
+    assert reads_as_amount(78_000.0, "月租 7.8 万")
+    assert reads_as_amount(7.8, "月租 7.8 万")
+    assert not reads_as_amount(10_000.0, "月租 7.8 万")  # the unit alone is no number
+    assert reads_as_amount(3000.0, "3 千")
+    assert reads_as_amount(3500.0, "三千五")
+
+
+def test_with_the_sign_asked_for_a_minus_must_have_been_written() -> None:
+    assert reads_as_amount(-15.0, "基金A 亏损 -15%", match_sign=True)
+    assert not reads_as_amount(15.0, "基金A 亏损 -15%", match_sign=True)
+    assert not reads_as_amount(-15.0, "基金A 亏损 15%", match_sign=True)
+    assert reads_as_amount(-5000.0, "负 5000", match_sign=True)
+    assert reads_as_amount(30.0, "通勤 20-30 分钟", match_sign=True)  # a range, not a minus
+    assert reads_as_amount(0.0, "设为 0", match_sign=True)
+    # Left alone, as before, the sign is the direction of a change.
+    assert reads_as_amount(-5000.0, "减 5000")

@@ -8,7 +8,14 @@ import solveFile from "../../../tests/data/interface/rent-three-rooms.solve.json
 import { api, ApiFailure, type S } from "../api/client";
 import { App } from "../App";
 import { normalize } from "../model/draft";
-import { clearDescription, saveDescription, setAutoExplain, UNCONFIGURED_LLM } from "../model/llm";
+import {
+  clearDescription,
+  failureWithReason,
+  rejectedReason,
+  saveDescription,
+  setAutoExplain,
+  UNCONFIGURED_LLM,
+} from "../model/llm";
 import { forgetResults, ResultStep } from "./ResultStep";
 
 const detail = detailFile as unknown as S["ProblemDetail"];
@@ -77,7 +84,7 @@ test("settings saves, clears password input, folds provider message, and support
     new ApiFailure(502, {
       code: "llm_refused",
       message: "语言模型的服务拒绝了这次请求（HTTP 401）。多半是密钥不对。",
-      issues: [{ loc: "provider", message: "invalid key ending in ***" }],
+      issues: [{ loc: "provider", message: "invalid key ending in ***", code: "llm_refused" }],
     }),
   );
 
@@ -127,7 +134,7 @@ test("llm explain marks code-filled facts distinctly and shows nothing from reje
       new ApiFailure(422, {
         code: "llm_output_rejected",
         message: "语言模型的回答没有通过检查，已经丢弃。",
-        issues: [{ loc: "E4", message: "占位符之外出现了中文数字" }],
+        issues: [{ loc: "E4", message: "占位符之外出现了中文数字", code: "E4" }],
       }),
     )
     .mockResolvedValueOnce({
@@ -377,4 +384,43 @@ test("editing description mid-extraction resets loading state so extraction can 
   await user.type(box, "，乙月租 9000");
   expect(screen.getByRole("button", { name: "找出候选和数值" })).toBeEnabled();
   resolveSlow({ options: ["甲", "乙"], cells: [] });
+});
+
+// ---------- 6. every helper says which check threw its answer away ----------
+
+const REJECTED = new ApiFailure(422, {
+  code: "llm_output_rejected",
+  message: "语言模型的回答没有通过检查，已经丢弃。",
+  issues: [{ loc: "W5", message: "引文在你的话里找不到", code: "W5" }],
+});
+
+test("the kind of check that rejected an answer is named, and only for a rejected answer", () => {
+  expect(rejectedReason(REJECTED)).toBe("引文在你的话里找不到");
+  expect(failureWithReason(REJECTED)).toBe("语言模型的回答没有通过检查，已经丢弃。（引文在你的话里找不到）");
+  const refused = new ApiFailure(502, {
+    code: "llm_refused",
+    message: "服务拒绝了",
+    issues: [{ loc: "provider", message: "invalid key", code: "llm_refused" }],
+  });
+  expect(rejectedReason(refused)).toBeNull();
+  expect(failureWithReason(refused)).toBe("服务拒绝了");
+  expect(rejectedReason(new Error("x"))).toBeNull();
+});
+
+test("ask whatif and describe show which check rejected the answer", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(api, "llmSettings").mockResolvedValue(CONFIGURED);
+  vi.spyOn(api, "llmWhatIf").mockRejectedValue(REJECTED);
+  const view = render(<ResultStep draft={normalize(example)} edit={() => {}} />);
+  const box = await screen.findByLabelText("用自然语言描述改动");
+  await user.type(box, "房租涨两成");
+  await user.click(screen.getByRole("button", { name: "翻译成改动" }));
+  expect((await screen.findAllByText(/引文在你的话里找不到/)).length).toBeGreaterThan(0);
+  view.unmount();
+
+  vi.spyOn(api, "llmProblem").mockRejectedValue(REJECTED);
+  show("#/describe");
+  await user.type(await screen.findByLabelText("描述一个决策"), "比较两套房子");
+  await user.click(screen.getByRole("button", { name: "起草问题文件" }));
+  expect((await screen.findAllByText(/引文在你的话里找不到/)).length).toBeGreaterThan(0);
 });

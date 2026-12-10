@@ -76,12 +76,22 @@
             ],
             "title": "Disagrees Note"
           },
+          "heading": {
+            "default": "",
+            "title": "Heading",
+            "type": "string"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/AllocationChoiceDiffLine"
             },
             "title": "Lines",
             "type": "array"
+          },
+          "subtitle": {
+            "default": "",
+            "title": "Subtitle",
+            "type": "string"
           },
           "title": {
             "title": "Title",
@@ -124,6 +134,28 @@
             ],
             "title": "Choice Verdict"
           },
+          "choice_verdict_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Verdict Detail"
+          },
+          "choice_verdict_headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Verdict Headline"
+          },
           "headline_plan": {
             "anyOf": [
               {
@@ -164,6 +196,16 @@
           },
           "plan_verdict": {
             "title": "Plan Verdict",
+            "type": "string"
+          },
+          "plan_verdict_detail": {
+            "default": "",
+            "title": "Plan Verdict Detail",
+            "type": "string"
+          },
+          "plan_verdict_headline": {
+            "default": "",
+            "title": "Plan Verdict Headline",
             "type": "string"
           },
           "reminder": {
@@ -893,36 +935,6 @@
         "title": "AllocationTippingPoint",
         "type": "object"
       },
-      "AllocationValidateResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "issues": {
-            "items": {
-              "$ref": "#/components/schemas/Issue"
-            },
-            "title": "Issues",
-            "type": "array"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
-          "valid": {
-            "title": "Valid",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "valid",
-          "issues",
-          "missing"
-        ],
-        "title": "AllocationValidateResponse",
-        "type": "object"
-      },
       "AllocationVerdict": {
         "additionalProperties": false,
         "properties": {
@@ -1227,6 +1239,11 @@
       "AllocationWhyPlanSection": {
         "additionalProperties": false,
         "properties": {
+          "heading": {
+            "default": "",
+            "title": "Heading",
+            "type": "string"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/AllocationMarginalLine"
@@ -1236,6 +1253,11 @@
           },
           "principle": {
             "title": "Principle",
+            "type": "string"
+          },
+          "subtitle": {
+            "default": "",
+            "title": "Subtitle",
             "type": "string"
           },
           "title": {
@@ -1852,6 +1874,16 @@
           },
           "verdict": {
             "title": "Verdict",
+            "type": "string"
+          },
+          "verdict_detail": {
+            "default": "",
+            "title": "Verdict Detail",
+            "type": "string"
+          },
+          "verdict_headline": {
+            "default": "",
+            "title": "Verdict Headline",
             "type": "string"
           },
           "why": {
@@ -2853,6 +2885,11 @@
       "Issue": {
         "additionalProperties": false,
         "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
           "loc": {
             "title": "Loc",
             "type": "string"
@@ -3017,6 +3054,7 @@
           "previous": {
             "anyOf": [
               {
+                "maxLength": 262144,
                 "type": "string"
               },
               {
@@ -5136,6 +5174,16 @@
             "title": "Verdict",
             "type": "string"
           },
+          "verdict_detail": {
+            "default": "",
+            "title": "Verdict Detail",
+            "type": "string"
+          },
+          "verdict_headline": {
+            "default": "",
+            "title": "Verdict Headline",
+            "type": "string"
+          },
           "why": {
             "anyOf": [
               {
@@ -5992,12 +6040,22 @@
       "TimingWhySection": {
         "additionalProperties": false,
         "properties": {
+          "heading": {
+            "default": "",
+            "title": "Heading",
+            "type": "string"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TimingTermLine"
             },
             "title": "Lines",
             "type": "array"
+          },
+          "subtitle": {
+            "default": "",
+            "title": "Subtitle",
+            "type": "string"
           },
           "title": {
             "title": "Title",
@@ -6143,6 +6201,13 @@
               "$ref": "#/components/schemas/Issue"
             },
             "title": "Issues",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
             "type": "array"
           },
           "valid": {
@@ -6421,6 +6486,11 @@
       "WhySection": {
         "additionalProperties": false,
         "properties": {
+          "heading": {
+            "default": "",
+            "title": "Heading",
+            "type": "string"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/ContributionLine"
@@ -6438,6 +6508,11 @@
               }
             ],
             "title": "Note"
+          },
+          "subtitle": {
+            "default": "",
+            "title": "Subtitle",
+            "type": "string"
           },
           "title": {
             "title": "Title",
@@ -6646,104 +6721,6 @@
           }
         },
         "summary": "Allocation Solve"
-      }
-    },
-    "/api/allocation/validate": {
-      "post": {
-        "operationId": "allocation_validate_api_allocation_validate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AllocationValidateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Allocation Validate"
       }
     },
     "/api/allocation/whatif": {
@@ -7030,6 +7007,105 @@
           }
         },
         "summary": "Create Decision"
+      }
+    },
+    "/api/decisions/validate": {
+      "post": {
+        "description": "Validate a decision or draft of any kind using the model registry.",
+        "operationId": "validate_decision_route_api_decisions_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Validate Decision Route"
       }
     },
     "/api/decisions/{decision_id}": {
@@ -8827,7 +8903,7 @@
     },
     "/api/problems/{problem_hash}/decisions": {
       "post": {
-        "description": "A new decision about these candidates: the draft built from the problem file, saved.\n\nIts cells are empty, and every reference value and order of levels the file suggested\nwaits for the user's confirmation; the engine computes nothing before that.\n\nWith `carry_over`, what the user settled in the decision it names is brought along, as\nfar as the file says exactly what that decision was made with; the answer lists it item\nby item. The decision named must be the one this problem's page offers at this moment,\nas it stood when it was offered. When it no longer is (it was saved again, deleted, or a\nnewer one was finished meanwhile), nothing is made: the user agreed to carry over from\nthat decision as it was named to them, not from another.",
+        "description": "A new decision about these candidates: the draft built from the problem file, saved.",
         "operationId": "new_from_problem_api_problems__problem_hash__decisions_post",
         "parameters": [
           {
@@ -9222,104 +9298,6 @@
         "summary": "Timing Solve"
       }
     },
-    "/api/timing/validate": {
-      "post": {
-        "operationId": "timing_validate_api_timing_validate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Timing Validate"
-      }
-    },
     "/api/timing/whatif": {
       "post": {
         "operationId": "timing_whatif_api_timing_whatif_post",
@@ -9416,104 +9394,6 @@
           }
         },
         "summary": "Timing Whatif"
-      }
-    },
-    "/api/validate": {
-      "post": {
-        "operationId": "validate_api_validate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "summary": "Validate"
       }
     },
     "/api/weights/pairwise": {

@@ -11,6 +11,7 @@ import {
   normalizeTiming,
   outcomeShares,
   readTimingQuantity,
+  setTimingUnit,
   timingDamage,
   timingIssues,
   timingTooNew,
@@ -162,7 +163,7 @@ test("rule 8 marks every chance when the three together can be more than everyth
   const sums = outcomeShares(d);
   expect(sums.overLimit).toBe(true);
   expect(sums.upperSum).toBeCloseTo(1.18, 12);
-  const found = timingIssues(d).filter((p) => p.message.includes("加起来"));
+  const found = timingIssues(d).filter((p) => p.code === "probability_sum");
   expect(found.map((p) => p.path)).toEqual(["drop.probability", "rise.probability", "unavailable.probability"]);
   expect(found[0]!.message).toBe(zh.timing.probabilitySum("118%"));
 });
@@ -180,6 +181,18 @@ test("rule 10: a drop in money is at most the lowest price, a drop in share at m
   expect(timingIssues(d)).toEqual([{ path: "drop.size", message: zh.timing.dropShareAboveOne }]);
 });
 
+test("rule 7 also holds for the chance that the plan changes", () => {
+  const d = valid();
+  for (const bad of [-0.1, 1.1]) {
+    d.plan_change!.probability.value = { kind: "exact", value: bad };
+    expect(timingIssues(d)).toContainEqual({ path: "plan_change.probability", message: zh.timing.probabilityRange });
+  }
+  for (const fine of [0, 1]) {
+    d.plan_change!.probability.value = { kind: "exact", value: fine };
+    expect(timingIssues(d).filter((p) => p.path === "plan_change.probability")).toEqual([]);
+  }
+});
+
 test("rules 3, 6 and 9, and a unit that is not the model's", () => {
   const d = valid();
   d.wait.name = " " + d.now.name + " ";
@@ -195,6 +208,17 @@ test("rules 3, 6 and 9, and a unit that is not the model's", () => {
       `unavailable.cost|${zh.timing.unitMismatch("日元")}`,
     ]),
   );
+});
+
+test("setTimingUnit updates top-level unit and clears per-quantity units", () => {
+  const d = valid();
+  d.now.price.unit = "日元";
+  d.unavailable!.cost.unit = "日元";
+  const next = setTimingUnit(d, "人民币");
+  expect(next.unit).toBe("人民币");
+  expect(next.now.price.unit).toBe("");
+  expect(next.unavailable!.cost.unit).toBe("");
+  expect(timingIssues(next)).toEqual([]);
 });
 
 test("bounds and averages: a range is its middle, three points are their mean, a broken one is nothing", () => {

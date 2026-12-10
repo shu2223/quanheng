@@ -345,14 +345,14 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
   };
   const lead = leader === "wait" ? names.wait : names.now;
   const other = leader === "wait" ? names.now : names.wait;
-  const at = e.why ? e.why.title.indexOf("（") : -1;
   const opsOrDefault: TimingOp[] = ops.length > 0 ? ops : [{ target: e.inputs[0]?.target ?? "", op: "scale", value: null }];
 
   return (
     <>
       <VerdictCardView
         title={e.title}
-        verdict={e.verdict}
+        headline={e.verdict_headline ?? ""}
+        detail={e.verdict_detail || undefined}
         level={result.verdict.level}
         reminder={e.reminder}
         showBar={result.verdict.level !== "fixed"}
@@ -389,8 +389,8 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
       </Section>
       {e.why && (
         <DivergingBars
-          title={at > 0 ? e.why.title.slice(0, at) : e.why.title}
-          lead={at > 0 ? e.why.title.slice(at + 1).replace(/）$/, "") : undefined}
+          title={e.why.heading ?? e.why.title}
+          lead={e.why.subtitle || undefined}
           leftLabel={zh.favours(other)}
           rightLabel={zh.favours(lead)}
           items={e.why.lines.map((l) => ({ key: l.term, name: l.name, value: l.value, text: l.text }))}

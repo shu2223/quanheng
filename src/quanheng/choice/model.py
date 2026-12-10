@@ -25,6 +25,8 @@ Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+$")]
 SCHEMA_VERSION: Literal[2] = 2
 LEVEL_BAD, LEVEL_GOOD = 0.0, 10.0  # the scale of a criterion with levels
 MIN_LEVELS, MAX_LEVELS = 2, 7
+# A decision this large would need memory and time out of all proportion to a decision.
+MAX_OPTIONS, MAX_CRITERIA = 50, 20
 
 State = Literal["unconfirmed", "confirmed", "changed"]
 
@@ -299,8 +301,12 @@ def check_structure(
     """The rules that span fields; `constraints` is the criterion each constraint names."""
     if len(options) < 2:
         raise ValueError("options 至少需要 2 个候选")
+    if len(options) > MAX_OPTIONS:
+        raise ValueError(zh.TOO_MANY_OPTIONS.format(limit=MAX_OPTIONS))
     if not criteria:
         raise ValueError("criteria 至少需要 1 条准则")
+    if len(criteria) > MAX_CRITERIA:
+        raise ValueError(zh.TOO_MANY_CRITERIA.format(limit=MAX_CRITERIA))
     option_ids = [o.id for o in options]
     criterion_ids = [c.id for c in criteria]
     for ids, place in ((option_ids, "options"), (criterion_ids, "criteria")):

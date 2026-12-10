@@ -157,7 +157,11 @@
   "explanation": {
     "title": "每月到手预算怎么分？",
     "choice_verdict": null,
+    "choice_verdict_headline": null,
+    "choice_verdict_detail": null,
     "plan_verdict": "分法说不准　“伙食”的建议区间占了总量的 17%",
+    "plan_verdict_headline": "分法说不准",
+    "plan_verdict_detail": "“伙食”的建议区间占了总量的 17%",
     "win_meaning": null,
     "reminder": "在你给出的范围、曲线和权重之内成立。曲线和权重是你的偏好，是这类模型里最主观的部分；不代表事后一定更好。",
     "headline_plan": {
@@ -211,7 +215,7 @@
       "notes": [
         "括号里是建议区间：在你给的范围之内抽样，九成情况下最优的金额落在里面",
         "每一类的区间是分别统计的，不能每类都取下端或都取上端。要一个加起来正好等于总量的分法，用括号外的数",
-        "区间两端各有抽样误差，最大约 ±839.3 日元/月"
+        "区间两端各有抽样误差，最大约 ±428.2 日元/月"
       ],
       "feasible_share": 1.0,
       "central_feasible": true
@@ -219,6 +223,8 @@
     "shortfalls": null,
     "why_plan": {
       "title": "为什么这样分（按中心值计算）",
+      "heading": "为什么这样分",
+      "subtitle": "按中心值计算",
       "principle": "在中间的几类，再多一元的好处相等：从哪一类挪一元到另一类，都不会更好",
       "lines": [
         {

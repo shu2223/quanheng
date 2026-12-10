@@ -14,10 +14,7 @@ bytes: every read compares them, by their SHA-256, with what was checked.
 """
 
 import hashlib
-import os
 import re
-import stat
-import sys
 import threading
 from collections import Counter
 from collections.abc import Iterable
@@ -29,7 +26,7 @@ from quanheng.problem.check import load_bytes
 from quanheng.problem.identity import content_hash
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.rules import Finding, Report
-from quanheng.server.store import iso_time, move_to_trash, write_atomic, write_new
+from quanheng.server.store import iso_time, move_to_trash, read_regular, write_atomic, write_new
 
 SUFFIX = ".problem.json"
 _HASH = re.compile(r"[0-9a-f]{64}")
@@ -83,22 +80,7 @@ def _read_regular(path: Path) -> tuple[bytes, float] | None:
     A symbolic link is not followed. More bytes than a problem file may have are not read:
     such a file is no problem of the library anyway.
     """
-    if sys.platform == "win32" and os.path.islink(path):  # Windows has no O_NOFOLLOW
-        return None
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    try:
-        fd = os.open(path, flags)
-    except OSError:
-        return None
-    try:
-        with os.fdopen(fd, "rb") as stream:
-            status = os.fstat(stream.fileno())
-            if not stat.S_ISREG(status.st_mode):
-                return None
-            data = stream.read(limits.MAX_BYTES + 1)
-    except OSError:
-        return None
-    return data, status.st_mtime
+    return read_regular(path, limits.MAX_BYTES)
 
 
 class ProblemStore:

@@ -124,6 +124,10 @@ OUTCOME_WORDS = (
     "最佳",
     "首选",
     "不如",
+    "更强",
+    "优势",
+    "压倒",
+    "淘汰",
     "赢",
     "输",
 )
@@ -132,6 +136,8 @@ ADVICE_WORDS = (
     *problem_zh.RANKING_WORDS,
     "该选",
     "就选",
+    "直接选",
+    "果断选",
     "我会选",
     "毫无疑问",
     "毋庸置疑",
@@ -146,8 +152,12 @@ ADVICE_WORDS = (
 
 
 def _first_of(words: Sequence[str], text: str) -> str | None:
-    found = [(text.find(word), word) for word in words if word in text]
-    return min(found)[1] if found else None
+    # A space is a character a model may write, so "胜 出" must read as "胜出".
+    for candidate in (text, text.replace(" ", "")):
+        found = [(candidate.find(word), word) for word in words if word in candidate]
+        if found:
+            return min(found)[1]
+    return None
 
 
 def quantity_word_in(text: str) -> str | None:
@@ -274,15 +284,52 @@ def _factors(stated: Stated) -> tuple[float, ...]:
     return (n,)
 
 
-def _amounts(stated: Stated) -> tuple[float, ...]:
-    n = stated.value
-    if stated.kind == "percent":  # a share written as a percentage, or a value whose unit is %
-        return (n / 100, n)
-    if stated.kind == "tenth":
-        return (n / 10,)
-    if stated.kind in ("discount", "times"):
-        return ()
-    return tuple(n * 10**k for k in range(9))  # 7.8 万 is 78000, 3 千 is 3000
+_SCALE_UNITS = {"十": 10.0, "百": 100.0, "千": 1_000.0, "万": 10_000.0, "亿": 100_000_000.0}
+_AMOUNT_TABLE = str.maketrans("０１２３４５６７８９．，％－−", "0123456789.,%--")
+# A minus is a sign only when no digit stands right before it: 20-30 is a range.
+_AMOUNT = re.compile(
+    r"(?P<neg>(?<![\d.,])(?<![\d.,] )-|负)?\s*(?P<per>百分之)?\s*"
+    rf"(?P<number>\d[\d,]*(?:\.\d+)?|[{_CHINESE}]+)\s*"
+    r"(?:(?P<mark>[%成折倍])|(?P<scale>[十百千万亿]))?"
+)
+
+
+def _amount_readings(text: str) -> list[tuple[float, bool]]:
+    """What each number a text states can be read as an amount: (magnitude, written negative).
+
+    A bare number is only itself; it is a power of ten of itself only when the unit says so
+    (7.8 万 is 78000, 3 千 is 3000). A lone unit with no number before it is no number at all.
+    """
+    text = _plain(_without_idioms(text).translate(_AMOUNT_TABLE))
+    found: list[tuple[float, bool]] = []
+
+    def add(value: float, negative: bool) -> None:
+        if math.isfinite(value) and (value, negative) not in found:
+            found.append((value, negative))
+
+    for match in _AMOUNT.finditer(text):
+        written = match.group("number")
+        digits = written[0].isdigit()
+        if not digits and all(char in _SCALE_UNITS for char in written) and len(written) == 1:
+            continue
+        n = float(written.replace(",", "")) if digits else _read_chinese(written)
+        negative = match.group("neg") is not None
+        mark = match.group("mark")
+        if match.group("per") or mark == "%":
+            add(n / 100, negative)
+            add(n, negative)
+        elif mark == "成":
+            add(n / 10, negative)
+        elif mark in ("折", "倍"):
+            continue
+        else:
+            add(n, negative)
+            scale = match.group("scale")
+            if scale is not None:
+                add(n * _SCALE_UNITS[scale], negative)
+    if "半" in text:
+        add(0.5, False)
+    return found
 
 
 def reads_as_factor(value: float, said: str) -> bool:
@@ -295,11 +342,17 @@ def reads_as_factor(value: float, said: str) -> bool:
     return any(r > 0 and _same(value, r) for stated in stated_in(said) for r in _factors(stated))
 
 
-def reads_as_amount(value: float, said: str) -> bool:
+def reads_as_amount(value: float, said: str, *, match_sign: bool = False) -> bool:
     """Whether `value`, as an amount, is a reading of a number `said` states.
 
-    A bare number reads as itself times a power of ten up to 10^8 (7.8 万 is 78000); a
-    percentage as that share or as itself. The sign is the direction of a change and is not
-    read.
+    A bare number reads as itself, and as a multiple of ten of itself only where a unit says
+    so (7.8 万 is 78000); a percentage as that share or as itself. By default the sign is the
+    direction of a change and is not read. With `match_sign` it is: a number is negative
+    only when the text wrote a minus, and positive only when it did not.
     """
-    return any(_same(abs(value), r) for stated in stated_in(said) for r in _amounts(stated))
+    for magnitude, negative in _amount_readings(said):
+        if not _same(abs(value), magnitude):
+            continue
+        if not match_sign or value == 0.0 or (value < 0.0) == negative:
+            return True
+    return False

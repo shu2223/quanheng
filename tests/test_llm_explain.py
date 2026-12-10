@@ -289,9 +289,20 @@ def test_messages_retry_appends_rule_and_reason(hand_model: ChoiceModel) -> None
         ('{"paragraphs": ["这个更好"]}', "E6"),
         ('{"paragraphs": ["应该选这个"]}', "E6"),
         ('{"paragraphs": ["肯定没错"]}', "E6"),
+        # a space is allowed, so it must not split a word apart
+        ('{"paragraphs": ["多 数时候"]}', "E5"),
+        ('{"paragraphs": ["最终胜 出"]}', "E6"),
+        ('{"paragraphs": ["建 议 选这个"]}', "E6"),
+        # words for who is ahead that were missing
+        ('{"paragraphs": ["明显更强"]}', "E6"),
+        ('{"paragraphs": ["更具优势"]}', "E6"),
+        ('{"paragraphs": ["完全压倒对方"]}', "E6"),
+        ('{"paragraphs": ["直接选择它"]}', "E6"),
+        ('{"paragraphs": ["果断淘汰对方"]}', "E6"),
         # E7: option name, criterion name, or level label written directly outside placeholders
         ('{"paragraphs": ["看看甲的表现"]}', "E7"),
         ('{"paragraphs": ["主要看房租变化"]}', "E7"),
+        ('{"paragraphs": ["主要看房 租变化"]}', "E7"),
         ('{"paragraphs": ["如果达到全天明亮"]}', "E7"),
     ],
 )

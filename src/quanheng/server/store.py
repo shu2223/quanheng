@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import sys
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,6 +13,9 @@ from typing import Any
 
 from quanheng.files import (
     move_to_trash as move_to_trash,
+)
+from quanheng.files import (
+    read_regular as read_regular,
 )
 from quanheng.files import (
     write_atomic as write_atomic,
@@ -82,10 +86,17 @@ def _mend(value: Any) -> tuple[Any, bool]:
     return value, False
 
 
+def _reject_constant(token: str) -> Any:
+    """``json.loads`` accepts NaN and Infinity; a decision file may hold neither."""
+    raise ValueError(token)
+
+
 def _encode(model: dict[str, Any]) -> bytes:
     try:
-        data = (json.dumps(model, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    except UnicodeEncodeError as exc:
+        data = (json.dumps(model, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode(
+            "utf-8"
+        )
+    except (UnicodeEncodeError, ValueError) as exc:
         raise Unencodable from exc
     if len(data) > MAX_BYTES:
         raise TooLarge
@@ -101,6 +112,9 @@ class DecisionStore:
     def __init__(self, root: Path) -> None:
         self.dir = root / "decisions"
         self.trash = root / "trash"
+        # One request at a time changes the decisions: a save cannot bring back what a
+        # delete just moved away, and two saves do not interleave.
+        self._lock = threading.RLock()
 
     def _path(self, decision_id: str) -> Path:
         if not _ID.match(decision_id):
@@ -115,19 +129,18 @@ class DecisionStore:
         read all the same, with the replacement character in their place, and marked
         `garbled`: it can be listed and named, not opened.
         """
-        try:
-            raw = path.read_bytes()
-            mtime = path.stat().st_mtime
-        except OSError as exc:
-            raise NotFound from exc
+        found = read_regular(path, MAX_BYTES)
+        if found is None or len(found[0]) > MAX_BYTES:
+            raise NotFound
+        raw, mtime = found
         garbled = False
         try:
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             text, garbled = raw.decode("utf-8-sig", errors="replace"), True
         try:
-            data = json.loads(text)
-        except json.JSONDecodeError as exc:
+            data = json.loads(text, parse_constant=_reject_constant)
+        except ValueError as exc:  # JSONDecodeError is one; so is a NaN or Infinity
             raise NotFound from exc
         if not isinstance(data, dict):
             raise NotFound
@@ -144,44 +157,47 @@ class DecisionStore:
         if not self.dir.is_dir():
             return []
         items: list[Stored] = []
-        for path in self.dir.glob("*.json"):
-            if not _ID.match(path.stem):
-                continue
-            try:
-                items.append(self._read(path))
-            except NotFound:
-                continue
+        with self._lock:
+            for path in self.dir.glob("*.json"):
+                if not _ID.match(path.stem):
+                    continue
+                try:
+                    items.append(self._read(path))
+                except NotFound:
+                    continue
         items.sort(key=lambda s: (s.updated_at, s.id), reverse=True)
         return items
 
     def get(self, decision_id: str) -> Stored:
         """The decision; `Unreadable` when its file is mis-encoded."""
-        stored = self._read(self._path(decision_id))
+        with self._lock:
+            stored = self._read(self._path(decision_id))
         if stored.garbled:
             raise Unreadable
         return stored
 
     def create(self, model: dict[str, Any]) -> Stored:
         data = _encode(model)
-        while True:
-            decision_id = secrets.token_hex(6)
-            path = self._path(decision_id)
-            if not path.exists():
-                break
-        write_atomic(path, data)
-        return self.get(decision_id)
+        with self._lock:
+            while True:
+                decision_id = secrets.token_hex(6)
+                if write_new(self._path(decision_id), data):
+                    break
+            return self.get(decision_id)
 
     def save(self, decision_id: str, model: dict[str, Any]) -> Stored:
         path = self._path(decision_id)
-        if not path.is_file():
-            raise NotFound
-        write_atomic(path, _encode(model))
-        return self.get(decision_id)
+        with self._lock:
+            if not path.is_file():
+                raise NotFound
+            write_atomic(path, _encode(model))
+            return self.get(decision_id)
 
     def delete(self, decision_id: str) -> None:
         """Move the file to ``trash/`` rather than deleting it, so it can be recovered."""
         path = self._path(decision_id)
-        if not path.is_file():
-            raise NotFound
-        if not move_to_trash(path, self.trash, decision_id, ".json"):
-            raise NotFound
+        with self._lock:
+            if not path.is_file():
+                raise NotFound
+            if not move_to_trash(path, self.trash, decision_id, ".json"):
+                raise NotFound

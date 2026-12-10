@@ -27,13 +27,22 @@ Early development. Milestones (from section 12 of the design document and sectio
 
 ## Try it
 
+From a source checkout you need Python 3.11 or later and [uv](https://docs.astral.sh/uv/); the browser interface also needs Node 20.19 or later, and has to be built once (the page says "not built" until then):
+
+```bash
+uv sync
+cd web && npm ci && npm run build && cd ..
+```
+
+The interface and the output are in Chinese.
+
 ### In the browser
 
 ```bash
 uv run quanheng serve
 ```
 
-This starts a local service on `127.0.0.1` and opens the interface in your browser. The first page has two groups, problems and decisions. Create a decision or open the bundled example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if"; or import a problem file first and make a decision from it (see "Using a problem file in the browser"). Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Imported problem files are kept as they are in the `problems` folder there. Deleted decisions and problem files go to the `trash` folder. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
+This starts a local service on `127.0.0.1` and opens the interface in your browser. The first page has a card for each kind of decision (choice among options, now or later, how to split an amount), each with a bundled example, and two groups below: problems and decisions. Create a decision or open an example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if"; or import a problem file first and make a choice decision from it (see "Using a problem file in the browser"). Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Imported problem files are kept as they are in the `problems` folder there. Deleted decisions and problem files go to the `trash` folder. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
 
 Running from a source checkout, build the interface once first (see Development).
 
@@ -115,9 +124,48 @@ uv run quanheng solve examples/flight-now-or-wait.json
 
 `whatif` works as it does for a choice (`--set`, `--scale` and `--shift` on the numbers of the file). In the browser, the first page has a card for each kind of decision.
 
+### A decision about splitting an amount
+
+An allocation decision splits one amount (a monthly budget, say) among categories, and can also choose between candidates that change what is left to split. Each flexible category has a lower and an upper bound and a "half point": the amount at which half of the category's benefit is reached, which fixes how quickly more money stops helping. The solver is exact, not iterative; the intervals say how much the best split moves as your ranges and weights vary. The half points and weights are your preferences, not facts.
+
+```bash
+uv run quanheng solve examples/budget-two-homes.json
+```
+
+```text
+每月的钱怎么分、住哪套房？
+倾向 公寓 B　公寓 B 在 77% 的情况下胜出（±0.8%）
+选 公寓 B 时，分法说不准　“娱乐”的建议区间占了总量的 16%
+“胜出”指：按每次抽样的数值把日元/月分到最好之后，总的好处最高。
+在你给出的范围、曲线和权重之内成立。曲线和权重是你的偏好，是这类模型里最主观的部分；不代表事后一定更好。
+
+建议的分法（选 公寓 B 时，可分配 112,000 日元/月）
+  伙食　83,200（64,109–90,000） 日元/月　大致
+  娱乐　28,800（17,177–48,291） 日元/月　说不准
+  · 括号里是建议区间：在你给的范围之内抽样，九成情况下最优的金额落在里面
+  · 每一类的区间是分别统计的，不能每类都取下端或都取上端。要一个加起来正好等于总量的分法，用括号外的数
+  · 区间两端各有抽样误差，最大约 ±584 日元/月
+...
+```
+
+`examples/budget-monthly.json` is the same without candidates. `whatif` also takes the bounds of a category, outside the range you gave (the part beyond is extrapolated along the same curve, and the answer says so), and the total:
+
+```bash
+uv run quanheng whatif examples/budget-two-homes.json --set total=230000
+```
+
+```text
+总量：190,000–210,000 → 230,000
+
+之前：倾向 公寓 B　公寓 B 在 77% 的情况下胜出（±0.8%）
+之后：难分高下　公寓 A 略占上风，在 59% 的情况下胜出（±1.0%）
+结论翻转了。
+...
+```
+
 ## Problem files
 
-A problem file is a reusable template for one kind of decision: which criteria to compare, what each one measures, how to get the number, and suggested reference values with their reasons. An LLM (or a person) writes it outside the application against a specification; a checker validates it. It carries no weights, no scores and no recommendation: those stay with you. A file that passes the checker can be imported in the browser and filled in there (see "Using a problem file in the browser"), or turned into a decision draft and solved on the command line (see "From a problem file to a result").
+A problem file is a reusable template for one kind of decision: which criteria to compare, what each one measures, how to get the number, and suggested reference values with their reasons. An LLM (or a person) writes it outside the application against a specification; a checker validates it. It carries no weights, no scores and no recommendation: those stay with you. Specification 1.0 covers choice decisions only, with its text in Chinese (`zh-CN`). A file that passes the checker can be imported in the browser and filled in there (see "Using a problem file in the browser"), or turned into a decision draft and solved on the command line (see "From a problem file to a result").
 
 Write the authoring kit to a folder: the specification, a JSON Schema, a guide for the author, and example files.
 
@@ -251,12 +299,12 @@ uv run quanheng problem kit docs/problem-kit --force
 
 ## Optional in-app LLM
 
-Without any language-model configuration, all manual forms, the problem library, and every deterministic calculation remain complete. Opening "语言模型（可选）" (`#/settings`) from the bottom of the home page — or setting `QUANHENG_LLM_BASE_URL`, `QUANHENG_LLM_MODEL`, and `QUANHENG_LLM_API_KEY` in the environment — enables four click-triggered helpers:
+Without any language-model configuration, all manual forms, the problem library, and every deterministic calculation remain complete. The helpers work on choice decisions and the problem files for them, not yet on timing or allocation decisions. Opening "语言模型（可选）" (`#/settings`) from the bottom of the home page — or setting `QUANHENG_LLM_BASE_URL`, `QUANHENG_LLM_MODEL`, and `QUANHENG_LLM_API_KEY` in the environment — enables four click-triggered helpers (the explanation can also be made to run by itself after each fresh result, with a switch on the settings page that is kept in this browser only):
 
 - **Explanation**: adds up to three connecting paragraphs below the engine's deterministic output using placeholders only; prose outside placeholders is restricted by a Chinese character/punctuation whitelist with no numerals or verdict/ranking words, and code fills subject-bearing facts.
 - **Natural-language what-if**: translates a question into form patches whose quotes appear verbatim in your question and whose magnitudes derive from numbers stated there; populates the form and stops until you click compare.
 - **In-app problem drafting**: drafts a problem file from a short description, stamps identity (`id`, `version`, `authoring`) and strips `sources`/`quotes` in code, and runs the same problem-file checker (up to 3 page-driven attempts) before manual import.
-- **Candidate and value extraction**: extracts candidate names and numeric criterion values from text; entries become `quoted` only when verbatim option name, quote, and unsigned numeric match hold, otherwise downgrading to `llm_inferred` with fixed code-written reasons — all entering unconfirmed.
+- **Candidate and value extraction**: extracts candidate names and numeric criterion values from text; entries become `quoted` only when verbatim option name, quote, and numeric value and sign match (a bare number counts as itself, and as a multiple of ten only where the quote writes a unit such as 万), otherwise downgrading to `llm_inferred` with fixed code-written reasons — all entering unconfirmed.
 
 **Connection and key boundaries**: calls OpenAI-compatible `/chat/completions` only. Remote endpoints require `https://`; `http://` is restricted to loopback hosts (verified on connect, bypassing proxies). API keys are never returned by the service, logged, or stored in decision files or browser storage; choosing "remember on this machine" stores plain text in `llm.json` in the user data directory (leave unchecked for memory-only, or use environment variables).
 

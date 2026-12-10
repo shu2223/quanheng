@@ -743,3 +743,41 @@ def test_recheck_rejects_conflicting_found_names_and_downgrades_invalid_found() 
     )
     assert checked[0].source == "llm_inferred"
     assert checked[0].reason == zh_fill.REASON_OPTION_NOT_IN_TEXT
+
+
+# ---------- F3: a number is "quoted" only when it reads from the quote ----------
+
+
+def _one_cell(text: str, found: str, quote: str, value: dict[str, object]) -> FoundCell:
+    payload = {
+        "options": [{"name": found}, {"name": "乙"}],
+        "cells": [{"option": 0, "criterion": "rent", "value": value, "quote": quote}],
+    }
+    found_cells = settle(json.dumps(payload, ensure_ascii=False), text, _problem()).cells
+    assert len(found_cells) == 1
+    return found_cells[0]
+
+
+@pytest.mark.parametrize("wrong", [50_000, 500_000_000_000])
+def test_a_wrong_power_of_ten_is_not_quoted(wrong: int) -> None:
+    text = "公寓A 月租 5000 元，乙月租 6000 元"
+    cell = _one_cell(text, "公寓A", "公寓A 月租 5000 元", {"kind": "exact", "value": wrong})
+    assert cell.source == "llm_inferred" and cell.reason == zh_fill.REASON_NUMBER_MISMATCH
+
+
+def test_a_dropped_minus_is_not_quoted_and_a_written_one_is() -> None:
+    text = "基金A 亏损 -15%，乙持平"
+    quote = "基金A 亏损 -15%"
+    dropped = _one_cell(text, "基金A", quote, {"kind": "exact", "value": 15})
+    assert dropped.source == "llm_inferred" and dropped.reason == zh_fill.REASON_NUMBER_MISMATCH
+    kept = _one_cell(text, "基金A", quote, {"kind": "exact", "value": -15})
+    assert kept.source == "quoted" and kept.reason is None
+
+
+def test_a_number_in_the_option_name_is_not_the_cell_value() -> None:
+    text = "2号线公寓月租 6000 元，乙月租 5000 元"
+    quote = "2号线公寓月租 6000 元"
+    wrong = _one_cell(text, "2号线公寓", quote, {"kind": "exact", "value": 2})
+    assert wrong.source == "llm_inferred" and wrong.reason == zh_fill.REASON_NUMBER_MISMATCH
+    right = _one_cell(text, "2号线公寓", quote, {"kind": "exact", "value": 6000})
+    assert right.source == "quoted"

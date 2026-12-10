@@ -108,8 +108,9 @@ def _targets(model: AllocationModel, draws: DrawnInputs) -> list[_Target]:
             s_lo = cat.lower + MIN_S * span
             s_hi = cat.lower + MAX_S * span
         else:
-            s_lo = max(0.0, float(lo_q) - 0.5 * c)
-            s_hi = float(hi_q) + 0.5 * c
+            margin = 0.5 * c if c > 0 else 0.5 * float(model.total.central)
+            s_lo = max(0.0, float(lo_q) - margin)
+            s_hi = float(hi_q) + margin
         found.append(
             _Target(name=target, current=c, lo=s_lo, hi=s_hi, stated=(float(lo_q), float(hi_q)))
         )

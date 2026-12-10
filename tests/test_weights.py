@@ -105,6 +105,13 @@ def test_rescale_keeps_exchange_rate():
         rescale_for_anchor_change({"rent": 1.0}, "rent", old=(90000, 60000), new=(55000, 100000))
 
 
+def test_rescale_underflow_raises_overflow_error():
+    with pytest.raises(OverflowError):
+        rescale_for_anchor_change({"a": 0.5, "b": 0.5}, "a", old=(0, 1e15), new=(0, 1e-315))
+    with pytest.raises(OverflowError):
+        rescale_for_anchor_change({"a": 1e-300, "b": 0.0}, "a", old=(0, 1e15), new=(0, 1e-15))
+
+
 def test_noise_factors():
     assert np.array_equal(noise_factors(0, ["a", "b"], 0.0, 100), np.ones((100, 2)))
     f = noise_factors(0, ["a", "b"], 0.25, 1000)

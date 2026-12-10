@@ -1,5 +1,6 @@
 """Tests for structured and text explanations of allocation results and what-if (design 7)."""
 
+import pytest
 from allocation_support import MONTHLY_NO_CHOICE, TWO_HOMES_CHOICE, make, raw
 
 from quanheng.allocation.explain import (
@@ -115,3 +116,61 @@ def test_explain_whatif_rounds_fractional_weight_changes() -> None:
     assert len(ex.changes) == 1
     assert "0.2222" in ex.changes[0]
     assert "0.222222" not in ex.changes[0]
+
+
+def test_endpoint_sampling_error_is_the_half_width_as_computed_not_scaled_again() -> None:
+    from quanheng.text import fmt_money
+
+    m = make(raw(TWO_HOMES_CHOICE))
+    res = solve_allocation(m, samples=2_000, seed=0)
+    sec = explain_allocation_sections(m, res)
+    assert sec.headline_plan is not None
+    plan = res.plan_for(res.verdict.option) if res.verdict.option is not None else res.plans[0]
+    widest = max(cp.endpoint_se for cp in plan.categories if cp.endpoint_se is not None)
+    assert widest > 0
+    assert any(f"±{fmt_money(widest)}" in note for note in sec.headline_plan.notes)
+
+
+def test_other_plans_keep_factual_notes_and_none_feasible_avoids_hard_constraint_copy() -> None:
+    from quanheng.allocation import zh as alloc_zh
+    from quanheng.text import fmt_money
+
+    m = make(raw(TWO_HOMES_CHOICE))
+    res = solve_allocation(m, samples=2_000, seed=0)
+    sec = explain_allocation_sections(m, res)
+    assert len(sec.other_plans) == 1
+    other_sec = sec.other_plans[0]
+    other_plan = res.plan_for(other_sec.option)
+    widest = max(cp.endpoint_se for cp in other_plan.categories if cp.endpoint_se is not None)
+    assert any(f"±{fmt_money(widest)}" in note for note in other_sec.notes)
+    assert alloc_zh.PLAN_WHAT_INTERVAL not in other_sec.notes
+    assert alloc_zh.PLAN_NO_CORNER not in other_sec.notes
+
+    infeas_m = make(
+        raw(
+            TWO_HOMES_CHOICE,
+            total=50_000,
+        )
+    )
+    infeas_res = solve_allocation(infeas_m, samples=200, seed=0)
+    infeas_sec = explain_allocation_sections(infeas_m, infeas_res)
+    assert infeas_sec.choice_verdict is not None
+    assert "硬约束" not in infeas_sec.choice_verdict
+
+
+def test_explain_uses_result_plans_without_recomputing_evaluate_central(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import quanheng.allocation.evaluate as alloc_eval
+
+    m = make(raw(TWO_HOMES_CHOICE))
+    res = solve_allocation(m, samples=200, seed=0)
+
+    def _boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError(
+            "explain should reuse result.plans instead of calling evaluate_central"
+        )
+
+    monkeypatch.setattr(alloc_eval, "evaluate_central", _boom)
+    sec = explain_allocation_sections(m, res)
+    assert sec.why_choice is not None and len(sec.why_choice.lines) > 0

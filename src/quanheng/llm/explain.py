@@ -91,6 +91,14 @@ def _assemble(paragraph: str, fact_map: dict[str, Fact]) -> list[Segment]:
     return segments
 
 
+def _names_written_in(piece: str, names: Sequence[str]) -> bool:
+    bare = piece.replace(" ", "")
+    return any(
+        name and (name in piece or (name.replace(" ", "") and name.replace(" ", "") in bare))
+        for name in names
+    )
+
+
 def settle(reply: str, facts: Sequence[Fact], names: Sequence[str]) -> list[list[Segment]]:
     """Validate `reply` against rules E1-E7 and return segmented paragraphs.
 
@@ -105,7 +113,7 @@ def settle(reply: str, facts: Sequence[Fact], names: Sequence[str]) -> list[list
         (lambda piece: numeral_in(piece) is not None, "E4", zh.REJECTED_E4_NUMERAL),
         (lambda piece: quantity_word_in(piece) is not None, "E5", zh.REJECTED_E5_QUANTITY),
         (lambda piece: verdict_word_in(piece) is not None, "E6", zh.REJECTED_E6_VERDICT),
-        (lambda piece: any(name and name in piece for name in names), "E7", zh.REJECTED_E7_NAME),
+        (lambda piece: _names_written_in(piece, names), "E7", zh.REJECTED_E7_NAME),
     )
     for failed, rule, reason in checks:
         for pieces in all_outside:

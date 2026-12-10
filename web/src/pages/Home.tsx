@@ -1,24 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, failureText, type S } from "../api/client";
-import {
-  ALLOCATION_SCHEMA_VERSION,
-  allocationDamage,
-  allocationTooNew,
-  blankAllocationDraft,
-  writeAllocation,
-} from "../model/allocation";
-import { blankDraft, damage, SCHEMA_VERSION, tooNew, type Issue } from "../model/draft";
+import type { Issue } from "../model/draft";
 import { fmtWhen } from "../model/format";
 import { useLlmSettings } from "../model/llm";
 import { sourcesAreOld } from "../model/problem";
-import {
-  blankTimingDraft,
-  TIMING_SCHEMA_VERSION,
-  timingDamage,
-  timingTooNew,
-  writeTiming,
-} from "../model/timing";
+import { checkImportable, specFor } from "../model/registry";
 import { go } from "../router";
 import { ConfirmButton, Loading, NavBar, PageTitle, Section, useToast } from "../ui";
 import { zh } from "../zh";
@@ -95,35 +82,25 @@ export function Home() {
 
   async function importFile(file: File) {
     let data: unknown;
-    let kind: unknown;
     try {
       data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
       const ok = typeof data === "object" && data !== null && !Array.isArray(data);
       if (!ok) throw new Error("not a decision");
-      kind = (data as Record<string, unknown>).kind;
     } catch {
       toast(zh.importFailed);
       return;
     }
-    // What the file says it is decides which checks it must pass: each kind of decision has its
-    // own version and its own places that cannot be read faithfully.
-    if (kind !== undefined && kind !== "choice" && kind !== "timing" && kind !== "allocation") {
-      toast(zh.unknownKind(String(kind)));
+    const checked = checkImportable(data);
+    if (!checked.ok) {
+      if ("toast" in checked) {
+        toast(checked.toast);
+      } else {
+        setRefused(checked.issues);
+      }
       return;
     }
-    const newer =
-      kind === "timing" ? timingTooNew(data) : kind === "allocation" ? allocationTooNew(data) : tooNew(data);
-    if (newer !== null) {
-      const known =
-        kind === "timing" ? TIMING_SCHEMA_VERSION : kind === "allocation" ? ALLOCATION_SCHEMA_VERSION : SCHEMA_VERSION;
-      toast(zh.tooNew(newer, known));
-      return;
-    }
-    // A file this interface cannot read faithfully is not taken in: it could not be opened.
-    const unreadable =
-      kind === "timing" ? timingDamage(data) : kind === "allocation" ? allocationDamage(data) : damage(data);
-    setRefused(unreadable.length > 0 ? unreadable : null);
-    if (unreadable.length === 0) await open(data);
+    setRefused(null);
+    await open(data);
   }
 
   async function remove(id: string) {
@@ -196,7 +173,7 @@ export function Home() {
                     <p className="home-card-lead">{zh.timing.choiceCardLead}</p>
                   </div>
                   <div className="btn-row">
-                    <button type="button" className="btn" onClick={() => open(blankDraft())}>
+                    <button type="button" className="btn" onClick={() => open(specFor("choice").blank())}>
                       {zh.timing.newChoice}
                     </button>
                     <button
@@ -216,7 +193,7 @@ export function Home() {
                     <p className="home-card-lead">{zh.timing.timingCardLead}</p>
                   </div>
                   <div className="btn-row">
-                    <button type="button" className="btn" onClick={() => open(writeTiming(blankTimingDraft()))}>
+                    <button type="button" className="btn" onClick={() => open(specFor("timing").blank())}>
                       {zh.timing.newTiming}
                     </button>
                     <button
@@ -236,7 +213,7 @@ export function Home() {
                     <p className="home-card-lead">{zh.allocation.cardLead}</p>
                   </div>
                   <div className="btn-row">
-                    <button type="button" className="btn" onClick={() => open(writeAllocation(blankAllocationDraft()))}>
+                    <button type="button" className="btn" onClick={() => open(specFor("allocation").blank())}>
                       {zh.allocation.newAllocation}
                     </button>
                     <button

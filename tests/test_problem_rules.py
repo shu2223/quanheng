@@ -34,7 +34,12 @@ def test_ids_are_well_formed_and_texts_are_filled() -> None:
 
 
 def test_registry_is_exactly_the_plan_table() -> None:
+    from quanheng.problem import zh as problem_zh
+    from quanheng.problem.rules import RULE_IDS
+
     assert {rule.id: rule.level for rule in RULES.values()} == PLAN_TABLE
+    assert set(problem_zh.RULE_TEXT) == set(RULE_IDS)
+    assert list(RULES) == list(RULE_IDS)
 
 
 def test_phase_follows_the_number() -> None:

@@ -316,14 +316,33 @@ def test_rescaling_by_an_absurd_factor_is_refused_never_with_a_500(client: TestC
     assert r.status_code == 422 and r.json()["code"] == "invalid"
     assert [i["message"] for i in r.json()["issues"]] == [zh.NUMBER_TOO_LARGE]
 
+    underflow = {
+        "values": {"rent": 0.5, "commute": 0.5},
+        "criterion": "rent",
+        "old": {"bad": 0, "good": 1e15},
+        "new": {"bad": 0, "good": 1e-315},
+    }
+    r_uf = client.post("/api/weights/rescale", json=underflow)
+    assert r_uf.status_code == 400 and r_uf.json()["message"] == zh.API_RESCALE_TOO_FAR
+
+    zero_sum = {
+        "values": {"rent": 1e-300, "commute": 0.0},
+        "criterion": "rent",
+        "old": {"bad": 0, "good": 1e15},
+        "new": {"bad": 0, "good": 1e-15},
+    }
+    r_zs = client.post("/api/weights/rescale", json=zero_sum)
+    assert r_zs.status_code == 400 and r_zs.json()["message"] == zh.API_RESCALE_TOO_FAR
+
 
 def test_validate_accepts_drafts_and_lists_problems(client: TestClient) -> None:
-    r = client.post("/api/validate", json={"model": example()})
-    assert r.json() == {"valid": True, "issues": []}
-    r = client.post("/api/validate", json={"model": {"title": "x", "options": []}})
+    r = client.post("/api/decisions/validate", json={"model": example()})
+    assert r.json() == {"valid": True, "issues": [], "missing": []}
+    r = client.post("/api/decisions/validate", json={"model": {"title": "x", "options": []}})
     body = r.json()
     assert body["valid"] is False
     assert {i["loc"] for i in body["issues"]} >= {"criteria", "scores", "weights"}
+    assert all(i["code"] for i in body["issues"])
 
 
 def test_example_is_the_repository_example(client: TestClient) -> None:
@@ -355,6 +374,37 @@ def test_decisions_round_trip(client: TestClient, tmp_path: Path) -> None:
     assert client.delete(f"/api/decisions/{did}").status_code == 204
     assert client.get(f"/api/decisions/{did}").status_code == 404
     assert len(list((tmp_path / "data" / "trash").glob(f"{did}-*.json"))) == 1
+
+
+def test_nan_and_infinity_are_refused_and_never_reach_the_disk(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = tmp_path / "data" / "decisions"
+    json_header = {"Content-Type": "application/json"}
+    for constant in ("NaN", "Infinity", "-Infinity"):
+        body = ('{"model": {"title": "x", "n": ' + constant + "}}").encode()
+        r = client.post("/api/decisions", content=body, headers=json_header)
+        assert r.status_code == 400 and r.json()["code"] == "invalid"
+        assert not folder.exists() or list(folder.glob("*.json")) == []
+    did = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    r = client.put(
+        f"/api/decisions/{did}",
+        content=b'{"model": {"title": "x", "n": NaN}}',
+        headers=json_header,
+    )
+    assert r.status_code == 400
+    assert client.get(f"/api/decisions/{did}").json()["model"] == example()
+
+
+def test_a_file_placed_by_hand_with_nan_is_skipped_not_a_server_error(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = tmp_path / "data" / "decisions"
+    did = client.post("/api/decisions", json={"model": example()}).json()["id"]
+    poisoned = "0123456789ab"
+    (folder / f"{poisoned}.json").write_text('{"title": "x", "n": NaN}', encoding="utf-8")
+    assert client.get(f"/api/decisions/{poisoned}").status_code == 404
+    assert [d["id"] for d in client.get("/api/decisions").json()] == [did]
 
 
 def test_the_loser_of_two_deletes_is_told_not_found(
@@ -815,13 +865,11 @@ JSON_ROUTES = [
     ("POST", "/api/whatif"),
     ("POST", "/api/weights/pairwise"),
     ("POST", "/api/weights/rescale"),
-    ("POST", "/api/validate"),
     ("POST", "/api/timing/solve"),
     ("POST", "/api/timing/whatif"),
-    ("POST", "/api/timing/validate"),
     ("POST", "/api/allocation/solve"),
     ("POST", "/api/allocation/whatif"),
-    ("POST", "/api/allocation/validate"),
+    ("POST", "/api/decisions/validate"),
     ("POST", "/api/decisions"),
     ("PUT", "/api/decisions/{decision_id}"),
     ("POST", "/api/problems/{problem_hash}/decisions"),
@@ -1682,16 +1730,14 @@ ROUTES = {
     ("POST", "/api/whatif"),
     ("POST", "/api/weights/pairwise"),
     ("POST", "/api/weights/rescale"),
-    ("POST", "/api/validate"),
     ("GET", "/api/example"),
     ("POST", "/api/timing/solve"),
     ("POST", "/api/timing/whatif"),
-    ("POST", "/api/timing/validate"),
     ("GET", "/api/timing/example"),
     ("POST", "/api/allocation/solve"),
     ("POST", "/api/allocation/whatif"),
-    ("POST", "/api/allocation/validate"),
     ("GET", "/api/allocation/example"),
+    ("POST", "/api/decisions/validate"),
     ("GET", "/api/decisions"),
     ("POST", "/api/decisions"),
     ("GET", "/api/decisions/{decision_id}"),
@@ -1851,3 +1897,55 @@ def test_the_checked_in_interface_description_is_current() -> None:
     # `npm run gen:api` writes this file; the TypeScript types are generated from it.
     checked_in = (ROOT / "web" / "src" / "api" / "openapi.json").read_text(encoding="utf-8")
     assert checked_in == openapi.text()
+
+
+def test_a_request_that_would_need_too_many_draws_is_refused(client: TestClient) -> None:
+    model = example()
+    options = [{"id": f"o{i}", "name": f"O{i}"} for i in range(10)]
+    criteria = [{"id": f"c{j}", "name": f"C{j}", "bad": 0, "good": 10} for j in range(5)]
+    model.update(
+        options=options,
+        criteria=criteria,
+        scores={o["id"]: {c["id"]: 5 for c in criteria} for o in options},
+        weights={"values": {c["id"]: 1 for c in criteria}},
+    )
+    model.pop("constraints", None)
+    for path, body in (
+        ("/api/solve", {"model": model, "samples": 1_000_000}),
+        (
+            "/api/whatif",
+            {
+                "model": model,
+                "samples": 1_000_000,
+                "ops": [{"target": "scores.o0.c0", "op": "set", "value": 6}],
+            },
+        ),
+    ):
+        r = client.post(path, json=body)
+        assert r.status_code == 400, r.text
+        assert r.json()["message"] == zh.API_SOLVE_TOO_LARGE
+    assert client.post("/api/solve", json={"model": model, "samples": 10_000}).status_code == 200
+
+
+def test_a_host_with_anything_after_the_bracket_is_not_loopback(client: TestClient) -> None:
+    for host in ("[::1]evil", "[::1]evil:8765", "[::1]:port", "[::1", "[::1]:"):
+        assert client.get("/api/health", headers={"Host": host}).status_code == 403, host
+    assert client.get("/api/health", headers={"Host": "[::1]"}).status_code == 200
+    assert client.get("/api/health", headers={"Host": "[::1]:8765"}).status_code == 200
+
+
+def test_the_template_is_not_served_under_its_file_name(client: TestClient) -> None:
+    r = client.get("/index.html")
+    assert r.status_code == 404
+    assert "__QUANHENG_TOKEN__" not in r.text and TOKEN not in r.text
+    assert client.get("/Index.html").status_code == 404
+    assert client.get("/index.html/").status_code == 404
+
+
+def test_every_file_of_the_interface_is_sent_with_the_headers_that_stop_guessing(
+    client: TestClient,
+) -> None:
+    r = client.get("/assets/app.js")
+    assert r.status_code == 200
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"

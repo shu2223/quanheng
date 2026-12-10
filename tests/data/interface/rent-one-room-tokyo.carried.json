@@ -466,75 +466,93 @@
   "issues": [
     {
       "loc": "scores.o1.rent.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o1.commute.value.range.low",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o1.commute.value.range.high",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o1.area.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o1.light.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o1.noise.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o2.rent.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o2.commute.value.range.low",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o2.commute.value.range.high",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o2.area.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o2.light.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o2.noise.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o3.rent.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o3.commute.value.range.low",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o3.commute.value.range.high",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o3.area.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o3.light.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     },
     {
       "loc": "scores.o3.noise.value.exact.value",
-      "message": "Input should be a valid number"
+      "message": "Input should be a valid number",
+      "code": "float_type"
     }
   ],
   "carried_from": {

@@ -133,6 +133,7 @@ export interface Draft {
 export interface Issue {
   path: string; // e.g. "scores.a.rent", "criteria.rent.good", "title"
   message: string;
+  code?: string;
 }
 
 export const DEFAULT_WEIGHT = 50;
@@ -966,7 +967,9 @@ export function setWeightsByUser(d: Draft, patch: Partial<Omit<DraftWeights, "se
 export function rescaleWeights(d: Draft, values: Record<string, number>): Draft {
   const ids = d.criteria.map((c) => c.id);
   const answered = (id: string) => typeof own(values, id) === "number";
-  const settled = { pairwise: null, consistency_ratio: null };
+  // The pairwise judgments were made in the old units and are dropped; the consistency ratio
+  // stays, because it widens the weights' spread and a conversion must not change a verdict.
+  const settled = { pairwise: null };
   if (ids.length === Object.keys(values).length && ids.every(answered)) {
     return { ...d, weights: { ...d.weights, ...settled, values: recordOf(ids.map((id) => [id, values[id]!] as const)) } };
   }

@@ -60,7 +60,8 @@ def search_range(model: TimingModel, target: str) -> tuple[float, float]:
             floor = _upper(model, "drop.size")
         return floor, two_m
     if target in ("rise.size", "plan_change.loss") and model.is_relative(target):
-        return 0.0, max(1.0, two_m / price_low)
+        ratio = two_m / price_low if price_low > 0 else MAX_NUMBER
+        return 0.0, min(MAX_NUMBER, max(1.0, ratio))
     return 0.0, two_m
 
 

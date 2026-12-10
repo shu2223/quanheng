@@ -95,3 +95,22 @@ def test_exact_model_has_empty_info_and_sensitivities_and_analyses_false_skips()
     assert [iv.share for iv in res_full.info_values] == pytest.approx(
         sorted((iv.share for iv in res_full.info_values), reverse=True)
     )
+
+
+def test_zero_cost_by_option_has_positive_tipping_search_range() -> None:
+    d = raw(
+        TWO_HOMES_CHOICE,
+        choice={
+            "id": "home",
+            "name": "住哪套房",
+            "options": [
+                {"id": "a", "name": "公寓 A", "amounts": {"rent": 0}, "value": 8},
+                {"id": "b", "name": "公寓 B", "amounts": {"rent": 80_000}, "value": 5},
+            ],
+        },
+    )
+    res = solve_allocation(make(d), samples=200, seed=0)
+    assert res.verdict.choice is not None and res.verdict.choice.winner == "a"
+    tp = next(p for p in res.tipping_points if p.target == "options.a.amounts.rent")
+    assert tp.search_high > 0
+    assert tp.flips_at is not None and tp.new_leader == "b"

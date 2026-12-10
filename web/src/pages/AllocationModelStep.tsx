@@ -61,8 +61,14 @@ function CurveChart(props: {
     .filter((x): x is { h: number; series: NonNullable<ReturnType<typeof curvePoints>> } => x.series !== null);
   if (validHalfs.length === 0) return null;
 
-  // Use median/central half point for the curve, or midpoint if range
-  const rep = validHalfs.length === 3 ? validHalfs[1]! : validHalfs[0]!;
+  // The curve is drawn through the central half point: the middle of a range, the likeliest
+  // value of a three-point estimate.
+  let rep = validHalfs.length === 3 ? validHalfs[1]! : validHalfs[0]!;
+  if (validHalfs.length === 2) {
+    const mid = 0.5 * (validHalfs[0]!.h + validHalfs[1]!.h);
+    const series = curvePoints(lower, upper, mid);
+    if (series !== null) rep = { h: mid, series };
+  }
   const W = 280;
   const H = 96;
   const padL = 8;

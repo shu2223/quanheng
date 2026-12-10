@@ -471,3 +471,19 @@ def test_end_to_end_with_local_http_provider_draft_import_fill_create_refused_so
         assert "scores.o1.rent" in solve.json()["targets"]
         assert "scores.o2.rent" in solve.json()["targets"]
         assert len(received) == 3
+
+
+def test_llm_explain_enforces_compute_budget(tmp_path: Path) -> None:
+    app = create_app(Settings(data_dir=tmp_path / "data", token=TOKEN, allowed_origins=ORIGINS))
+    client = TestClient(app, headers={"X-Quanheng-Token": TOKEN, "Origin": BASE}, base_url=BASE)
+    big = example()
+    big["options"] = [{"id": f"o{i}", "name": f"Opt {i}"} for i in range(10)]
+    big["criteria"] = [
+        {"id": f"c{j}", "name": f"Crit {j}", "bad": 0, "good": 10} for j in range(10)
+    ]
+    big["scores"] = {f"o{i}": {f"c{j}": 5 for j in range(10)} for i in range(10)}
+    big["weights"] = {"values": {f"c{j}": 1 for j in range(10)}, "certainty": "medium"}
+    big["constraints"] = []
+    # 10 * 10 * 100_000 = 10_000_000 > MAX_CHOICE_CELL_DRAWS (5_000_000)
+    r = client.post("/api/llm/explain", json={"model": big, "samples": 100_000})
+    assert r.status_code == 400 and r.json()["code"] == "invalid"

@@ -126,3 +126,38 @@ def test_pinning_into_nothing_feasible_is_a_flip():
     draws = draw(m, 10_000, 0)
     assert leader_with_pinned(m, draws, "scores.a.rent", 86000) is None
     assert leader_with_pinned(m, draws, "scores.a.rent", 84000) == "a"
+
+
+def _outside_anchors_model(**extra):
+    return ChoiceModel.model_validate(
+        {
+            "title": "t",
+            "options": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}],
+            "criteria": [{"id": "cost", "name": "费用", "bad": 10000, "good": 5000}],
+            "scores": {"a": {"cost": [8000, 15000]}, "b": {"cost": 12000}},
+            "weights": {"values": {"cost": 1}, "certainty": "fixed"},
+            **extra,
+        }
+    )
+
+
+def test_a_flip_inside_the_stated_range_but_outside_the_reference_values_is_found():
+    tp = by_target(solve_choice(_outside_anchors_model()))["scores.a.cost"]
+    assert tp.flips_at == pytest.approx(12000, abs=1.0)
+    assert tp.within_stated_range is True
+
+
+def test_a_threshold_outside_the_reference_values_is_found():
+    m = ChoiceModel.model_validate(
+        {
+            "title": "t",
+            "options": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}],
+            "criteria": [{"id": "rent", "name": "房租", "bad": 90000, "good": 60000}],
+            "constraints": [{"criterion": "rent", "op": "<=", "threshold": 95000}],
+            "scores": {"a": {"rent": 78000}, "b": {"rent": 99000}},
+            "weights": {"values": {"rent": 1}, "certainty": "fixed"},
+        }
+    )
+    tp = by_target(solve_choice(m))["scores.a.rent"]
+    assert tp.flips_at == pytest.approx(95000, abs=1.0)
+    assert tp.new_leader is None

@@ -7,6 +7,7 @@ same `check_bytes` validator used when importing files.
 """
 
 import json
+import re
 from datetime import date
 
 from quanheng._base import Model
@@ -14,6 +15,7 @@ from quanheng.llm.chat import ChatClient, Message
 from quanheng.llm.errors import OutputRejected
 from quanheng.llm.reply import json_text
 from quanheng.llm.zh import draft as zh
+from quanheng.llm.zh import transport as zh_transport
 from quanheng.problem import limits
 from quanheng.problem import reading as problem_reading
 from quanheng.problem.check import check_bytes
@@ -23,6 +25,7 @@ from quanheng.problem.rules import Finding, Report
 
 _MAX_REVISION_ERRORS = 50
 _EXAMPLE_KEY = "examples/warnings/P905-no-sources.problem.json"
+_THINKING = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 
 
 class Drafted(Model):
@@ -86,9 +89,27 @@ def _sanitize_author(model_name: str) -> str:
     return zh.DRAFT_AUTHOR
 
 
+def _unreadable_draft(reply: str, rejected: OutputRejected) -> Drafted:
+    """What a reply that holds an object that will not read (a trailing comma, a comment, a
+    cut-off end) comes to: the object as written, for the checker to find the fault in and the
+    page to ask again about. A reply with no object in it is still no draft."""
+    text = _THINKING.sub("", reply)
+    at = text.find("{")
+    if at == -1:
+        raise rejected
+    candidate = text[at:].rstrip().removesuffix("```").rstrip()
+    raw = candidate.encode("utf-8")
+    if len(raw) > limits.MAX_BYTES:
+        raise rejected
+    return Drafted(cannot=False, text=candidate, report=check_bytes(raw))
+
+
 def settle(reply: str, *, model_name: str, today: date, suffix: str) -> Drafted:
     """Apply defences D1–D4 to a model reply and run `check_bytes`."""
-    raw = json_text(reply, max_chars=limits.MAX_BYTES)
+    try:
+        raw = json_text(reply, max_chars=limits.MAX_BYTES)
+    except OutputRejected as rejected:
+        return _unreadable_draft(reply, rejected)
 
     # D1: run phase-one reader first so duplicate keys, NaN/Infinity, and reading errors surface.
     parsed, _ = problem_reading.read(raw.encode("utf-8"))
@@ -135,6 +156,8 @@ def draft(
     """Draft or revise a problem file in a single model call."""
     prev_drafted: Drafted | None = None
     if previous is not None:
+        if len(previous.encode("utf-8")) > limits.MAX_BYTES:
+            raise OutputRejected("R1", zh_transport.REJECTED_TOO_LONG)
         try:
             prev_drafted = settle(previous, model_name=model_name, today=today, suffix=suffix)
         except OutputRejected:

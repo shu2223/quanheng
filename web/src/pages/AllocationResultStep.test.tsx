@@ -102,3 +102,54 @@ test("server 409 unconfirmed shows friendly retry screen", async () => {
   render(<AllocationResultStep draft={normalizeAllocation(budgetExample)} edit={() => {}} />);
   expect(await screen.findByText(zh.timing.unconfirmed409)).toBeInTheDocument();
 });
+
+test("a weight in what-if is typed as a percent and sent as a share; multiplying takes a plain factor", async () => {
+  const ans = JSON.parse(JSON.stringify(budgetAns)) as S["AllocationSolveResponse"];
+  vi.spyOn(api, "allocationSolve").mockResolvedValue(ans);
+  const whatifSpy = vi.spyOn(api, "allocationWhatIf").mockRejectedValue(new Error("stop"));
+  render(<AllocationResultStep draft={normalizeAllocation(budgetExample)} edit={() => {}} />);
+
+  await screen.findByText(ans.explanation.reminder);
+  const form = within(document.getElementById("allocation-whatif")!);
+  if (form.queryAllByRole("combobox", { name: zh.whatifTarget }).length === 0) {
+    await userEvent.click(form.getByRole("button", { name: zh.whatifAdd }));
+  }
+  await userEvent.selectOptions(form.getByRole("combobox", { name: zh.whatifTarget }), "weights.food");
+  await userEvent.click(form.getByRole("button", { name: zh.whatifOps.set }));
+  expect(form.getByText("%")).toBeInTheDocument();
+  await userEvent.type(form.getByRole("textbox", { name: zh.whatifValue }), "50");
+  await userEvent.click(form.getByRole("button", { name: zh.whatifCompare }));
+  expect(whatifSpy).toHaveBeenLastCalledWith(
+    expect.anything(),
+    [{ target: "weights.food", op: "set", value: 0.5 }],
+    expect.any(Number),
+    expect.any(Number),
+  );
+
+  await userEvent.click(form.getByRole("button", { name: zh.whatifOps.scale }));
+  expect(form.getByText(zh.timing.whatifUnitTimes)).toBeInTheDocument();
+  await userEvent.type(form.getByRole("textbox", { name: zh.whatifValue }), "1.2");
+  await userEvent.click(form.getByRole("button", { name: zh.whatifCompare }));
+  expect(whatifSpy).toHaveBeenLastCalledWith(
+    expect.anything(),
+    [{ target: "weights.food", op: "scale", value: 1.2 }],
+    expect.any(Number),
+    expect.any(Number),
+  );
+});
+
+test("when the top two candidates cannot be compared line by line, what the engine says about it is still shown", async () => {
+  const ans = JSON.parse(JSON.stringify(budgetAns)) as S["AllocationSolveResponse"];
+  ans.explanation.why_choice = {
+    title: "为什么是 公寓 B",
+    heading: "为什么是 公寓 B",
+    subtitle: "",
+    lines: [],
+    allocatable_note: "按中心值，公寓 A 的下限不够分",
+    disagrees_note: null,
+  };
+  vi.spyOn(api, "allocationSolve").mockResolvedValue(ans);
+  render(<AllocationResultStep draft={normalizeAllocation(budgetExample)} edit={() => {}} />);
+  expect(await screen.findByText("为什么是 公寓 B")).toBeInTheDocument();
+  expect(screen.getByText("按中心值，公寓 A 的下限不够分")).toBeInTheDocument();
+});

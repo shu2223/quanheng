@@ -82,3 +82,77 @@ def test_where_there_are_no_hard_links_a_new_file_is_still_written_once(
     folder = tmp_path / "problems"
     assert [p.name for p in folder.iterdir()] == [f"{stored.hash}.problem.json"]
     assert (folder / f"{stored.hash}.problem.json").read_bytes() == PHONE
+
+
+def test_a_write_waits_out_a_brief_hold_on_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A scanner or a reader may hold the file for a moment; the rename is tried again.
+    monkeypatch.setattr(sys, "platform", "win32")
+    real_replace, refusals = os.replace, [2]
+
+    def replace(src: str | Path, dst: str | Path) -> None:
+        if refusals[0] > 0:
+            refusals[0] -= 1
+            raise PermissionError(errno.EACCES, "in use")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    write_atomic(tmp_path / "x.json", b"{}")
+    assert refusals[0] == 0 and (tmp_path / "x.json").read_bytes() == b"{}"
+
+
+def test_a_decision_file_larger_than_a_decision_may_be_is_not_read(tmp_path: Path) -> None:
+    from quanheng.server.store import MAX_BYTES, NotFound
+
+    store = DecisionStore(tmp_path)
+    kept = store.create({"title": "x"})
+    big = store.dir / "0123456789ab.json"
+    big.write_bytes(b'{"title": "' + b"x" * MAX_BYTES + b'"}')
+    with pytest.raises(NotFound):
+        store.get("0123456789ab")
+    assert [d.id for d in store.list_all()] == [kept.id]
+
+
+def test_a_symbolic_link_is_not_followed(tmp_path: Path) -> None:
+    from quanheng.server.store import NotFound
+
+    store = DecisionStore(tmp_path)
+    store.create({"title": "x"})
+    secret = tmp_path / "elsewhere.json"
+    secret.write_text('{"title": "not a decision of this store"}', encoding="utf-8")
+    link = store.dir / "0123456789ab.json"
+    try:
+        link.symlink_to(secret)
+    except (OSError, NotImplementedError):
+        pytest.skip("this system does not let a test make a symbolic link")
+    with pytest.raises(NotFound):
+        store.get("0123456789ab")
+
+
+def test_saves_and_deletes_from_many_threads_leave_whole_files(tmp_path: Path) -> None:
+    import json
+    import threading
+
+    from quanheng.server.store import NotFound
+
+    store = DecisionStore(tmp_path)
+    ids = [store.create({"title": str(i)}).id for i in range(4)]
+
+    def work(decision_id: str, n: int) -> None:
+        for k in range(8):
+            try:
+                store.save(decision_id, {"title": f"{n}-{k}"})
+            except NotFound:
+                return
+
+    threads = [threading.Thread(target=work, args=(i, n)) for n, i in enumerate(ids * 2)]
+    deleter = threading.Thread(target=lambda: store.delete(ids[0]))
+    for t in threads:
+        t.start()
+    deleter.start()
+    for t in [*threads, deleter]:
+        t.join()
+    for path in store.dir.glob("*.json"):
+        assert isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+    assert ids[0] not in {d.id for d in store.list_all()}

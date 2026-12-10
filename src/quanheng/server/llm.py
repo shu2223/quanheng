@@ -15,7 +15,8 @@ from quanheng.llm.fill import fill as run_fill
 from quanheng.llm.settings import LlmConfig, SettingsProblem, SettingsStore, SettingsView
 from quanheng.llm.translate import translate as run_translate
 from quanheng.llm.zh import transport as transport_zh
-from quanheng.server.api import ERRORS, Refused, invalid, problem_check_of
+from quanheng.server.common import ERRORS, Refused, invalid, within_budget
+from quanheng.server.problem_routes import problem_check_of
 from quanheng.server.problems import ProblemStore
 from quanheng.server.schemas import (
     ApiError,
@@ -86,7 +87,7 @@ def put_settings(request: Request, body: PutLlmSettings) -> LlmSettings:
         error = ApiError(
             code="invalid",
             message=exc.message,
-            issues=[Issue(loc=exc.field, message=exc.message)],
+            issues=[Issue(loc=exc.field, message=exc.message, code="settings")],
         )
         raise Refused(400, error) from exc
     return _as_schema(view)
@@ -109,6 +110,7 @@ def test_connection(request: Request) -> LlmTestOk:
 
 @router.post("/explain")
 def explain(request: Request, body: SolveRequest) -> LlmExplainResponse:
+    within_budget(body.model, body.samples)
     cfg, client = _client(request)
     result = solve_choice(body.model, samples=body.samples, seed=body.seed)
     explanation = explain_sections(body.model, result)

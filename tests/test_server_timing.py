@@ -163,14 +163,15 @@ def test_whatif_needs_a_change(client: TestClient) -> None:
 
 
 def test_validate_says_whether_a_file_is_a_timing_decision(client: TestClient) -> None:
-    good = client.post("/api/timing/validate", json={"model": flight()}).json()
-    assert good == {"valid": True, "issues": []}
+    good = client.post("/api/decisions/validate", json={"model": flight()}).json()
+    assert good == {"valid": True, "issues": [], "missing": []}
     bad = client.post(
-        "/api/timing/validate",
+        "/api/decisions/validate",
         json={"model": raw(rise=None, drop=None, unavailable=None, plan_change=None)},
     ).json()
     assert bad["valid"] is False and bad["issues"]
-    draft = client.post("/api/timing/validate", json={"model": {"kind": "timing"}}).json()
+    assert all(i["code"] for i in bad["issues"])
+    draft = client.post("/api/decisions/validate", json={"model": {"kind": "timing"}}).json()
     assert draft["valid"] is False and draft["issues"]
 
 

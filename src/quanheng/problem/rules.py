@@ -33,9 +33,62 @@ def _level(rule_id: str) -> Level:
     return "warning" if rule_id[1] == "9" else "error"
 
 
+RULE_IDS: tuple[str, ...] = (
+    "P000",
+    "P001",
+    "P002",
+    "P003",
+    "P004",
+    "P005",
+    "P006",
+    "P007",
+    "P008",
+    "P009",
+    "P101",
+    "P102",
+    "P103",
+    "P104",
+    "P105",
+    "P106",
+    "P107",
+    "P201",
+    "P202",
+    "P203",
+    "P204",
+    "P205",
+    "P301",
+    "P302",
+    "P303",
+    "P304",
+    "P401",
+    "P402",
+    "P403",
+    "P404",
+    "P501",
+    "P502",
+    "P503",
+    "P601",
+    "P602",
+    "P603",
+    "P604",
+    "P701",
+    "P702",
+    "P703",
+    "P704",
+    "P705",
+    "P706",
+    "P707",
+    "P901",
+    "P902",
+    "P903",
+    "P904",
+    "P905",
+)
+
+
 RULES: dict[str, Rule] = {
-    rule_id: Rule(rule_id, _level(rule_id), _phase(rule_id), statement, reason)
-    for rule_id, (statement, reason) in zh.RULE_TEXT.items()
+    rule_id: Rule(rule_id, _level(rule_id), _phase(rule_id), *zh.RULE_TEXT[rule_id])
+    for rule_id in RULE_IDS
 }
 
 

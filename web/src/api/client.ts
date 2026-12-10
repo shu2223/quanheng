@@ -91,15 +91,11 @@ export const api = {
     call<S["TimingSolveResponse"]>("POST", "/api/timing/solve", { model, samples, seed }),
   timingWhatIf: (model: TimingModel, ops: S["PatchOp"][], samples: number, seed: number) =>
     call<S["TimingWhatIfResponse"]>("POST", "/api/timing/whatif", { model, ops, samples, seed }),
-  timingValidate: (model: unknown) =>
-    call<S["ValidateResponse"]>("POST", "/api/timing/validate", { model }),
   timingExample: () => call<Record<string, unknown>>("GET", "/api/timing/example"),
   allocationSolve: (model: AllocationModel, samples: number, seed: number) =>
     call<S["AllocationSolveResponse"]>("POST", "/api/allocation/solve", { model, samples, seed }),
   allocationWhatIf: (model: AllocationModel, ops: S["PatchOp"][], samples: number, seed: number) =>
     call<S["AllocationWhatIfResponse"]>("POST", "/api/allocation/whatif", { model, ops, samples, seed }),
-  allocationValidate: (model: unknown) =>
-    call<S["AllocationValidateResponse"]>("POST", "/api/allocation/validate", { model }),
   allocationExample: () => call<Record<string, unknown>>("GET", "/api/allocation/example"),
   list: () => call<S["DecisionSummary"][]>("GET", "/api/decisions"),
   create: (model: unknown) => call<S["Decision"]>("POST", "/api/decisions", { model }),

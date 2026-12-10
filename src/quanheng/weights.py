@@ -106,12 +106,21 @@ def rescale_for_anchor_change(
     new: tuple[float, float],
 ) -> dict[str, float]:
     """Keep the exchange rate when a criterion's (bad, good) anchors move."""
-    factor = (new[1] - new[0]) / (old[1] - old[0])
-    if not factor > 0:
+    old_span = old[1] - old[0]
+    new_span = new[1] - new[0]
+    if old_span == 0 or new_span == 0 or (old_span > 0) != (new_span > 0):
         raise ValueError("anchors must keep their direction (good stays on the same side of bad)")
+    factor = new_span / old_span
+    if not (math.isfinite(factor) and factor > 0):
+        raise OverflowError("anchor span ratio is out of representable range")
     scaled = {k: (x * factor if k == criterion else x) for k, x in weights.items()}
     total = sum(scaled.values())
-    return {k: x / total for k, x in scaled.items()}
+    if not (math.isfinite(total) and total > 0):
+        raise OverflowError("rescaled weights are out of representable range")
+    out = {k: x / total for k, x in scaled.items()}
+    if not all(math.isfinite(v) for v in out.values()):
+        raise OverflowError("rescaled weights are out of representable range")
+    return out
 
 
 def noise_factors(seed: int, criteria: list[str], sigma: float, n: int) -> NDArray[np.float64]:

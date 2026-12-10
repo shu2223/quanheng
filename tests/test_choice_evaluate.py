@@ -121,3 +121,20 @@ def test_unconfirmed_input_is_refused(rent_model):
 def test_sample_count_bounds(hand_model, samples):
     with pytest.raises(ValueError):
         draw(hand_model, samples, 0)
+
+
+def test_relative_tie_tolerance_handles_large_extrapolated_scores(hand_model):
+    # Mathematically identical scores around 1e6 with a 1e-10 relative ULP difference must tie.
+    m = patched(
+        hand_model,
+        lambda d: d["scores"].update(
+            a={"rent": 0, "commute": 0},
+            b={"rent": 0, "commute": 0},
+        ),
+    )
+    raw_arr = np.full((100, 2, 2), 1e6, dtype=np.float64)
+    raw_arr[:, 1, 0] = 1e6 * (1.0 - 1e-14)
+    w = np.array([0.5, 0.5], dtype=np.float64)
+    wf = np.ones((100, 2), dtype=np.float64)
+    out = evaluate(m, raw_arr, w, wf)
+    assert np.all(out.share == 0.5)

@@ -419,7 +419,10 @@ function valueIssue(path: string, q: TimingQuantity): Issue[] {
 
 // ---------- checking ----------
 
+// The three chances that cannot overlap: rule 8 adds them up.
 const PROBABILITIES = ["drop.probability", "rise.probability", "unavailable.probability"] as const;
+// Every chance there is, the plan changing too: rule 7 holds each of them to 0..1.
+const CHANCES = [...PROBABILITIES, "plan_change.probability"] as const;
 const AMOUNTS = ["drop.size", "rise.size", "unavailable.cost", "plan_change.loss", "wait.cost"] as const;
 
 /** Something that keeps the draft from being a decision yet, and where: design 5.6. */
@@ -450,7 +453,7 @@ export function timingIssues(d: TimingDraft): Issue[] {
   const price = boundsOf(d.now.price.value);
   if (price !== null && !(price[0] > 0)) out.push({ path: "now.price", message: zh.timing.priceNotPositive });
   // 7: a chance is from 0 to 1.
-  for (const target of PROBABILITIES) {
+  for (const target of CHANCES) {
     const q = timingQuantityAt(d, target);
     const b = q === null ? null : boundsOf(q.value);
     if (b !== null && !(b[0] >= 0 && b[1] <= 1)) out.push({ path: target, message: zh.timing.probabilityRange });
@@ -459,7 +462,7 @@ export function timingIssues(d: TimingDraft): Issue[] {
   const sums = sumOfUpper(d);
   if (sums.total > 1 + PROBABILITY_SUM_TOLERANCE) {
     for (const target of sums.targets) {
-      out.push({ path: target, message: zh.timing.probabilitySum(fmtRate(sums.total)) });
+      out.push({ path: target, message: zh.timing.probabilitySum(fmtRate(sums.total)), code: "probability_sum" });
     }
   }
   // 9: amounts and shares are not negative.
@@ -482,6 +485,17 @@ export function timingIssues(d: TimingDraft): Issue[] {
     }
   }
   return out;
+}
+
+/** Change the model's unit and clear per-quantity units so imported files never trap the editor. */
+export function setTimingUnit(d: TimingDraft, unit: string): TimingDraft {
+  let next: TimingDraft = { ...d, unit };
+  for (const target of TIMING_TARGETS) {
+    if (timingQuantityAt(next, target) !== null) {
+      next = withTimingQuantity(next, target, (q) => (q.unit ? { ...q, unit: "" } : q));
+    }
+  }
+  return next;
 }
 
 /** The three chances, upper end each, added in the engine's order; and which of them are written. */

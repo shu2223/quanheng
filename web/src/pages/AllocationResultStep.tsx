@@ -117,6 +117,8 @@ function AllocationWhatIf(props: {
   const first = targets[0]?.target ?? "total";
   const hasBoundOp = ops.some((o) => o.target.endsWith(".lower") || o.target.endsWith(".upper"));
   const metaOf = (target: string) => targets.find((t) => t.target === target);
+  // A weight is a share: typed as a percent to set or add to, as a plain factor to multiply by.
+  const isWeightShare = (o: AllocOp) => Boolean(metaOf(o.target)?.isWeight) && o.op !== "scale";
 
   async function run() {
     setBusy(true);
@@ -148,8 +150,8 @@ function AllocationWhatIf(props: {
           const unitLabel =
             o.op === "scale"
               ? zh.timing.whatifUnitTimes
-              : meta?.isWeight
-                ? ""
+              : isWeightShare(o)
+                ? zh.timing.whatifUnitPercent
                 : meta?.isScore
                   ? "分"
                   : props.unit;
@@ -172,11 +174,20 @@ function AllocationWhatIf(props: {
                   small
                   label={zh.whatifHow}
                   value={o.op}
-                  onChange={(op) => change(i, { op })}
+                  onChange={(op) => {
+                    const was = isWeightShare(o);
+                    const next = { ...o, op };
+                    change(i, { op, ...(was !== isWeightShare(next) ? { value: null } : {}) });
+                  }}
                   options={(["set", "scale", "shift"] as const).map((v) => ({ value: v, label: zh.whatifOps[v] }))}
                 />
                 <span className="op-value">
-                  <NumberField label={zh.whatifValue} value={o.value} onChange={(n) => change(i, { value: n })} />
+                  <NumberField
+                    label={zh.whatifValue}
+                    value={o.value}
+                    percent={isWeightShare(o)}
+                    onChange={(n) => change(i, { value: n })}
+                  />
                   {unitLabel && <span className="unit">{unitLabel}</span>}
                 </span>
                 {ops.length > 1 ? (
@@ -498,7 +509,8 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
     <>
       <VerdictCardView
         title={e.title}
-        verdict={e.choice_verdict ?? e.plan_verdict}
+        headline={e.choice_verdict_headline ?? e.plan_verdict_headline ?? ""}
+        detail={(e.choice_verdict_headline != null ? e.choice_verdict_detail : e.plan_verdict_detail) || undefined}
         level={result.verdict.choice ? result.verdict.choice.level : result.verdict.plan_level}
         reminder={e.reminder}
         showBar={result.verdict.choice !== null && segments.length > 0}
@@ -577,6 +589,14 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
           rightLabel={zh.favours(optionName(winId))}
           items={whyChoice.lines.map((l) => ({ key: l.term, name: l.name, value: l.diff, text: l.text }))}
         />
+      )}
+      {whyChoice && whyChoice.lines.length === 0 && (
+        <Section title={whyChoice.title}>
+          <div className="group">
+            {whyChoice.disagrees_note && <div className="row">{whyChoice.disagrees_note}</div>}
+            <div className="row">{whyChoice.allocatable_note}</div>
+          </div>
+        </Section>
       )}
 
       {e.tipping && (

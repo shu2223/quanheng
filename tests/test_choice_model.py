@@ -132,3 +132,27 @@ def test_numbers_at_the_limit_are_taken(hand_dict: dict[str, Any]) -> None:
     hand_dict["weights"]["values"]["rent"] = 1e15
     model = ChoiceModel.model_validate(hand_dict)
     assert model.criteria[0].bad == 1e15
+
+
+def _grid(options: int, criteria: int) -> dict[str, Any]:
+    oids = [f"o{i}" for i in range(options)]
+    cids = [f"c{j}" for j in range(criteria)]
+    return {
+        "title": "t",
+        "options": [{"id": o, "name": o.upper()} for o in oids],
+        "criteria": [{"id": c, "name": c.upper(), "bad": 0, "good": 10} for c in cids],
+        "scores": {o: {c: 5 for c in cids} for o in oids},
+        "weights": {"values": {c: 1 for c in cids}},
+    }
+
+
+def test_the_number_of_options_and_criteria_is_limited() -> None:
+    from quanheng.choice.model import MAX_CRITERIA, MAX_OPTIONS
+
+    assert ChoiceModel.model_validate(_grid(MAX_OPTIONS, MAX_CRITERIA))
+    with pytest.raises(ValidationError) as many_options:
+        ChoiceModel.model_validate(_grid(MAX_OPTIONS + 1, 2))
+    assert zh.TOO_MANY_OPTIONS.format(limit=MAX_OPTIONS) in str(many_options.value)
+    with pytest.raises(ValidationError) as many_criteria:
+        ChoiceModel.model_validate(_grid(2, MAX_CRITERIA + 1))
+    assert zh.TOO_MANY_CRITERIA.format(limit=MAX_CRITERIA) in str(many_criteria.value)

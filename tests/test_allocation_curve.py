@@ -264,3 +264,50 @@ def test_center_no_choice_worked_example_through_solve_batch() -> None:
     food_orig = c0.amounts[0]
     food_idx = [cat.id for cat in m_shuf.flexible()].index("food")
     assert math.isclose(c_shuf.amounts[food_idx], food_orig, rel_tol=1e-12)
+
+
+# ---- Weights so far apart that a breakpoint ``d / c`` leaves what a float holds ----
+
+
+def test_extremely_small_weight_still_receives_the_rest_of_the_budget() -> None:
+    lower = np.array([10.0, 10.0])
+    upper = np.array([110.0, 110.0])
+    d = np.array([50.0, 50.0])
+    c = np.array([1e-315, 1.0])
+    # The second category is filled first; what is left goes to the first, nothing vanishes.
+    amt, feas, surplus, _wl = solve_single(150.0, lower, upper, c, d)
+    assert feas and surplus == 0.0
+    assert math.isclose(float(amt.sum()), 150.0, rel_tol=1e-12)
+    assert math.isclose(amt[1], 110.0, rel_tol=1e-12)
+    assert math.isclose(amt[0], 40.0, rel_tol=1e-9)
+
+
+def test_three_tiers_of_weight_fill_in_order_and_conserve_the_budget() -> None:
+    lower = np.zeros(3)
+    upper = np.full(3, 100.0)
+    d = np.full(3, 40.0)
+    c = np.array([1.0, 1e-180, 1e-315])
+    for budget, expected in [(150.0, [100.0, 50.0, 0.0]), (250.0, [100.0, 100.0, 50.0])]:
+        amt, feas, surplus, _wl = solve_single(budget, lower, upper, c, d)
+        assert feas and surplus == 0.0
+        assert math.isclose(float(amt.sum()), budget, rel_tol=1e-12)
+        assert np.allclose(amt, expected, rtol=1e-9, atol=1e-9)
+
+
+def test_the_logarithmic_fallback_agrees_with_the_ordinary_solver() -> None:
+    from quanheng.allocation.curve import _solve_row_in_logs
+
+    rng = np.random.default_rng(2024)
+    for _ in range(200):
+        k = int(rng.integers(2, 7))
+        lower = rng.uniform(0.0, 100.0, size=k)
+        upper = lower + rng.uniform(10.0, 300.0, size=k)
+        half = lower + rng.uniform(0.02, 0.48, size=k) * (upper - lower)
+        w = rng.dirichlet(np.ones(k))
+        _a, d, ln1pa, _z = curve_params(lower, upper, half)
+        c = w / ln1pa
+        budget = float(rng.uniform(lower.sum() + 1.0, upper.sum() - 1.0))
+        ordinary, _f, _s, level = solve_single(budget, lower, upper, c, d)
+        in_logs, log_level = _solve_row_in_logs(budget, lower, upper, c, d)
+        assert np.allclose(in_logs, ordinary, rtol=1e-9, atol=1e-9)
+        assert math.isclose(log_level, level, rel_tol=1e-6)

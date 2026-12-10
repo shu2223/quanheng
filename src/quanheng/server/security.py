@@ -25,7 +25,11 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
 
 def _hostname(host: str) -> str:
     if host.startswith("["):  # [::1]:8765
-        return host.split("]", 1)[0] + "]"
+        name, closed, rest = host.partition("]")
+        # Nothing may follow the bracket but a port: "[::1]evil" is not "[::1]".
+        if not closed or not (rest == "" or (rest.startswith(":") and rest[1:].isdigit())):
+            return ""
+        return name + "]"
     return host.rsplit(":", 1)[0].lower()
 
 

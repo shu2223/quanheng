@@ -46,6 +46,7 @@ PLAN_LABEL_SHORT = {
     "infeasible": "不够分",
 }
 NONE_FEASIBLE_LEVEL = "没有可行方案"
+VERDICT_CHOICE_INFEASIBLE = "多数情况下没有可行方案　{p} 的情况下没有任何候选够分"
 
 # ---- 结论与提醒（7.1） ----
 VERDICT_CHOICE_WINNING = "“胜出”指：按每次抽样的数值把{unit_noun}分到最好之后，总的好处最高。"

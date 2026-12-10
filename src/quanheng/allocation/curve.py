@@ -53,6 +53,53 @@ def curve_utility(amount: Any, curve_lower: Any, d: Any, ln1pa: Any) -> Any:
     return np.log1p((amount - curve_lower) / d) / ln1pa
 
 
+def _solve_row_in_logs(
+    budget: float, lower: Array, upper: Array, c: Array, d: Array
+) -> tuple[Array, float]:
+    """One row of the exact solution, for weights so far apart that ``d / c`` leaves a float.
+
+    Same piecewise-linear water filling, but the breakpoints ``mu = d / c`` are kept as
+    logarithms, so they can be sorted and compared however small a weight is. Returns the
+    amounts and the water level ``1 / mu`` (which may then be 0.0: it is below what a float holds).
+    """
+    pos = c > 0.0
+    span = upper - lower
+    amounts = lower.copy()
+    if not np.any(pos):
+        return amounts, 0.0
+    log_c = np.log(np.where(pos, c, 1.0))
+    log_lo = np.where(pos, np.log(d) - log_c, np.inf)
+    log_hi = np.where(pos, np.log(d + span) - log_c, np.inf)
+    points = np.sort(np.concatenate([log_lo[pos], log_hi[pos]]))
+
+    def total_at(log_mu: float) -> float:
+        with np.errstate(over="ignore"):
+            gained = np.clip(np.exp(log_c + log_mu) - d, 0.0, span)
+        return float(lower.sum() + np.where(pos, gained, 0.0).sum())
+
+    sums = np.array([total_at(float(p)) for p in points])
+    idx = int(np.clip((sums <= budget).sum() - 1, 0, len(points) - 2))
+    a, b = float(points[idx]), float(points[idx + 1])
+    mid = 0.5 * (a + b) if b > a else a
+    is_lo = ~pos | (log_lo >= mid)
+    is_hi = pos & (log_hi <= mid)
+    is_mid = ~is_lo & ~is_hi
+    fixed = float(lower[is_lo].sum() + upper[is_hi].sum() + (lower - d)[is_mid].sum())
+    if not np.any(is_mid):
+        with np.errstate(over="ignore", under="ignore"):
+            gained = np.where(pos, np.clip(np.exp(log_c + a) - d, 0.0, span), 0.0)
+            level = float(np.exp(-a))
+        return lower + gained, (level if np.isfinite(level) else 0.0)
+    share = c[is_mid] / c[is_mid].max()  # only the proportions among the middle ones matter
+    share = share / share.sum()
+    room = budget - fixed
+    amounts = lower.copy()
+    amounts[is_hi] = upper[is_hi]
+    amounts[is_mid] = lower[is_mid] + np.clip(share * room - d[is_mid], 0.0, span[is_mid])
+    slope = float(c[is_mid].sum())
+    return amounts, (slope / room if room > 0.0 else 0.0)
+
+
 def _solve_chunk(
     R: Array,
     lower: Array,
@@ -103,8 +150,12 @@ def _solve_chunk(
         span_m = hi_m - lo_m
 
         safe_c = np.where(pos_m, c_m, 1.0)
-        mu_lo = np.where(pos_m, d_m / safe_c, np.inf)
-        mu_hi = np.where(pos_m, (d_m + span_m) / safe_c, np.inf)
+        with np.errstate(over="ignore"):
+            mu_lo = np.where(pos_m, d_m / safe_c, np.inf)
+            mu_hi = np.where(pos_m, (d_m + span_m) / safe_c, np.inf)
+        # A tiny positive weight can push a breakpoint past what a float holds; such rows are
+        # solved again below with the breakpoints kept as logarithms.
+        overflowed = (pos_m & ~(np.isfinite(mu_lo) & np.isfinite(mu_hi))).any(axis=1)
 
         pts = np.sort(np.concatenate([mu_lo, mu_hi], axis=1), axis=1)  # (m, 2k)
         # Sum(pts): total allocation at each breakpoint mu.
@@ -142,9 +193,14 @@ def _solve_chunk(
         mu = np.where(slope > 0.0, (r_m - fixed_sum) / np.where(slope > 0.0, slope, 1.0), mu_a)
 
         alloc = lo_m + np.where(pos_m, np.clip(c_m * mu[:, None] - d_m, 0.0, span_m), 0.0)
+        level = np.where(mu > 0.0, 1.0 / mu, 0.0)
+        for row in np.flatnonzero(overflowed):
+            alloc[row], level[row] = _solve_row_in_logs(
+                float(r_m[row]), lo_m[row], hi_m[row], c_m[row], d_m[row]
+            )
         amounts[interior] = alloc
         surplus[interior] = 0.0
-        water_level[interior] = np.where(mu > 0.0, 1.0 / mu, 0.0)
+        water_level[interior] = level
 
     return BatchAllocation(
         amounts=amounts, feasible=feasible, surplus=surplus, water_level=water_level

@@ -49,6 +49,8 @@ def plan_sensitivities(
     option_id: str | None,
 ) -> list[PlanSensitivity]:
     """Rank uncertain inputs by how much allocation-plan variance they explain (design 7.5)."""
+    if model.choice is not None and option_id is None:
+        return []
     flexibles = model.flexible()
     oe_index = 0
     if option_id is not None:

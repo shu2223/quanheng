@@ -785,8 +785,14 @@ test("a conversion worked out before a criterion was added or removed does not r
   const kept = rescaleWeights(removed, answer);
   expect(Object.keys(kept.weights.values)).toEqual(["rent", "commute", "area", "light"]);
   expect(kept.weights.values.rent! / kept.weights.values.area!).toBeCloseTo(40 / 15);
-  // A conversion also ends what the pairwise comparison said about consistency.
-  expect(rescaleWeights({ ...before, weights: { ...before.weights, consistency_ratio: 0.2 } }, answer).weights.consistency_ratio).toBeNull();
+  // A conversion ends the pairwise judgments (made in the old units) but keeps the consistency
+  // ratio, which widens the weights' spread: a conversion must not change a verdict.
+  const converted = rescaleWeights(
+    { ...before, weights: { ...before.weights, consistency_ratio: 0.2, pairwise: [{ a: "rent", b: "commute", ratio: 3 }] } },
+    answer,
+  );
+  expect(converted.weights.consistency_ratio).toBe(0.2);
+  expect(converted.weights.pairwise).toBeNull();
 });
 
 test("a criterion renamed back to the file's name and unit stands for the file's criterion again", () => {

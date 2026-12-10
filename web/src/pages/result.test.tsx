@@ -195,11 +195,27 @@ test("a refusal names the places it is about", async () => {
     new ApiFailure(400, {
       code: "invalid",
       message: "有数值离它的参照值太远，算不出有意义的结果",
-      issues: [{ loc: "scores.o1.rent", message: "离参照范围超过 10^15 倍" }],
+      issues: [{ loc: "scores.o1.rent", message: "离参照范围超过 10^15 倍", code: "scale" }],
     }),
   );
   render(<ResultStep draft={draft} edit={() => {}} />);
   expect(await screen.findByText("有数值离它的参照值太远，算不出有意义的结果")).toBeInTheDocument();
   expect(screen.getByText("scores.o1.rent")).toBeInTheDocument();
   expect(screen.getByText(/离参照范围超过 10\^15 倍/)).toBeInTheDocument();
+});
+
+test("renders verdict headline, detail, and why heading/subtitle directly from structured fields", async () => {
+  const custom: S["SolveResponse"] = JSON.parse(JSON.stringify(response));
+  custom.explanation.verdict = "ignored　ignored";
+  custom.explanation.verdict_headline = "结构化主结论";
+  custom.explanation.verdict_detail = "结构化补充细节";
+  custom.explanation.why!.title = "ignored（ignored）";
+  custom.explanation.why!.heading = "结构化原因标题";
+  custom.explanation.why!.subtitle = "结构化原因副标题";
+  vi.spyOn(api, "solve").mockResolvedValue(custom);
+  render(<ResultStep draft={draft} edit={() => {}} />);
+  expect(await screen.findByRole("heading", { name: "结构化主结论" })).toBeInTheDocument();
+  expect(screen.getByText("结构化补充细节")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "结构化原因标题" })).toBeInTheDocument();
+  expect(screen.getByText("结构化原因副标题")).toBeInTheDocument();
 });

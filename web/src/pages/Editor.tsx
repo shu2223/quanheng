@@ -1,24 +1,18 @@
 import { useEffect, useState } from "react";
 
 import { api, ApiFailure, type ProblemFile } from "../api/client";
-import {
-  ALLOCATION_SCHEMA_VERSION,
-  allocationDamage,
-  allocationTooNew,
-  normalizeAllocation,
-  writeAllocation,
-  type AllocationDraft,
-} from "../model/allocation";
+import type { AllocationDraft } from "../model/allocation";
 import { forget, reasonInDraft, recall } from "../model/carried";
-import { damage, normalize, SCHEMA_VERSION, tooNew, type Draft } from "../model/draft";
-import { normalizeTiming, TIMING_SCHEMA_VERSION, timingDamage, timingTooNew, writeTiming, type TimingDraft } from "../model/timing";
+import type { Draft } from "../model/draft";
+import { kindOf, resolveKind, specFor } from "../model/registry";
+import type { TimingDraft } from "../model/timing";
 import { go, replace, type Step } from "../router";
 import { Loading, NavBar, Segmented } from "../ui";
 import { zh } from "../zh";
 import { AllocationModelStep } from "./AllocationModelStep";
 import { AllocationResultStep } from "./AllocationResultStep";
 import { CarriedReport } from "./CarriedReport";
-import { DecisionShell, useShell, type EditorCodec } from "./DecisionShell";
+import { DecisionShell, useShell } from "./DecisionShell";
 import { ModelStep } from "./ModelStep";
 import { ResultStep } from "./ResultStep";
 import { TimingModelStep } from "./TimingModelStep";
@@ -29,48 +23,6 @@ export type Update = (change: (d: Draft) => Draft) => void;
 /** Where the problem file of a decision stands: being fetched, at hand, no longer in the
  * library, or not to be had this time. */
 export type ProblemState = "loading" | "loaded" | "missing" | "failed";
-
-/** What a choice decision says about its own file. A file from a newer version is not opened:
- * saving it would drop what that version added. */
-const CHOICE: EditorCodec<Draft> = {
-  tooNew: (raw) => {
-    const newer = tooNew(raw);
-    return newer === null ? null : zh.tooNew(newer, SCHEMA_VERSION);
-  },
-  damage,
-  read: normalize,
-  write: (draft) => draft,
-  titleOf: (draft) => draft.title,
-};
-
-/** What a timing decision says about its own file: the same two refusals as a choice has. */
-const TIMING: EditorCodec<TimingDraft> = {
-  tooNew: (raw) => {
-    const newer = timingTooNew(raw);
-    return newer === null ? null : zh.tooNew(newer, TIMING_SCHEMA_VERSION);
-  },
-  damage: timingDamage,
-  read: normalizeTiming,
-  write: writeTiming,
-  titleOf: (draft) => draft.title,
-};
-
-/** What an allocation decision says about its own file: the same version/damage checks. */
-const ALLOCATION: EditorCodec<AllocationDraft> = {
-  tooNew: (raw) => {
-    const newer = allocationTooNew(raw);
-    return newer === null ? null : zh.tooNew(newer, ALLOCATION_SCHEMA_VERSION);
-  },
-  damage: allocationDamage,
-  read: normalizeAllocation,
-  write: writeAllocation,
-  titleOf: (draft) => draft.title,
-};
-
-/** The kind a saved file says it is. A file that says none is a choice, as always. */
-function kindOf(raw: unknown): unknown {
-  return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>).kind : undefined;
-}
 
 /** A decision: fetched, then handed to the page of its kind. */
 export function Editor(props: { id: string; step: Step }) {
@@ -107,34 +59,34 @@ export function Editor(props: { id: string; step: Step }) {
       </>
     );
   }
-  const kind = kindOf(raw);
+  const kind = resolveKind(raw);
+  if (kind === null) {
+    // A kind this interface does not know is not opened as a choice and saved back as one.
+    return (
+      <>
+        <NavBar back={back} />
+        <main className="page">
+          <div className="center-state">{zh.unknownKind(String(kindOf(raw)))}</div>
+        </main>
+      </>
+    );
+  }
   if (kind === "timing") {
     return (
-      <DecisionShell id={props.id} stepKey={props.step === "result" ? "result" : "model"} raw={raw} codec={TIMING}>
+      <DecisionShell id={props.id} stepKey={props.step === "result" ? "result" : "model"} raw={raw} codec={specFor("timing").codec}>
         <TimingEditor id={props.id} step={props.step} />
       </DecisionShell>
     );
   }
   if (kind === "allocation") {
     return (
-      <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={ALLOCATION}>
+      <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={specFor("allocation").codec}>
         <AllocationEditor id={props.id} step={props.step} />
       </DecisionShell>
     );
   }
-  if (kind !== undefined && kind !== "choice") {
-    // A kind this interface does not know is not opened as a choice and saved back as one.
-    return (
-      <>
-        <NavBar back={back} />
-        <main className="page">
-          <div className="center-state">{zh.unknownKind(String(kind))}</div>
-        </main>
-      </>
-    );
-  }
   return (
-    <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={CHOICE}>
+    <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={specFor("choice").codec}>
       <ChoiceEditor id={props.id} step={props.step} />
     </DecisionShell>
   );

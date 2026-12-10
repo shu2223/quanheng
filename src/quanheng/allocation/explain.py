@@ -7,7 +7,6 @@ from pydantic import Field
 from quanheng import zh as common
 from quanheng._base import Model
 from quanheng.allocation import zh
-from quanheng.allocation.evaluate import evaluate_central
 from quanheng.allocation.model import AllocationModel
 from quanheng.allocation.result import (
     AllocationResult,
@@ -84,6 +83,8 @@ class AllocationMarginalLine(Model):
 
 class AllocationWhyPlanSection(Model):
     title: str
+    heading: str = ""
+    subtitle: str = ""
     principle: str
     lines: list[AllocationMarginalLine]
 
@@ -97,6 +98,8 @@ class AllocationChoiceDiffLine(Model):
 
 class AllocationChoiceWhySection(Model):
     title: str
+    heading: str = ""
+    subtitle: str = ""
     lines: list[AllocationChoiceDiffLine]
     allocatable_note: str
     disagrees_note: str | None = None
@@ -113,7 +116,11 @@ class AllocationExplanation(Model):
 
     title: str
     choice_verdict: str | None
+    choice_verdict_headline: str | None = None
+    choice_verdict_detail: str | None = None
     plan_verdict: str
+    plan_verdict_headline: str = ""
+    plan_verdict_detail: str = ""
     win_meaning: str | None
     reminder: str
     headline_plan: AllocationPlanSection | None
@@ -210,7 +217,7 @@ def _choice_verdict_line(result: AllocationResult, w: _Words) -> str | None:
     if cv is None:
         return None
     if cv.level == "none_feasible":
-        return common.VERDICT_INFEASIBLE.format(
+        return zh.VERDICT_CHOICE_INFEASIBLE.format(
             p=fmt_percent(result.none_feasible_share),
         )
     assert cv.winner is not None
@@ -330,46 +337,45 @@ def _build_plan_section(
             )
         )
 
-    if not is_other:
-        if has_uncertainty:
-            notes.append(zh.PLAN_WHAT_INTERVAL)
-            notes.append(zh.PLAN_NO_CORNER)
-        cat_map = {c.id: c for c in model.flexible()}
-        for cp in plan.categories:
-            cname = w.category_name(cp.category)
-            flex = cat_map[cp.category]
-            if cp.at_lower_share is not None and cp.at_lower_share >= 0.5:
-                notes.append(
-                    zh.PLAN_PINNED_LOWER.format(
-                        name=cname,
-                        share=fmt_percent(cp.at_lower_share),
-                        limit=w.money(flex.lower),
-                    )
+    if not is_other and has_uncertainty:
+        notes.append(zh.PLAN_WHAT_INTERVAL)
+        notes.append(zh.PLAN_NO_CORNER)
+    cat_map = {c.id: c for c in model.flexible()}
+    for cp in plan.categories:
+        cname = w.category_name(cp.category)
+        flex = cat_map[cp.category]
+        if cp.at_lower_share is not None and cp.at_lower_share >= 0.5:
+            notes.append(
+                zh.PLAN_PINNED_LOWER.format(
+                    name=cname,
+                    share=fmt_percent(cp.at_lower_share),
+                    limit=w.money(flex.lower),
                 )
-            if cp.at_upper_share is not None and cp.at_upper_share >= 0.5:
-                notes.append(
-                    zh.PLAN_PINNED_UPPER.format(
-                        name=cname,
-                        share=fmt_percent(cp.at_upper_share),
-                        limit=w.money(flex.upper),
-                    )
+            )
+        if cp.at_upper_share is not None and cp.at_upper_share >= 0.5:
+            notes.append(
+                zh.PLAN_PINNED_UPPER.format(
+                    name=cname,
+                    share=fmt_percent(cp.at_upper_share),
+                    limit=w.money(flex.upper),
                 )
-        if plan.surplus_share > 0 and plan.surplus_p5 is not None and plan.surplus_p95 is not None:
-            if _same_interval(plan.surplus_p5, plan.surplus_p95):
-                notes.append(
-                    zh.PLAN_SURPLUS_EXACT.format(amount=fmt_money(plan.surplus_p5), unit=w.unit)
+            )
+    if plan.surplus_share > 0 and plan.surplus_p5 is not None and plan.surplus_p95 is not None:
+        if _same_interval(plan.surplus_p5, plan.surplus_p95):
+            notes.append(
+                zh.PLAN_SURPLUS_EXACT.format(amount=fmt_money(plan.surplus_p5), unit=w.unit)
+            )
+        else:
+            notes.append(
+                zh.PLAN_SURPLUS.format(
+                    share=fmt_percent(plan.surplus_share),
+                    low=fmt_money(plan.surplus_p5),
+                    high=fmt_money(plan.surplus_p95),
+                    unit=w.unit,
                 )
-            else:
-                notes.append(
-                    zh.PLAN_SURPLUS.format(
-                        share=fmt_percent(plan.surplus_share),
-                        low=fmt_money(plan.surplus_p5),
-                        high=fmt_money(plan.surplus_p95),
-                        unit=w.unit,
-                    )
-                )
-        if has_uncertainty and max_se > 0:
-            notes.append(zh.PLAN_ENDPOINT_SE.format(se=fmt_money(1.96 * max_se), unit=w.unit))
+            )
+    if has_uncertainty and max_se > 0:
+        notes.append(zh.PLAN_ENDPOINT_SE.format(se=fmt_money(max_se), unit=w.unit))
 
     return AllocationPlanSection(
         option=plan.option,
@@ -433,8 +439,11 @@ def _why_plan_section(plan: OptionPlan, w: _Words) -> AllocationWhyPlanSection |
                 text=text,
             )
         )
+    why_heading, _, why_rest = zh.WHY_PLAN_TITLE.partition("（")
     return AllocationWhyPlanSection(
         title=zh.WHY_PLAN_TITLE,
+        heading=why_heading,
+        subtitle=why_rest.removesuffix("）") if why_rest else "",
         principle=zh.WHY_PLAN_PRINCIPLE,
         lines=lines,
     )
@@ -446,27 +455,33 @@ def _why_choice_section(
     cv = result.verdict.choice
     if model.choice is None or cv is None or cv.winner is None or cv.runner_up is None:
         return None
-    centrals = {c.option: c for c in evaluate_central(model) if c.option is not None}
-    win_c = centrals.get(cv.winner)
-    run_c = centrals.get(cv.runner_up)
-    if win_c is None or run_c is None:
+    plans_by_opt = {p.option: p for p in result.plans if p.option is not None}
+    win_p = plans_by_opt.get(cv.winner)
+    run_p = plans_by_opt.get(cv.runner_up)
+    if win_p is None or run_p is None:
         return None
 
     win_name = w.option_name(cv.winner)
     run_name = w.option_name(cv.runner_up)
 
-    if not (win_c.feasible and run_c.feasible):
-        infeas = win_name if not win_c.feasible else run_name
+    if not (win_p.central_feasible and run_p.central_feasible):
+        infeas = win_name if not win_p.central_feasible else run_name
         note = zh.WHY_CHOICE_ALLOCATABLE_ONE.format(option=infeas)
+        title = zh.WHY_CHOICE_TITLE.format(winner=win_name, other=run_name)
+        heading, _, rest = title.partition("（")
         return AllocationChoiceWhySection(
-            title=zh.WHY_CHOICE_TITLE.format(winner=win_name, other=run_name),
+            title=title,
+            heading=heading,
+            subtitle=rest.removesuffix("）") if rest else "",
             lines=[],
             allocatable_note=note,
         )
 
     diffs: list[AllocationChoiceDiffLine] = []
     for wid in model.weighted_ids():
-        d = float(win_c.contributions.get(wid, 0.0) - run_c.contributions.get(wid, 0.0))
+        d = float(
+            win_p.central_contributions.get(wid, 0.0) - run_p.central_contributions.get(wid, 0.0)
+        )
         if wid == model.choice.id:
             tname = zh.WHY_CHOICE_SELF.format(name=model.choice.name.strip() or wid)
         else:
@@ -492,14 +507,18 @@ def _why_choice_section(
         if disagrees_warn is not None and disagrees_warn.target
         else None
     )
+    title = zh.WHY_CHOICE_TITLE.format(winner=win_name, other=run_name)
+    heading, _, rest = title.partition("（")
     return AllocationChoiceWhySection(
-        title=zh.WHY_CHOICE_TITLE.format(winner=win_name, other=run_name),
+        title=title,
+        heading=heading,
+        subtitle=rest.removesuffix("）") if rest else "",
         lines=diffs,
         allocatable_note=zh.WHY_CHOICE_ALLOCATABLE.format(
             winner=win_name,
-            win_amt=w.money(win_c.allocatable),
+            win_amt=w.money(win_p.central_allocatable),
             other=run_name,
-            lose_amt=w.money(run_c.allocatable),
+            lose_amt=w.money(run_p.central_allocatable),
         ),
         disagrees_note=dis_note,
     )
@@ -690,10 +709,19 @@ def explain_allocation_sections(
         )
         for t, _ in model.numbers()
     ]
+    cv_head: str | None = None
+    cv_detail: str | None = None
+    if cv_line is not None:
+        cv_head, _, cv_detail = cv_line.partition("\u3000")
+    pv_head, _, pv_detail = plan_line.partition("\u3000")
     return AllocationExplanation(
         title=title,
         choice_verdict=cv_line,
+        choice_verdict_headline=cv_head,
+        choice_verdict_detail=cv_detail,
         plan_verdict=plan_line,
+        plan_verdict_headline=pv_head,
+        plan_verdict_detail=pv_detail,
         win_meaning=win_meaning,
         reminder=zh.REMINDER,
         headline_plan=headline_sec,

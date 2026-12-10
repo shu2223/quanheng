@@ -293,8 +293,9 @@ def _warnings(
         if cw is not None and cw != verdict.choice.winner:
             found.append(AllocationWarning(code="central_disagrees", target=cw))
 
-    headline = next((p for p in plans if p.option == verdict.option), plans[0])
-    if headline.enough_samples and headline.central_feasible:
+    no_headline = verdict.choice is not None and verdict.choice.level == "none_feasible"
+    headline = None if no_headline else next((p for p in plans if p.option == verdict.option), None)
+    if headline is not None and headline.enough_samples and headline.central_feasible:
         for cp in headline.categories:
             assert cp.central is not None and cp.p5 is not None and cp.p95 is not None
             lo_tol = 1e-9 * max(1.0, abs(cp.p5))
@@ -438,7 +439,10 @@ def solve_allocation(
         winner = result.verdict.choice.winner
         tips = tipping_points(model, draws, winner, base_ev=ev)
         infos = choice_info_values(model, draws, ev, winner)
-    sens = plan_sensitivities(model, draws, ev, result.verdict.option)
+    no_headline = (
+        result.verdict.choice is not None and result.verdict.choice.level == "none_feasible"
+    )
+    sens = [] if no_headline else plan_sensitivities(model, draws, ev, result.verdict.option)
     return result.model_copy(
         update={
             "tipping_points": tips,

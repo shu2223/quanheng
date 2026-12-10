@@ -123,19 +123,20 @@ def test_allocation_whatif_bounds_and_errors(client: TestClient) -> None:
 
 
 def test_allocation_validate_returns_valid_issues_and_missing(client: TestClient) -> None:
-    good = client.post("/api/allocation/validate", json={"model": budget()}).json()
+    good = client.post("/api/decisions/validate", json={"model": budget()}).json()
     assert good == {"valid": True, "issues": [], "missing": []}
 
     draft = raw(MONTHLY_NO_CHOICE)
     draft["total"] = {"value": {"kind": "exact", "value": None}}
-    d_resp = client.post("/api/allocation/validate", json={"model": draft}).json()
+    d_resp = client.post("/api/decisions/validate", json={"model": draft}).json()
     assert d_resp["valid"] is False
     assert d_resp["missing"] == ["total"]
 
     bad = client.post(
-        "/api/allocation/validate", json={"model": raw(MONTHLY_NO_CHOICE, total=0)}
+        "/api/decisions/validate", json={"model": raw(MONTHLY_NO_CHOICE, total=0)}
     ).json()
     assert bad["valid"] is False and bad["issues"]
+    assert all(i["code"] for i in bad["issues"])
 
 
 def test_allocation_decisions_save_list_load_and_problem_isolation(

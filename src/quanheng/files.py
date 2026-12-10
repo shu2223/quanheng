@@ -2,6 +2,7 @@
 
 import errno
 import os
+import stat
 import sys
 import tempfile
 import time
@@ -44,6 +45,44 @@ def _temporary(folder: Path, data: bytes) -> str:
     return tmp
 
 
+def _replace_with_retry(src: Path | str, dst: Path) -> None:
+    """`os.replace`, waiting out a brief Windows hold (a scanner, a reader) on `dst`."""
+    for delay in (0.005, 0.01, 0.02, 0.05, 0.1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if sys.platform != "win32":
+                raise
+            time.sleep(delay)
+    os.replace(src, dst)
+
+
+def read_regular(path: Path, max_bytes: int) -> tuple[bytes, float] | None:
+    """The bytes of the regular file at `path` and its modification time; else None.
+
+    A symbolic link is not followed. At most `max_bytes + 1` bytes are read, so a caller can
+    tell a file that is too large without reading all of it. The time is that of the file
+    that was read, not of whatever is at `path` a moment later.
+    """
+    if sys.platform == "win32" and os.path.islink(path):  # Windows has no O_NOFOLLOW
+        return None
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return None
+    try:
+        with os.fdopen(fd, "rb") as stream:
+            status = os.fstat(stream.fileno())
+            if not stat.S_ISREG(status.st_mode):
+                return None
+            data = stream.read(max_bytes + 1)
+    except OSError:
+        return None
+    return data, status.st_mtime
+
+
 def write_atomic(path: Path, data: bytes) -> None:
     """Write a file so that a crash never leaves half of it: a temporary file, then a rename.
 
@@ -52,7 +91,7 @@ def write_atomic(path: Path, data: bytes) -> None:
     """
     tmp = _temporary(path.parent, data)
     try:
-        os.replace(tmp, path)
+        _replace_with_retry(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
@@ -88,19 +127,6 @@ def write_new(path: Path, data: bytes) -> bool:
     return True
 
 
-def _replace_into_trash(src: Path, dst: Path) -> None:
-    """`os.replace`, waiting out a brief Windows hold on the empty `dst` just made."""
-    for delay in (0.005, 0.01, 0.02, 0.05, 0.1):
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if sys.platform != "win32":
-                raise
-            time.sleep(delay)
-    os.replace(src, dst)
-
-
 def move_to_trash(path: Path, trash: Path, name: str, suffix: str) -> bool:
     """Move a file into `trash` as ``<name>-<time><suffix>``; False when it is no longer there.
 
@@ -120,7 +146,7 @@ def move_to_trash(path: Path, trash: Path, name: str, suffix: str) -> bool:
             copies += 1
             target = trash / f"{name}-{stamp}-{copies}{suffix}"
     try:
-        _replace_into_trash(path, target)  # onto the empty file just made, and onto nothing else
+        _replace_with_retry(path, target)  # onto the empty file just made, and onto nothing else
     except OSError:
         target.unlink(missing_ok=True)
         if path.exists():

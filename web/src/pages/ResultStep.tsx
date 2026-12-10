@@ -16,12 +16,11 @@ import {
   IssueList,
   pastTippingPoint,
   SentenceLines,
-  splitVerdict,
   VerdictCardView,
   type VerdictSegment,
 } from "./resultParts";
 
-export { pastTippingPoint, splitVerdict };
+export { pastTippingPoint };
 
 type Op = S["PatchOp"]["op"];
 /** One change of a what-if: a number, or for a cell that holds a level, the level to set. */
@@ -76,7 +75,8 @@ function VerdictCard(props: { model: ChoiceModel; result: S["ChoiceResult"]; e: 
   return (
     <VerdictCardView
       title={e.title}
-      verdict={e.verdict}
+      headline={e.verdict_headline ?? ""}
+      detail={e.verdict_detail || undefined}
       level={result.verdict.level}
       reminder={e.reminder}
       segments={segments}
@@ -95,14 +95,10 @@ function Contributions(props: { model: ChoiceModel; result: S["ChoiceResult"]; w
   const { model, result, why } = props;
   const lead = optionName(model, result.verdict.winner);
   const second = optionName(model, result.verdict.runner_up);
-  // "为什么是 B（按中心值计算，…）": the parenthesis reads better as a line under the heading.
-  const at = why.title.indexOf("（");
-  const heading = at > 0 ? why.title.slice(0, at) : why.title;
-  const aside = at > 0 ? why.title.slice(at + 1).replace(/）$/, "") : undefined;
   return (
     <DivergingBars
-      title={heading}
-      lead={aside}
+      title={why.heading ?? why.title}
+      lead={why.subtitle || undefined}
       footer={why.note ?? undefined}
       leftLabel={zh.favours(second)}
       rightLabel={zh.favours(lead)}

@@ -61,6 +61,8 @@ class ContributionLine(Model):
 
 class WhySection(Model):
     title: str
+    heading: str = ""
+    subtitle: str = ""
     lines: list[ContributionLine]
     note: str | None = None
 
@@ -87,6 +89,8 @@ class ChoiceExplanation(Model):
 
     title: str
     verdict: str
+    verdict_headline: str = ""
+    verdict_detail: str = ""
     reminder: str
     feasibility: list[str]
     why: WhySection | None
@@ -104,6 +108,11 @@ class WhatIfExplanation(Model):
     before: str
     after: str
     flipped: str
+
+
+def _split_verdict(text: str) -> tuple[str, str]:
+    head, sep, tail = text.partition("\u3000")
+    return (head, tail) if sep else (text, "")
 
 
 def _verdict_line(model: ChoiceModel, result: ChoiceResult) -> str:
@@ -141,14 +150,16 @@ def _why_section(model: ChoiceModel, result: ChoiceResult) -> WhySection | None:
         diff = result.contributions[winner_id][c.id] - result.contributions[second_id][c.id]
         lines.append(ContributionLine(criterion=c.id, name=c.name, diff=diff, text=f"{diff:+.2f}"))
     lines.sort(key=lambda line: -abs(line.diff))  # stable on criterion order
-    title = zh.CONTRIB_TITLE.format(
-        leader=_option_name(model, winner_id), second=_option_name(model, second_id)
-    )
+    leader = _option_name(model, winner_id)
+    second = _option_name(model, second_id)
+    title = zh.CONTRIB_TITLE.format(leader=leader, second=second)
+    heading, _, rest = title.partition("（")
+    subtitle = rest.removesuffix("）") if rest else ""
     note: str | None = None
     central_id = result.central_leader
     if central_id is not None and any(w.code == "central_disagrees" for w in result.warnings):
         note = zh.CENTRAL_DISAGREES.format(option=_option_name(model, central_id))
-    return WhySection(title=title, lines=lines, note=note)
+    return WhySection(title=title, heading=heading, subtitle=subtitle, lines=lines, note=note)
 
 
 def _tipping_line(model: ChoiceModel, t: TippingPoint) -> str:
@@ -357,9 +368,13 @@ def _meta_line(model: ChoiceModel, result: ChoiceResult) -> str:
 
 def explain_sections(model: ChoiceModel, result: ChoiceResult) -> ChoiceExplanation:
     infeasible = result.verdict.level == "mostly_infeasible"
+    verdict = _verdict_line(model, result)
+    verdict_headline, verdict_detail = _split_verdict(verdict)
     return ChoiceExplanation(
         title=model.title,
-        verdict=_verdict_line(model, result),
+        verdict=verdict,
+        verdict_headline=verdict_headline,
+        verdict_detail=verdict_detail,
         reminder=zh.REMINDER,
         feasibility=_feasibility_lines(model, result),
         why=None if infeasible else _why_section(model, result),

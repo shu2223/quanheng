@@ -5,6 +5,7 @@ import { reasonInProblem, remember } from "../model/carried";
 import { fmtDayTime } from "../model/format";
 import {
   clearDescription,
+  failureWithReason,
   fmtExtractedValue,
   hostOf,
   loadDescription,
@@ -123,7 +124,7 @@ export function NewFromProblem(props: { hash: string }) {
     } catch (e) {
       if (!here.current || run !== fillRun.current) return;
       const said = e instanceof ApiFailure ? providerMessage(e.error.issues) : null;
-      setFillError({ message: failureText(e), provider: said });
+      setFillError({ message: failureWithReason(e), provider: said });
     } finally {
       if (here.current && run === fillRun.current) setFilling(false);
     }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, ApiFailure, failureText, type S } from "../api/client";
-import { hostOf, providerMessage, saveDescription, useLlmSettings } from "../model/llm";
+import { failureWithReason, hostOf, providerMessage, saveDescription, useLlmSettings } from "../model/llm";
 import { go } from "../router";
 import { NavBar, PageTitle, Section, useToast } from "../ui";
 import { zh } from "../zh";
@@ -62,7 +62,7 @@ export function Describe() {
       } catch (e) {
         if (!here.current || id !== runId.current) return;
         const said = e instanceof ApiFailure ? providerMessage(e.error.issues) : null;
-        setStage({ at: "error", message: failureText(e), provider: said });
+        setStage({ at: "error", message: failureWithReason(e), provider: said });
         return;
       }
     }

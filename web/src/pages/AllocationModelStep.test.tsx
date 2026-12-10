@@ -102,3 +102,18 @@ test("switching category to by_option opens candidate section and unconfirmed in
   expect(screen.getByText(A.choiceSection)).toBeInTheDocument();
   r2.unmount();
 });
+
+test("a half point given as a range is drawn at the middle of the range, not at its low end", () => {
+  const draft = normalizeAllocation({
+    ...twoHomes,
+    categories: twoHomes.categories.map((c) =>
+      c.id === "food"
+        ? { ...c, lower: 0, upper: 100, half: { value: { kind: "range", low: 20, high: 40 }, source: { type: "user_input" } } }
+        : c,
+    ),
+  });
+  render(<Harness initial={draft} />);
+  const chart = screen.getAllByRole("img", { name: /0 到 100/ })[0]!;
+  expect(within(chart as unknown as HTMLElement).getByText("30")).toBeInTheDocument();
+  expect(within(chart as unknown as HTMLElement).queryByText("20")).not.toBeInTheDocument();
+});

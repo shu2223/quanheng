@@ -114,7 +114,8 @@ def evaluate(
 
     masked = np.where(feasible, scores, -np.inf)
     best = masked.max(axis=1, keepdims=True)
-    tied = feasible & (scores >= best - TIE_TOLERANCE)
+    scale = np.where(np.isfinite(best), np.maximum(1.0, np.abs(best)), 1.0)
+    tied = feasible & (scores >= best - TIE_TOLERANCE * scale)
     count = tied.sum(axis=1, keepdims=True)
     share = np.where(tied, 1.0 / np.maximum(count, 1), 0.0).astype(np.float64)
     none_feasible = np.asarray(~feasible.any(axis=1), dtype=np.bool_)

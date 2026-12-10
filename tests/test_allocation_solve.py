@@ -292,3 +292,42 @@ def test_random_models_solve_cleanly() -> None:
         else:
             assert res.win_rates == {}
         assert len(res.assumptions) > 0
+
+
+def test_none_feasible_has_no_plan_sensitivities_and_no_headline_central_outside() -> None:
+    d = raw(
+        TWO_HOMES_CHOICE,
+        total=[1_000, 59_500, 60_000],
+        categories=[
+            {
+                "id": "food",
+                "name": "伙食",
+                "kind": "flexible",
+                "lower": 40_000,
+                "upper": 90_000,
+                "half": 55_000,
+            },
+            {
+                "id": "fun",
+                "name": "娱乐",
+                "kind": "flexible",
+                "lower": 0,
+                "upper": 60_000,
+                "half": 20_000,
+            },
+            {"id": "insurance", "name": "保险", "kind": "fixed", "amount": 8000},
+            {"id": "rent", "name": "房租", "kind": "by_option"},
+        ],
+        choice={
+            "id": "home",
+            "name": "住哪套房",
+            "options": [
+                {"id": "a", "name": "公寓 A", "amounts": {"rent": 50_000}, "value": 8},
+                {"id": "b", "name": "公寓 B", "amounts": {"rent": 50_000}, "value": 5},
+            ],
+        },
+    )
+    res = solve_allocation(make(d), samples=400, seed=0)
+    assert res.verdict.choice is not None and res.verdict.choice.level == "none_feasible"
+    assert res.plan_sensitivities == []
+    assert not any(w.code == "central_outside" for w in res.warnings)

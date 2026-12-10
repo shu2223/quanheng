@@ -6,10 +6,12 @@ preference curves stay intact and extrapolated bounds trigger the `extrapolated`
 """
 
 import copy
+import math
 from typing import Any
 
 from pydantic import ValidationError
 
+from quanheng import zh as common_zh
 from quanheng._base import Model
 from quanheng.allocation import zh
 from quanheng.allocation.curve import curve_params
@@ -25,6 +27,7 @@ from quanheng.patch import (
     patch_quantity,
     require_changed,
 )
+from quanheng.problem.limits import MAX_ABS_NUMBER
 from quanheng.robustness import Thresholds
 from quanheng.text import fmt_number
 
@@ -48,6 +51,12 @@ def _issues(exc: ValidationError) -> list[tuple[str, str]]:
     ]
 
 
+def _require_in_range(target: str, value: float) -> None:
+    """A changed number must stay a number a decision may hold (not infinity, not too large)."""
+    if not math.isfinite(value) or abs(value) > MAX_ABS_NUMBER:
+        raise PatchError(zh.PATCH_INVALID_AFTER, [(target, common_zh.NUMBER_TOO_LARGE)])
+
+
 def _patch_weight(data: dict[str, Any], wid: str, op: PatchOp, valid_wids: set[str]) -> Change:
     if wid not in valid_wids:
         raise PatchError(zh.PATCH_NO_SUCH_TARGET.format(target=op.target))
@@ -57,6 +66,7 @@ def _patch_weight(data: dict[str, Any], wid: str, op: PatchOp, valid_wids: set[s
     norm = {k: v / total for k, v in raw_values.items()}
     before_w = norm[wid]
     after_w = patch_arith(op, before_w)
+    _require_in_range(op.target, after_w)
     change = require_changed(op, [before_w], [after_w])
     if not (0.0 <= after_w <= 1.0):
         raise PatchError(f"{op.target}: 权重必须在 0 到 1 之间（现在是 {fmt_number(after_w)}）")
@@ -120,6 +130,7 @@ def apply_allocation_patch(
                 b_idx = 0 if field == "lower" else 1
                 before_b = cur_bounds[cid][b_idx]
                 after_b = patch_arith(op, before_b)
+                _require_in_range(target, after_b)
                 changes.append(require_changed(op, [before_b], [after_b]))
                 cur_bounds[cid][b_idx] = after_b
                 bounds_changed.add(cid)

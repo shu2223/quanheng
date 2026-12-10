@@ -6,7 +6,7 @@ draft that is filled in completely is a decision. This is the form the interface
 the user works, and what `quanheng.problem.instantiate` builds from a problem file.
 """
 
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -20,51 +20,20 @@ from quanheng.choice.model import (
     check_structure,
     upgrade,
 )
+from quanheng.draft_quantity import (
+    DraftExact as DraftExact,
+)
+from quanheng.draft_quantity import (
+    DraftQuantity as DraftQuantity,
+)
+from quanheng.draft_quantity import (
+    DraftRange as DraftRange,
+)
+from quanheng.draft_quantity import (
+    DraftThreePoint as DraftThreePoint,
+)
 from quanheng.errors import DraftIncompleteError
-from quanheng.quantity import Source, UserInput, expand_shorthand
 from quanheng.weights import WeightSpec
-
-
-class DraftExact(Model):
-    kind: Literal["exact"] = "exact"
-    value: float | None = None
-
-
-class DraftRange(Model):
-    kind: Literal["range"] = "range"
-    low: float | None = None
-    high: float | None = None
-
-
-class DraftThreePoint(Model):
-    kind: Literal["three_point"] = "three_point"
-    low: float | None = None
-    mode: float | None = None
-    high: float | None = None
-
-
-class DraftQuantity(Model):
-    """A cell whose numbers may be missing. Their order is checked once it becomes a decision."""
-
-    value: Annotated[DraftExact | DraftRange | DraftThreePoint, Field(discriminator="kind")]
-    unit: str = ""
-    source: Source = UserInput()
-    confirmed: bool = False
-    level: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def _expand_shorthand(cls, data: Any) -> Any:
-        return expand_shorthand(data)
-
-    @property
-    def is_filled(self) -> bool:
-        v = self.value
-        if isinstance(v, DraftExact):
-            return v.value is not None
-        if isinstance(v, DraftRange):
-            return v.low is not None and v.high is not None
-        return v.low is not None and v.mode is not None and v.high is not None
 
 
 class DraftConstraint(Model):

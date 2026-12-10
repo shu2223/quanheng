@@ -297,3 +297,47 @@ def test_draft_wraps_non_json_previous_without_crashing() -> None:
     sent_text = "\n".join(m.content for m in client.calls[0][0])
     assert "不是 JSON 的上一稿" in sent_text
     assert "P003" in sent_text
+
+
+# ---------- a reply whose object will not read is a draft with errors, not a refusal ----------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"id": "a", "title": "x",}',  # trailing comma
+        '{"id": "a", // a comment\n "title": "x"}',
+        '{"id": "a", "title": "x"',  # cut off
+        "```json\n{'id': 'a'}\n```",  # single quotes
+    ],
+)
+def test_settle_turns_an_unreadable_object_into_a_draft_with_findings(reply: str) -> None:
+    result = settle(reply, model_name="gpt-4o", today=_TODAY, suffix=_SUFFIX)
+    assert result.cannot is False
+    assert result.text is not None and result.text.startswith("{")
+    assert result.report is not None and not result.report.ok
+    assert any(f.rule == "P003" for f in result.report.errors)
+
+
+def test_settle_still_refuses_a_reply_with_no_object_at_all() -> None:
+    for reply in ("我没有写出 JSON", "<think>想一想 {</think>"):
+        with pytest.raises(OutputRejected) as caught:
+            settle(reply, model_name="gpt-4o", today=_TODAY, suffix=_SUFFIX)
+        assert caught.value.rule == "R1"
+
+
+def test_a_previous_draft_too_large_to_send_is_refused() -> None:
+    client = _FakeClient([json.dumps(_sample_problem_dict(), ensure_ascii=False)])
+    too_big = "{" + "字" * (limits.MAX_BYTES // 3 + 10)
+    with pytest.raises(OutputRejected) as caught:
+        draft(
+            client,
+            "租房",
+            previous=too_big,
+            model_name="gpt-4o",
+            today=_TODAY,
+            suffix=_SUFFIX,
+            deadline=240.0,
+        )
+    assert caught.value.rule == "R1"
+    assert client.calls == []

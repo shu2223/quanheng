@@ -1,7 +1,7 @@
 // Client-side preferences and session handoff for the optional language model.
 import { useEffect, useState } from "react";
 
-import { api, type S } from "../api/client";
+import { api, ApiFailure, failureText, type S } from "../api/client";
 
 const AUTO_EXPLAIN_KEY = "quanheng.llm.autoExplain";
 const DESCRIPTION_PREFIX = "quanheng.llm.description.";
@@ -33,6 +33,18 @@ export function useLlmSettings(): { settings: S["LlmSettings"]; reload: () => vo
   }, [tick]);
 
   return { settings, reload: () => setTick((n) => n + 1) };
+}
+
+/** Which check threw a model's answer away, when that is why a request failed; else null. */
+export function rejectedReason(e: unknown): string | null {
+  if (!(e instanceof ApiFailure) || e.error.code !== "llm_output_rejected") return null;
+  return e.error.issues?.[0]?.message ?? null;
+}
+
+/** What a failed request says, with the kind of check that rejected the answer, if one did. */
+export function failureWithReason(e: unknown): string {
+  const reason = rejectedReason(e);
+  return reason ? `${failureText(e)}（${reason}）` : failureText(e);
 }
 
 export function getAutoExplain(): boolean {

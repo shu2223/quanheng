@@ -419,3 +419,23 @@ def test_the_tipping_points_are_only_worked_out_when_asked_for() -> None:
 
 def test_a_model_written_with_raw_is_the_example() -> None:
     assert TimingModel.model_validate(raw()) == make()
+
+
+def test_relative_tipping_range_caps_at_max_number_for_tiny_price() -> None:
+    import math
+
+    from quanheng.timing.tipping import MAX_NUMBER
+
+    model = make(
+        now={"price": 1e-300},
+        wait={"cost": 0},
+        drop=None,
+        rise={"probability": 0.5, "size": 0.2, "relative": True},
+        unavailable=None,
+        plan_change={"probability": 0.1, "loss": 0.1, "relative": True},
+    )
+    for target in ("rise.size", "plan_change.loss"):
+        lo, hi = search_range(model, target)
+        assert math.isfinite(lo) and math.isfinite(hi) and hi <= MAX_NUMBER
+    res = solve_timing(model, samples=200)
+    assert res.verdict.winner is not None

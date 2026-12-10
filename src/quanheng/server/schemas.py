@@ -16,6 +16,7 @@ from quanheng.llm.explain import Segment
 from quanheng.llm.fill import FoundCell, SubmittedCell
 from quanheng.llm.settings import SettingsSource
 from quanheng.llm.translate import Translated
+from quanheng.problem import limits
 from quanheng.problem.model import ProblemFile
 from quanheng.problem.reuse import Carried
 from quanheng.problem.rules import Finding
@@ -36,6 +37,7 @@ DecisionKind = Literal["choice", "timing", "allocation"]
 class Issue(Model):
     loc: str  # e.g. "scores.a.rent.value.range"; empty for whole-model problems
     message: str
+    code: str = ""  # machine-readable rule/error code (e.g. "missing", "value_error", "scale")
 
 
 class ApiError(Model):
@@ -120,12 +122,6 @@ class AllocationWhatIfResponse(Model):
     explanation: AllocationWhatIfExplanation
 
 
-class AllocationValidateResponse(Model):
-    valid: bool
-    issues: list[Issue]
-    missing: list[str]
-
-
 class PairwiseRequest(Model):
     criteria: list[str]
     judgments: list[PairwiseJudgment]
@@ -150,6 +146,7 @@ class RescaleResponse(Model):
 class ValidateResponse(Model):
     valid: bool
     issues: list[Issue]
+    missing: list[str] = Field(default_factory=list)
 
 
 class DraftBody(Model):
@@ -272,7 +269,7 @@ class DecisionFromProblem(Decision):
     carried: list[Carried]  # what was carried and what was not, each with its reason
 
 
-# ---- 搴旂敤鍐呯殑璇█妯″瀷锛堥噷绋嬬 1d锛?---
+# ---- 应用内的语言模型（里程碑 1d）----
 
 
 class LlmSettings(Model):
@@ -312,7 +309,7 @@ class LlmWhatIfResponse(Model):
 
 class LlmProblemRequest(Model):
     text: Annotated[str, Field(min_length=1, max_length=8000)]
-    previous: str | None = None
+    previous: Annotated[str, Field(max_length=limits.MAX_BYTES)] | None = None
 
 
 class LlmProblemResponse(Model):

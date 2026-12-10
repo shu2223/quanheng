@@ -41,23 +41,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/allocation/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Allocation Validate */
-        post: operations["allocation_validate_api_allocation_validate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/allocation/whatif": {
         parameters: {
             query?: never;
@@ -87,6 +70,26 @@ export interface paths {
         put?: never;
         /** Create Decision */
         post: operations["create_decision_api_decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Decision Route
+         * @description Validate a decision or draft of any kind using the model registry.
+         */
+        post: operations["validate_decision_route_api_decisions_validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -347,16 +350,6 @@ export interface paths {
         /**
          * New From Problem
          * @description A new decision about these candidates: the draft built from the problem file, saved.
-         *
-         *     Its cells are empty, and every reference value and order of levels the file suggested
-         *     waits for the user's confirmation; the engine computes nothing before that.
-         *
-         *     With `carry_over`, what the user settled in the decision it names is brought along, as
-         *     far as the file says exactly what that decision was made with; the answer lists it item
-         *     by item. The decision named must be the one this problem's page offers at this moment,
-         *     as it stood when it was offered. When it no longer is (it was saved again, deleted, or a
-         *     newer one was finished meanwhile), nothing is made: the user agreed to carry over from
-         *     that decision as it was named to them, not from another.
          */
         post: operations["new_from_problem_api_problems__problem_hash__decisions_post"];
         delete?: never;
@@ -419,23 +412,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/timing/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Timing Validate */
-        post: operations["timing_validate_api_timing_validate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/timing/whatif": {
         parameters: {
             query?: never;
@@ -447,23 +423,6 @@ export interface paths {
         put?: never;
         /** Timing Whatif */
         post: operations["timing_whatif_api_timing_whatif_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validate */
-        post: operations["validate_api_validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -554,8 +513,18 @@ export interface components {
             allocatable_note: string;
             /** Disagrees Note */
             disagrees_note?: string | null;
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
             /** Lines */
             lines: components["schemas"]["AllocationChoiceDiffLine"][];
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
             /** Title */
             title: string;
         };
@@ -568,6 +537,10 @@ export interface components {
             choice_info: components["schemas"]["Section"] | null;
             /** Choice Verdict */
             choice_verdict: string | null;
+            /** Choice Verdict Detail */
+            choice_verdict_detail?: string | null;
+            /** Choice Verdict Headline */
+            choice_verdict_headline?: string | null;
             headline_plan: components["schemas"]["AllocationPlanSection"] | null;
             /** Inputs */
             inputs?: components["schemas"]["AllocationInputInfo"][];
@@ -578,6 +551,16 @@ export interface components {
             plan_sensitivities: components["schemas"]["Section"] | null;
             /** Plan Verdict */
             plan_verdict: string;
+            /**
+             * Plan Verdict Detail
+             * @default
+             */
+            plan_verdict_detail: string;
+            /**
+             * Plan Verdict Headline
+             * @default
+             */
+            plan_verdict_headline: string;
             /** Reminder */
             reminder: string;
             shortfalls: components["schemas"]["Section"] | null;
@@ -814,15 +797,6 @@ export interface components {
             /** Within Stated Range */
             within_stated_range: boolean;
         };
-        /** AllocationValidateResponse */
-        AllocationValidateResponse: {
-            /** Issues */
-            issues: components["schemas"]["Issue"][];
-            /** Missing */
-            missing: string[];
-            /** Valid */
-            valid: boolean;
-        };
         /** AllocationVerdict */
         AllocationVerdict: {
             choice: components["schemas"]["ChoiceVerdict"] | null;
@@ -913,10 +887,20 @@ export interface components {
         };
         /** AllocationWhyPlanSection */
         AllocationWhyPlanSection: {
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
             /** Lines */
             lines: components["schemas"]["AllocationMarginalLine"][];
             /** Principle */
             principle: string;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
             /** Title */
             title: string;
         };
@@ -1102,6 +1086,16 @@ export interface components {
             title: string;
             /** Verdict */
             verdict: string;
+            /**
+             * Verdict Detail
+             * @default
+             */
+            verdict_detail: string;
+            /**
+             * Verdict Headline
+             * @default
+             */
+            verdict_headline: string;
             why: components["schemas"]["WhySection"] | null;
         };
         /** ChoiceModel */
@@ -1468,6 +1462,11 @@ export interface components {
         };
         /** Issue */
         Issue: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
             /** Loc */
             loc: string;
             /** Message */
@@ -2308,6 +2307,16 @@ export interface components {
             title: string;
             /** Verdict */
             verdict: string;
+            /**
+             * Verdict Detail
+             * @default
+             */
+            verdict_detail: string;
+            /**
+             * Verdict Headline
+             * @default
+             */
+            verdict_headline: string;
             why: components["schemas"]["TimingWhySection"] | null;
         };
         /** TimingInputInfo */
@@ -2606,8 +2615,18 @@ export interface components {
         };
         /** TimingWhySection */
         TimingWhySection: {
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
             /** Lines */
             lines: components["schemas"]["TimingTermLine"][];
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
             /** Title */
             title: string;
         };
@@ -2656,6 +2675,8 @@ export interface components {
         ValidateResponse: {
             /** Issues */
             issues: components["schemas"]["Issue"][];
+            /** Missing */
+            missing?: string[];
             /** Valid */
             valid: boolean;
         };
@@ -2755,10 +2776,20 @@ export interface components {
         };
         /** WhySection */
         WhySection: {
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
             /** Lines */
             lines: components["schemas"]["ContributionLine"][];
             /** Note */
             note?: string | null;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
             /** Title */
             title: string;
         };
@@ -2876,93 +2907,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AllocationSolveResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    allocation_validate_api_allocation_validate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllocationValidateResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3220,6 +3164,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    validate_decision_route_api_decisions_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateResponse"];
                 };
             };
             /** @description Bad Request */
@@ -5259,93 +5290,6 @@ export interface operations {
             };
         };
     };
-    timing_validate_api_timing_validate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidateResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
     timing_whatif_api_timing_whatif_post: {
         parameters: {
             query?: never;
@@ -5366,93 +5310,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimingWhatIfResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    validate_api_validate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidateResponse"];
                 };
             };
             /** @description Bad Request */

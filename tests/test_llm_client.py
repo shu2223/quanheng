@@ -405,3 +405,90 @@ def test_non_ascii_url_does_not_leak_unicode_encode_error() -> None:
         with pytest.raises(Unreachable) as exc:
             client.complete([Message("user", "hi")], deadline=2)
         assert exc.value.kind == "other"
+
+
+# ---------- peers, dead addresses and short keys ----------
+
+
+class _FakeSocket:
+    def __init__(self, peer: tuple[Any, ...]) -> None:
+        self._peer = peer
+        self.timeout: float | None = None
+
+    def getpeername(self) -> tuple[Any, ...]:
+        return self._peer
+
+    def settimeout(self, value: float | None) -> None:
+        self.timeout = value
+
+    def close(self) -> None:
+        pass
+
+
+def _connect_to(
+    monkeypatch: pytest.MonkeyPatch, cls: type, peer: tuple[Any, ...]
+) -> tuple[Any, list[float | None]]:
+    """`cls(...).connect()` where the connection step ends at `peer`; the timeouts it was given."""
+    import http.client
+
+    seen: list[float | None] = []
+
+    def connect(self: http.client.HTTPConnection) -> None:
+        seen.append(self.timeout)  # type: ignore[arg-type]
+        self.sock = _FakeSocket(peer)  # type: ignore[assignment]
+
+    monkeypatch.setattr(http.client.HTTPConnection, "connect", connect)
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", connect)
+    return cls("example.test", timeout=240.0), seen
+
+
+def test_an_ipv4_peer_in_ipv6_dress_is_loopback_all_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from quanheng.llm.client import _LoopbackHTTPConnection, _NotLocalError
+
+    conn, _ = _connect_to(monkeypatch, _LoopbackHTTPConnection, ("::ffff:127.0.0.1", 80, 0, 0))
+    conn.connect()
+    conn, _ = _connect_to(monkeypatch, _LoopbackHTTPConnection, ("::ffff:93.184.216.34", 80, 0, 0))
+    with pytest.raises(_NotLocalError):
+        conn.connect()
+
+
+def test_a_link_local_peer_is_refused_over_https_and_an_ordinary_one_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from quanheng.llm.client import _NotLocalError, _SafeHTTPSConnection
+
+    for peer in (
+        ("169.254.169.254", 443),
+        ("fe80::1%12", 443, 0, 0),
+        ("::ffff:169.254.169.254", 443, 0, 0),
+    ):
+        conn, _ = _connect_to(monkeypatch, _SafeHTTPSConnection, peer)
+        with pytest.raises(_NotLocalError):
+            conn.connect()
+    conn, _ = _connect_to(monkeypatch, _SafeHTTPSConnection, ("93.184.216.34", 443))
+    conn.connect()
+
+
+def test_one_address_gets_a_short_time_to_answer_and_the_socket_the_whole_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from quanheng.llm.client import _CONNECT_TIMEOUT, _SafeHTTPSConnection
+
+    conn, seen = _connect_to(monkeypatch, _SafeHTTPSConnection, ("93.184.216.34", 443))
+    conn.connect()
+    assert seen == [_CONNECT_TIMEOUT]
+    assert conn.timeout == 240.0
+    assert conn.sock.timeout == 240.0  # type: ignore[union-attr]
+
+
+def test_a_key_too_short_to_match_in_pieces_is_masked_where_it_stands_whole() -> None:
+    from quanheng.llm.client import _scrub_key
+
+    assert _scrub_key("Authorization: Bearer sk rejected", "sk") == (
+        "Authorization: Bearer *** rejected"
+    )
+    assert _scrub_key('{"key": "sk"}', "sk") == '{"key": ***}'
+    assert _scrub_key("nothing here", "sk") == "nothing here"
+    assert _scrub_key("Bearer x", "") == "Bearer x"

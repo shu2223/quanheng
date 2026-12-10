@@ -70,15 +70,28 @@ def _targets(model: ChoiceModel) -> list[_Target]:
             q = model.scores[o.id][c.id]
             levels: tuple[tuple[str, float], ...] = ()
             held = 0
+            lo, hi = min(c.bad, c.good), max(c.bad, c.good)
             if q.level is not None and c.levels is not None:
                 levels = tuple((level.id, level.score) for level in c.levels)
                 held = [level.id for level in c.levels].index(q.level)
+            elif c.levels is None:
+                # What the person stated may lie outside the reference values, and so may a
+                # threshold: the search must reach them, or a flip inside the range is missed.
+                lo, hi = min(lo, q.bounds[0]), max(hi, q.bounds[1])
+                for k in model.constraints:
+                    if k.criterion != c.id:
+                        continue
+                    eps = max(abs(k.threshold) * 1e-6, 1e-6)
+                    if k.op == "<=":
+                        lo, hi = min(lo, k.threshold), max(hi, k.threshold + eps)
+                    else:
+                        lo, hi = min(lo, k.threshold - eps), max(hi, k.threshold)
             out.append(
                 _Target(
                     f"scores.{o.id}.{c.id}",
                     q.central,
-                    min(c.bad, c.good),
-                    max(c.bad, c.good),
+                    lo,
+                    hi,
                     q.bounds,
                     levels,
                     held,

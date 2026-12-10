@@ -29,6 +29,9 @@ MAX_RESPONSE_BYTES = 1_048_576
 MAX_ERROR_READ_BYTES = 65_536
 MAX_ERROR_CHARS = 300
 _CHUNK_BYTES = 65_536
+# How long one address may take to answer: a name with many dead addresses must not hold a
+# worker for the whole deadline once per address. The reply itself may take the full deadline.
+_CONNECT_TIMEOUT = 15.0
 DEFAULT_USER_AGENT = f"quanheng/{__version__}"
 
 
@@ -63,16 +66,35 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     http_error_308 = http_error_302
 
 
+def _peer_ip(sock: socket.socket) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """The address a connected socket is connected to, an IPv4 one in IPv6 dress undressed."""
+    peer = str(sock.getpeername()[0]).split("%")[0]
+    addr = ipaddress.ip_address(peer)
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return addr.ipv4_mapped
+    return addr
+
+
+def _connect_within(connection: http.client.HTTPConnection) -> None:
+    """`connection.connect()` with the connect step capped, the socket left with its timeout."""
+    wanted = connection.timeout
+    if isinstance(wanted, int | float):
+        connection.timeout = min(float(wanted), _CONNECT_TIMEOUT)
+    try:
+        http.client.HTTPConnection.connect(connection)
+    finally:
+        connection.timeout = wanted
+    if connection.sock is not None and isinstance(wanted, int | float):
+        connection.sock.settimeout(wanted)
+
+
 class _LoopbackHTTPConnection(http.client.HTTPConnection):
     """Plain ``http`` connection that verifies the connected peer is loopback before writing."""
 
     def connect(self) -> None:
-        super().connect()
+        _connect_within(self)
         try:
-            if self.sock is None:
-                raise _NotLocalError()
-            peer = str(self.sock.getpeername()[0]).split("%")[0]
-            if not ipaddress.ip_address(peer).is_loopback:
+            if self.sock is None or not _peer_ip(self.sock).is_loopback:
                 raise _NotLocalError()
         except _NotLocalError:
             self.close()
@@ -80,6 +102,36 @@ class _LoopbackHTTPConnection(http.client.HTTPConnection):
         except Exception as exc:
             self.close()
             raise _NotLocalError() from exc
+
+
+class _SafeHTTPSConnection(http.client.HTTPSConnection):
+    """``https`` connection that gives up on a dead address and never talks to a link-local one
+    (169.254.169.254 and its like are where a cloud machine keeps its credentials)."""
+
+    def connect(self) -> None:
+        wanted = self.timeout
+        if isinstance(wanted, int | float):
+            self.timeout = min(float(wanted), _CONNECT_TIMEOUT)
+        try:
+            super().connect()
+        finally:
+            self.timeout = wanted
+        try:
+            if self.sock is None or _peer_ip(self.sock).is_link_local:
+                raise _NotLocalError()
+        except _NotLocalError:
+            self.close()
+            raise
+        except Exception as exc:
+            self.close()
+            raise _NotLocalError() from exc
+        if isinstance(wanted, int | float):
+            self.sock.settimeout(wanted)
+
+
+class _SafeHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(_SafeHTTPSConnection, req, context=getattr(self, "_context", None))
 
 
 class _LoopbackHTTPHandler(urllib.request.HTTPHandler):
@@ -97,7 +149,15 @@ def _set_socket_timeout(fp: object, timeout: float) -> None:
 
 
 def _scrub_key(text: str, api_key: str) -> str:
-    """Replace every substring of `text` matching >= 4 consecutive chars of `api_key`."""
+    """Replace every substring of `text` matching >= 4 consecutive chars of `api_key`.
+
+    A key shorter than that has no four characters to match; where it stands as a whole, as
+    the bearer token or in quotes, it is masked all the same.
+    """
+    if 0 < len(api_key) < 4:
+        for shape in (f"Bearer {api_key}", f'"{api_key}"', f"'{api_key}'"):
+            text = text.replace(shape, "Bearer ***" if shape.startswith("Bearer") else "***")
+        return text
     if len(api_key) < 4 or not text:
         return text
     four_grams = {api_key[i : i + 4] for i in range(len(api_key) - 3)}
@@ -239,6 +299,8 @@ class OpenAIClient:
         handlers: list[urllib.request.BaseHandler] = [_NoRedirect()]
         if scheme == "http":
             handlers.append(_LoopbackHTTPHandler())
+        else:
+            handlers.append(_SafeHTTPSHandler())
         if is_loopback_host(hostname):
             handlers.append(urllib.request.ProxyHandler({}))
         opener = urllib.request.build_opener(*handlers)

@@ -73,6 +73,8 @@ class TimingTermLine(Model):
 
 class TimingWhySection(Model):
     title: str
+    heading: str = ""
+    subtitle: str = ""
     lines: list[TimingTermLine]
 
 
@@ -88,6 +90,8 @@ class TimingExplanation(Model):
 
     title: str
     verdict: str
+    verdict_headline: str = ""
+    verdict_detail: str = ""
     reminder: str
     caveats: list[str]
     costs: Section
@@ -286,7 +290,9 @@ def _why_section(model: TimingModel, result: TimingResult) -> TimingWhySection |
         )
     lines.sort(key=lambda line: -abs(line.value))  # stable: ties keep the order of 6.1
     title = zh.WHY_TITLE.format(winner=words.name_of(winner), other=words.name_of(other))
-    return TimingWhySection(title=title, lines=lines)
+    heading, _, rest = title.partition("（")
+    subtitle = rest.removesuffix("）") if rest else ""
+    return TimingWhySection(title=title, heading=heading, subtitle=subtitle, lines=lines)
 
 
 def _tipping_line(model: TimingModel, point: TimingTippingPoint) -> str:
@@ -432,9 +438,13 @@ def explain_timing_sections(model: TimingModel, result: TimingResult) -> TimingE
     winner = result.verdict.winner
     fixed = result.verdict.level == "fixed"
     caveats, notes = caveats_and_notes(model, result)
+    verdict = verdict_line(model, result)
+    verdict_headline, _, verdict_detail = verdict.partition("\u3000")
     return TimingExplanation(
         title=model.title,
-        verdict=verdict_line(model, result),
+        verdict=verdict,
+        verdict_headline=verdict_headline,
+        verdict_detail=verdict_detail,
         reminder=zh.REMINDER_FIXED if fixed else zh.REMINDER,
         caveats=caveats,
         costs=_cost_section(model, result),

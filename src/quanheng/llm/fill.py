@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 from pydantic import Field, ValidationError
 
 from quanheng._base import Model
+from quanheng.choice.draft import DecisionDraft, DraftQuantity
 from quanheng.errors import InstantiateError
 from quanheng.llm.chat import ChatClient, Message
 from quanheng.llm.errors import OutputRejected
@@ -21,7 +22,7 @@ from quanheng.llm.wording import reads_as_amount
 from quanheng.llm.zh import fill as zh
 from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, option_name_problem
 from quanheng.problem.model import NumberInput, ProblemFile
-from quanheng.quantity import Exact, Range, ThreePoint
+from quanheng.quantity import Exact, LlmInferred, Quoted, Range, ThreePoint
 
 _MAX_REPLY_CHARS = 65_536
 _MAX_QUOTE_CHARS = 200
@@ -105,7 +106,9 @@ def _classify(
         return "llm_inferred", None, zh.REASON_OPTION_NOT_IN_TEXT
     if found not in q:
         return "llm_inferred", None, zh.REASON_OPTION_NOT_IN_QUOTE
-    if any(num < 0 or not reads_as_amount(num, q) for num in _value_numbers(value)):
+    # The option's own name may hold a number (2号线, 方案1): it is no value of a cell.
+    said = q.replace(found, " ")
+    if any(not reads_as_amount(num, said, match_sign=True) for num in _value_numbers(value)):
         return "llm_inferred", None, zh.REASON_NUMBER_MISMATCH
     return "quoted", q, None
 
@@ -261,3 +264,32 @@ def fill(client: ChatClient, text: str, problem: ProblemFile, *, budget: float) 
             messages(text, problem, rejected=rejected), deadline=remaining
         )
         return settle(retry_reply, text, problem)
+
+
+def apply_filled_to_draft(
+    draft: DecisionDraft,
+    problem: ProblemFile,
+    text: str,
+    cells: Sequence[SubmittedCell],
+) -> None:
+    """Re-check LLM-extracted cells and attach them to `draft` unconfirmed."""
+    checked_cells = recheck(text, len(draft.options), cells, problem)
+    units = {c.id: c.input.unit for c in problem.criteria if isinstance(c.input, NumberInput)}
+    for cell in checked_cells:
+        opt_id = draft.options[cell.option].id
+        cell_source = (
+            Quoted(quote=cell.quote)
+            if cell.source == "quoted" and cell.quote is not None
+            else LlmInferred(reason=cell.reason or "")
+        )
+        draft.scores[opt_id][cell.criterion] = DraftQuantity.model_validate(
+            {
+                "value": cell.value.model_dump(),
+                "unit": units[cell.criterion],
+                "source": cell_source.model_dump(),
+                "confirmed": False,
+                "level": None,
+            }
+        )
+    if not draft.description and text.strip():
+        draft.description = text
