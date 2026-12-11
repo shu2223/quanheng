@@ -37,12 +37,13 @@ interface AllocOp {
 export function pastAllocationTipping(point: S["AllocationTippingPoint"]): number | null {
   const { flips_at: flips, current, search_low, search_high } = point;
   if (flips === null) return null;
-  const clamp = (x: number) => Math.min(search_high, Math.max(search_low, x));
+  const lowBound = point.target === "total" ? Math.max(search_low, 1e-6) : search_low;
+  const clamp = (x: number) => Math.min(search_high, Math.max(lowBound, x));
   if (Math.abs(flips - current) <= 1e-12) return clamp(flips);
   const step = Math.abs(flips - current) * 0.02 || Math.abs(flips) * 0.01 || 0.01;
   const raw = clamp(flips < current ? flips - step : flips + step);
   const rounded =
-    raw === search_low || raw === search_high ? raw : clamp(Number(raw.toPrecision(4)));
+    raw === lowBound || raw === search_high ? raw : clamp(Number(raw.toPrecision(4)));
   const crossed = flips < current ? rounded < flips : rounded > flips;
   return crossed ? rounded : raw;
 }
@@ -384,13 +385,14 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
 
   useEffect(() => {
     if (!key || !model || cache.has(key)) return;
+    const controller = new AbortController();
     let live = true;
-    api.allocationSolve(model, samples, seed).then(
+    api.allocationSolve(model, samples, seed, controller.signal).then(
       (response) => {
         if (live) setSolved(remember({ key, response }));
       },
       (e: unknown) => {
-        if (!live) return;
+        if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
         if (e instanceof ApiFailure && e.error.code === "unconfirmed") {
           setSolved({ key, unconfirmed: e.error.targets ?? [], error: zh.timing.unconfirmed409 });
         } else if (e instanceof ApiFailure) {
@@ -402,6 +404,7 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
     );
     return () => {
       live = false;
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -503,7 +506,7 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
   const runId = result.verdict.choice?.runner_up ?? "";
   const whatifTargets = allWhatIfTargets(draft, e.inputs ?? []);
   const opsOrDefault: AllocOp[] =
-    ops.length > 0 ? ops : [{ target: whatifTargets[0]?.target ?? "total", op: "scale", value: null }];
+    ops.length > 0 ? ops : [{ target: whatifTargets[0]?.target ?? "total", op: "set", value: null }];
 
   return (
     <>
@@ -675,11 +678,12 @@ export function AllocationResultStep(props: { draft: AllocationDraft; edit: () =
                 }}
               />
             </div>
+            <p className="meta" style={{ padding: "0.5rem 1rem" }}>
+              {e.meta}
+            </p>
           </details>
         </div>
       </Section>
-
-      <p className="meta">{e.meta}</p>
     </>
   );
 }

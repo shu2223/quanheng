@@ -191,6 +191,14 @@ function WeightsPanel(props: {
           if (id !== request.current) return;
           setWorst(r.most_inconsistent);
           const points = recordOf(Object.entries(r.weights).map(([k, w]) => [k, w * 100] as const));
+          const sameValues =
+            Object.keys(points).length === Object.keys(weights.values).length &&
+            Object.entries(points).every(([k, v]) => Math.abs((weights.values[k] ?? -1) - v) <= 1e-6);
+          const sameCr =
+            (weights.consistency_ratio ?? null) === null
+              ? r.consistency_ratio === null
+              : r.consistency_ratio !== null && Math.abs((weights.consistency_ratio ?? 0) - r.consistency_ratio) <= 1e-6;
+          if (sameValues && sameCr) return;
           setWeights({ values: points, consistency_ratio: r.consistency_ratio, pairwise: judgments }, true);
         },
         (e: unknown) => toast(e instanceof ApiFailure ? e.message : zh.networkError),
@@ -272,41 +280,53 @@ function WeightsPanel(props: {
                   );
                 })}
               </div>
-            ) : (
-            <div className="group">
-              {items.map((c) => {
-                const w = weights.values[c.id] ?? 0;
-                return (
-                  <div className="row-block" key={c.id}>
-                    <div className="row" style={{ padding: 0, minHeight: 0 }}>
-                      <span className="row-grow">
-                        <span style={{ display: "block" }}>{c.name}</span>
-                        <span className="row-secondary">{c.swing}</span>
-                      </span>
-                      <span className="share-value">{share ? fmtPercent(share[c.id]!) : "—"}</span>
-                    </div>
-                    <input
-                      className="slider slider-filled"
-                      style={{ "--pct": `${(Math.round(w) / Math.max(100, Math.ceil(w))) * 100}%` } as CSSProperties}
-                      type="range"
-                      min={0}
-                      max={Math.max(100, Math.ceil(w ?? 0))}
-                      step={1}
-                      value={Math.round(w ?? 0)}
-                      aria-label={c.name}
-                      aria-valuetext={share ? fmtPercent(share[c.id]!) : undefined}
-                      onChange={(e) =>
-                        setWeights({
-                          values: { ...weights.values, [c.id]: Number(e.target.value) },
-                          consistency_ratio: null,
-                        })
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          )}
+            ) : (() => {
+              const rawList = items.map((c) => weights.values[c.id] ?? 0);
+              const rawSum = rawList.reduce((a, b) => a + b, 0);
+              const unitScale = rawList.every((v) => v <= 1) && rawSum > 0 && rawSum <= 1.01;
+              const scaleFactor = unitScale ? 100 : 1;
+              const groupMax = unitScale ? 100 : Math.max(100, ...rawList.map((v) => Math.ceil(v)));
+              return (
+                <div className="group">
+                  {items.map((c) => {
+                    const w = (weights.values[c.id] ?? 0) * scaleFactor;
+                    const rounded = Math.round(w);
+                    return (
+                      <div className="row-block" key={c.id}>
+                        <div className="row" style={{ padding: 0, minHeight: 0 }}>
+                          <span className="row-grow">
+                            <span style={{ display: "block" }}>{c.name}</span>
+                            <span className="row-secondary">{c.swing}</span>
+                          </span>
+                          <span className="share-value">{share ? fmtPercent(share[c.id]!) : "—"}</span>
+                        </div>
+                        <input
+                          className="slider slider-filled"
+                          style={{ "--pct": `${(rounded / groupMax) * 100}%` } as CSSProperties}
+                          type="range"
+                          min={0}
+                          max={groupMax}
+                          step={1}
+                          value={rounded}
+                          aria-label={c.name}
+                          aria-valuetext={share ? fmtPercent(share[c.id]!) : undefined}
+                          onChange={(e) => {
+                            const nextVal = Number(e.target.value);
+                            const base = unitScale
+                              ? recordOf(items.map((x) => [x.id, Math.round((weights.values[x.id] ?? 0) * 100)] as const))
+                              : { ...weights.values };
+                            setWeights({
+                              values: { ...base, [c.id]: nextVal },
+                              consistency_ratio: null,
+                            });
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           {pairwiseMode && ratio !== null && ratio !== undefined && ratio > 0.1 && worst && (
             <div className="banner" style={{ marginTop: "0.75rem" }}>
               {zh.consistencyPoor(nameOf(worst[0]), nameOf(worst[1]))}

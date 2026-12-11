@@ -1,6 +1,5 @@
 """HTTP routes for problem files and the authoring kit."""
 
-import contextlib
 import io
 import stat
 import zipfile
@@ -12,7 +11,6 @@ from fastapi import APIRouter, Depends, Request, Response
 from quanheng import zh
 from quanheng.choice.model import ChoiceModel
 from quanheng.errors import InstantiateError
-from quanheng.llm.fill import apply_filled_to_draft
 from quanheng.problem import limits
 from quanheng.problem.check import load_bytes, render_text, shorten, summary
 from quanheng.problem.instantiate import MAX_OPTIONS, MIN_OPTIONS, instantiate
@@ -29,12 +27,7 @@ from quanheng.server.common import (
     store_from,
     summary_of_decision,
 )
-from quanheng.server.problems import (
-    NotCompliant,
-    ProblemNotFound,
-    StoredProblem,
-    same_version_twins,
-)
+from quanheng.server.problems import NotCompliant, StoredProblem, same_version_twins
 from quanheng.server.registry import decision_kind, spec_for
 from quanheng.server.schemas import (
     ApiError,
@@ -112,31 +105,28 @@ class _Offer:
     files: list[ProblemFile]  # the problem files at hand: this one, and the one it was made from
 
 
-def _offer(request: Request, decisions: list[Stored], problem: StoredProblem) -> _Offer | None:
-    """What a new decision of this problem would carry over from, if there is anything.
-
-    Never a decision whose file is mis-encoded: what is listed of it is not what it says.
-    """
-    readable = [stored for stored in decisions if not stored.garbled]
-    picked = pick_previous(readable, problem.problem.id)
+def _offer(decisions: list[Stored], problem: StoredProblem) -> _Offer | None:
+    """What a new decision of this problem would carry over from (same problem file only)."""
+    same_file = [
+        stored
+        for stored in decisions
+        if not stored.garbled
+        and isinstance(stored.model.get("problem"), dict)
+        and stored.model["problem"].get("hash") == problem.hash
+    ]
+    picked = pick_previous(same_file, problem.problem.id)
     decision = complete(picked.model) if picked is not None else None
     if picked is None or decision is None or decision.problem is None:
         return None
     files = [problem.problem]
-    same = decision.problem.hash == problem.hash
-    if not same:
-        # What a criterion means is in the problem file only, so the file of last time has
-        # to be compared with this one; it can be when it is still in the library.
-        with contextlib.suppress(ProblemNotFound):
-            files.append(problems_from(request).get(decision.problem.hash).problem)
     source = CarrySource(
         id=picked.id,
         title=decision.title,
         updated_at=picked.updated_at,
         options=[option.name for option in decision.options],
         problem_version=decision.problem.version,
-        same_file=same,
-        file_at_hand=same or len(files) == 2,
+        same_file=True,
+        file_at_hand=True,
         carried=preview(problem.problem, problem.hash, decision, files),
     )
     return _Offer(source=source, decision=decision, files=files)
@@ -235,7 +225,7 @@ def get_problem(request: Request, problem_hash: str) -> ProblemDetail:
     decisions = store_from(request).list_all()
     made = _made_from(decisions, stored.hash)
     twins = same_version_twins(problems_from(request).list_all())
-    offer = _offer(request, decisions, stored)
+    offer = _offer(decisions, stored)
     return ProblemDetail(
         summary=_summary(stored, decisions=len(made), twin=stored.hash in twins),
         problem=stored.problem,
@@ -269,18 +259,13 @@ def new_from_problem(
     source: CarrySource | None = None
     carried: list[Carried] = []
     if body.carry_over is not None:
-        offer = _offer(request, store_from(request).list_all(), stored)
+        offer = _offer(store_from(request).list_all(), stored)
         named = (body.carry_over.id, body.carry_over.updated_at)
         if offer is None or (offer.source.id, offer.source.updated_at) != named:
             error = ApiError(code="carry_over_changed", message=zh.API_CARRY_OVER_CHANGED)
             raise Refused(409, error)
         source = offer.source
         draft, carried = carry_over(draft, offer.decision, offer.files)
-    if body.filled is not None:
-        try:
-            apply_filled_to_draft(draft, stored.problem, body.filled.text, body.filled.cells)
-        except InstantiateError as exc:
-            raise invalid(str(exc)) from exc
     made = decision_view(store_from(request).create(draft.model_dump(mode="json")))
     return DecisionFromProblem(**made.model_dump(), carried_from=source, carried=carried)
 

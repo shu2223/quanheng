@@ -16,8 +16,7 @@ Early development. Milestones (from section 12 of the design document and sectio
 | 1c-1 | Problem files: structure, rule table, checker, generated specification and schema, authoring kit | Have an LLM write a problem file and check it until it has no errors | Done |
 | 1c-2 | Decision file version 2 and the engine: confirmation gate, level criteria, drafts from a problem | Generate a draft from a problem file on the command line and solve the filled-in decision | Done |
 | 1c-3 | Service and interface: problem library, import, forms generated from a problem | Go from import to result in the browser | Done |
-| 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same problem a second time takes less work | Done |
-| 1d | In-app LLM: explanation, natural-language follow-up on assumptions, in-app drafting, value extraction | Optional enhancement | Done |
+| 1c-4 | Reuse: carry over from the last decision, reminder for old sources | Using the same rule pack a second time takes less work | Done |
 | 2a | Timing model: engine and command line (buy now or wait) | Solve a hand-written timing decision and ask "what if" | Done |
 | 2b | Timing model: service and interface | Decide between now and later in the browser | Done |
 | 3a | Allocation model: logarithmic solver, Monte Carlo engine, and CLI | Solve resource-allocation decisions and run bounded what-if analyses | Done |
@@ -42,7 +41,7 @@ The interface and the output are in Chinese.
 uv run quanheng serve
 ```
 
-This starts a local service on `127.0.0.1` and opens the interface in your browser. The first page has a card for each kind of decision (choice among options, now or later, how to split an amount), each with a bundled example, and two groups below: problems and decisions. Create a decision or open an example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if"; or import a problem file first and make a choice decision from it (see "Using a problem file in the browser"). Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Imported problem files are kept as they are in the `problems` folder there. Deleted decisions and problem files go to the `trash` folder. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
+This starts a local service on `127.0.0.1` and opens the interface in your browser. Quanheng runs 100% offline with zero API keys or network calls. The first page has a card for each kind of decision (choice among options, now or later, how to split an amount), each with a bundled example (opening straight to the result), and two groups below: decisions and rule packs. Create a decision or open an example, fill in options, criteria and values, set the weights (pairwise comparisons or direct scores), then read the result and ask "what if"; or download the authoring kit, have an external AI generate a rule pack, upload or paste it for strict validation, and make a choice decision from it. Decisions are saved as decision files in your user data directory (`~/Library/Application Support/quanheng` on macOS, `%APPDATA%\quanheng` on Windows, `~/.local/share/quanheng` on Linux; override with `QUANHENG_DATA_DIR`). Imported rule packs are kept as they are in the `problems` folder there. Deleted decisions and rule packs go to the `trash` folder. Only pages served by this service can call it: every request needs a per-launch token, a loopback `Host`, and a matching `Origin`.
 
 Running from a source checkout, build the interface once first (see Development).
 
@@ -209,11 +208,11 @@ Every finding has a rule number, a place, a message and a fix. Exit code 0 means
 - Weights are carried only when you had set them, the criteria are the same, and each criterion has the reference values or levels it had last time.
 - Options, their values, constraints and the switch that stops giving credit beyond "good" are not carried.
 
-The page of the new decision first shows a list that says item by item what was carried, what was not, and why; then you fill it in. What was not carried still waits for you. A new version of the problem file, or two files with the same version number, are judged by the same rule, criterion by criterion. What a file says about a criterion is kept in the problem file only, not in a decision, so when last time's decision was made from another file, that file must still be in the library to be compared; if it was deleted, nothing can be carried over until it is imported again. The list is kept in this browser tab until you have read it; the decision file itself does not record which confirmations were carried over.
+Before creating the decision, a preview list on the same page shows item by item what will be carried over and what will not, and why; what was not carried still waits for confirmation. Carry-over applies within the same rule pack (identical content hash). While anything is unconfirmed, the browser shows a clearly labeled provisional draft preview highlighting the top items that affect the outcome so you can confirm them inline.
 
-When the oldest source of a problem file was looked up more than twelve months ago, the list on the first page and the problem page say that its sources are old.
+When the oldest source of a rule pack was looked up more than twelve months ago, the list on the first page and the rule pack page say that its sources are old.
 
-While anything is unconfirmed the interface will not compute, and neither will the engine when called directly (409, with the list of what is waiting). After a problem file is deleted, decisions made from it still open and compute; only the definitions are gone. The first page and the problem page offer the authoring kit as a download, the same files `quanheng problem kit` writes.
+Direct API or CLI solves refuse to compute while anything is unconfirmed (409 on HTTP, exit code 3 on CLI). After a rule pack is deleted, decisions made from it still open and compute; only the definitions are gone. The first page and the rule pack page offer the authoring kit as a download, the same files `quanheng problem kit` writes.
 
 ### From a problem file to a result
 
@@ -297,16 +296,9 @@ uv run pytest tests/test_problem_corpus.py --update-corpus   # the invalid and w
 uv run quanheng problem kit docs/problem-kit --force
 ```
 
-## Optional in-app LLM
+## Pure-Offline & External Rule-Pack Workflow
 
-Without any language-model configuration, all manual forms, the problem library, and every deterministic calculation remain complete. The helpers work on choice decisions and the problem files for them, not yet on timing or allocation decisions. Opening "语言模型（可选）" (`#/settings`) from the bottom of the home page — or setting `QUANHENG_LLM_BASE_URL`, `QUANHENG_LLM_MODEL`, and `QUANHENG_LLM_API_KEY` in the environment — enables two click-triggered helpers:
-
-- **In-app problem drafting**: drafts a problem file from a short description, stamps identity (`id`, `version`, `authoring`) and strips `sources`/`quotes` in code, and runs the same problem-file checker (up to 3 page-driven attempts) before manual import.
-- **Candidate and value extraction**: extracts candidate names and numeric criterion values from text; entries become `quoted` only when verbatim option name, quote, and numeric value and sign match (a bare number counts as itself, and as a multiple of ten only where the quote writes a unit such as 万), otherwise downgrading to `llm_inferred` with fixed code-written reasons — all entering unconfirmed.
-
-**Connection and key boundaries**: calls OpenAI-compatible `/chat/completions` only. Remote endpoints require `https://`; `http://` is restricted to loopback hosts (verified on connect, bypassing proxies). API keys are never returned by the service, logged, or stored in decision files or browser storage; choosing "remember on this machine" stores plain text in `llm.json` in the user data directory (leave unchecked for memory-only, or use environment variables).
-
-**Limitations**: deterministic checks verify form and numeric provenance rather than semantic accuracy; data sent leaves only for the configured provider; model prose is not reproducible — deterministic engine results always govern.
+Quanheng itself runs 100% offline, with no built-in LLM client, no API keys, and no outbound network requests. When you want AI assistance structuring criteria, download the authoring kit, have any external AI generate a rule-pack file according to the strict specification, and upload or paste it into Quanheng to validate and list the questions.
 
 ## Design documents
 
@@ -314,7 +306,6 @@ Written in Chinese.
 
 - Overall design: [docs/superpowers/specs/2026-11-26-quanheng-design.md](docs/superpowers/specs/2026-11-26-quanheng-design.md)
 - Problem files: [docs/superpowers/specs/2026-11-30-problem-file-design.md](docs/superpowers/specs/2026-11-30-problem-file-design.md)
-- In-app LLM: [docs/superpowers/specs/2026-12-02-in-app-llm-design.md](docs/superpowers/specs/2026-12-02-in-app-llm-design.md)
 - Timing model: [docs/superpowers/specs/2026-12-01-timing-model-design.md](docs/superpowers/specs/2026-12-01-timing-model-design.md)
 - Allocation model: [docs/superpowers/specs/2026-12-02-allocation-model-design.md](docs/superpowers/specs/2026-12-02-allocation-model-design.md)
 

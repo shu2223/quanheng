@@ -24,13 +24,13 @@ export type ProblemState = "loading" | "loaded" | "missing" | "failed";
 
 /** A decision: fetched, then handed to the page of its kind. */
 export function Editor(props: { id: string; step: Step }) {
-  const [raw, setRaw] = useState<unknown>(null);
+  const [loaded, setLoaded] = useState<{ raw: unknown; updatedAt: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     api.get(props.id).then(
-      (d) => live && setRaw(d.model),
+      (d) => live && setLoaded({ raw: d.model, updatedAt: d.updated_at }),
       (e: unknown) => live && setLoadError(e instanceof ApiFailure ? e.message : zh.networkError),
     );
     return () => {
@@ -49,7 +49,7 @@ export function Editor(props: { id: string; step: Step }) {
       </>
     );
   }
-  if (raw === null) {
+  if (loaded === null) {
     return (
       <>
         <NavBar back={back} />
@@ -57,6 +57,7 @@ export function Editor(props: { id: string; step: Step }) {
       </>
     );
   }
+  const { raw, updatedAt } = loaded;
   const kind = resolveKind(raw);
   if (kind === null) {
     // A kind this interface does not know is not opened as a choice and saved back as one.
@@ -71,20 +72,20 @@ export function Editor(props: { id: string; step: Step }) {
   }
   if (kind === "timing") {
     return (
-      <DecisionShell id={props.id} stepKey={props.step === "result" ? "result" : "model"} raw={raw} codec={specFor("timing").codec}>
+      <DecisionShell id={props.id} stepKey={props.step === "result" ? "result" : "model"} raw={raw} updatedAt={updatedAt} codec={specFor("timing").codec}>
         <TimingEditor id={props.id} step={props.step} />
       </DecisionShell>
     );
   }
   if (kind === "allocation") {
     return (
-      <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={specFor("allocation").codec}>
+      <DecisionShell id={props.id} stepKey={props.step} raw={raw} updatedAt={updatedAt} codec={specFor("allocation").codec}>
         <AllocationEditor id={props.id} step={props.step} />
       </DecisionShell>
     );
   }
   return (
-    <DecisionShell id={props.id} stepKey={props.step} raw={raw} codec={specFor("choice").codec}>
+    <DecisionShell id={props.id} stepKey={props.step} raw={raw} updatedAt={updatedAt} codec={specFor("choice").codec}>
       <ChoiceEditor id={props.id} step={props.step} />
     </DecisionShell>
   );
@@ -214,7 +215,7 @@ function ChoiceEditor(props: { id: string; step: Step }) {
         {props.step === "weights" && (
           <WeightsStep draft={draft} update={update} next={() => goto("result")} back={() => goto("model")} />
         )}
-        {props.step === "result" && <ResultStep draft={draft} edit={(step) => goto(step)} />}
+        {props.step === "result" && <ResultStep draft={draft} update={update} edit={(step) => goto(step)} />}
       </main>
     </>
   );

@@ -80,16 +80,19 @@ test("opening allocation example flows through Fill -> Weights -> Result", async
   const allocCard = within(await screen.findByRole("region", { name: A.cardTitle }));
   await userEvent.click(allocCard.getByRole("button", { name: A.allocationExample }));
 
+  await waitFor(() => expect(window.location.hash).toBe(`#/d/${ID}/result`));
+  expect(await screen.findByText(/公寓 B 在/)).toBeInTheDocument();
+
+  // Navigate to Model -> Weights -> Result works seamlessly too
+  await userEvent.click(screen.getByRole("button", { name: A.steps.model }));
   await waitFor(() => expect(window.location.hash).toBe(`#/d/${ID}/model`));
   expect(await screen.findByDisplayValue(twoHomes.title)).toBeInTheDocument();
 
-  // Next -> Weights step shows flexible swing description and preference note
   await userEvent.click(screen.getByRole("button", { name: A.toWeights }));
   await waitFor(() => expect(window.location.hash).toBe(`#/d/${ID}/weights`));
   expect(await screen.findByText(A.weightsLead)).toBeInTheDocument();
   expect(screen.getByText(/从 30,000 加到 90,000/)).toBeInTheDocument();
 
-  // Compute -> Result step
   await userEvent.click(screen.getByRole("button", { name: zh.compute }));
   await waitFor(() => expect(window.location.hash).toBe(`#/d/${ID}/result`));
   expect(await screen.findByText(/公寓 B 在/)).toBeInTheDocument();

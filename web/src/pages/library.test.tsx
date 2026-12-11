@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import detailFile from "../../../tests/data/interface/rent-one-room-tokyo.problem-detail.json";
 import { api, ApiFailure, type S } from "../api/client";
 import { App } from "../App";
+import { zh } from "../zh";
 import { resolveBasis } from "./problemParts";
 
 const detail = detailFile as unknown as S["ProblemDetail"];
@@ -49,7 +50,7 @@ test("the first page has a group of problems and a group of decisions", async ()
     { id: "abcdef123456", kind: "choice", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
   ]);
   show("#/");
-  const problems = (await screen.findByRole("heading", { name: "问题" })).closest("section")!;
+  const problems = (await screen.findByRole("heading", { name: zh.problemsTitle })).closest("section")!;
   const decisions = screen.getByRole("heading", { name: "决策" }).closest("section")!;
   expect(within(problems).getByText("在东京租一居室，这几套房子选哪套？")).toBeInTheDocument();
   expect(within(problems).getByText("署名 示例作者 · 第 1 版 · 1 份决策")).toBeInTheDocument();
@@ -78,9 +79,9 @@ test("old sources and a twin of the same version are marked in the list", async 
 
 test("both groups say so when they are empty, and importing a problem has its own page", async () => {
   show("#/");
-  expect(await screen.findByText("还没有问题文件")).toBeInTheDocument();
+  expect(await screen.findByText(zh.noProblemsTitle)).toBeInTheDocument();
   expect(screen.getByText("还没有决策")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "导入问题文件" }));
+  await userEvent.click(screen.getByRole("button", { name: zh.importProblem }));
   expect(window.location.hash).toBe("#/import");
 });
 
@@ -94,9 +95,9 @@ test("a file with errors is not imported; its findings are listed and can be cop
   const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
   show("#/import");
 
-  await user.type(screen.getByLabelText("问题文件的全文"), "not a problem file");
+  await user.type(screen.getByLabelText(zh.pasteLabel), "not a problem file");
   await user.click(screen.getByRole("button", { name: "校验" }));
-  expect(await screen.findByText("没有导入")).toBeInTheDocument();
+  expect(await screen.findByText(zh.importBlocked)).toBeInTheDocument();
   expect(new TextDecoder().decode(check.mock.calls[0]![0])).toBe("not a problem file");
   expect(screen.getByText("校验器的总结。")).toBeInTheDocument(); // the checker's own sentence
   expect(screen.getByText("P601 错误")).toBeInTheDocument();
@@ -104,7 +105,7 @@ test("a file with errors is not imported; its findings are listed and can be cop
   expect(screen.getByText("P601 的说明")).toBeInTheDocument();
   expect(screen.getByText("改法：P601 的改法")).toBeInTheDocument();
   expect(screen.getByText("整份文件")).toBeInTheDocument(); // a finding about the file as a whole
-  expect(screen.queryByRole("button", { name: "仍然导入" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: zh.importAnyway })).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "复制全部发现" }));
   expect(copy).toHaveBeenCalledWith("P601\n\nP003\n\n校验器的总结。"); // what `problem check` prints
@@ -119,7 +120,7 @@ test("when the browser will not copy, the report is shown as text to copy by han
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
   document.execCommand = vi.fn(() => false);
   show("#/import");
-  await user.type(screen.getByLabelText("问题文件的全文"), "x");
+  await user.type(screen.getByLabelText(zh.pasteLabel), "x");
   await user.click(screen.getByRole("button", { name: "校验" }));
   await user.click(await screen.findByRole("button", { name: "复制全部发现" }));
   const text = await screen.findByLabelText(/浏览器不让复制/);
@@ -136,13 +137,13 @@ test("a file with reminders only shows them and is imported when the person says
   vi.spyOn(api, "problem").mockResolvedValue(detail);
   show("#/import");
 
-  await userEvent.type(screen.getByLabelText("问题文件的全文"), "a file");
+  await userEvent.type(screen.getByLabelText(zh.pasteLabel), "a file");
   await userEvent.click(screen.getByRole("button", { name: "校验" }));
-  expect(await screen.findByText("可以导入")).toBeInTheDocument();
+  expect(await screen.findByText(zh.importReady)).toBeInTheDocument();
   expect(screen.getByText("P903 提醒")).toBeInTheDocument();
   expect(bring).not.toHaveBeenCalled(); // not before the reminders were shown
 
-  await userEvent.click(screen.getByRole("button", { name: "仍然导入" }));
+  await userEvent.click(screen.getByRole("button", { name: zh.importAnyway }));
   await waitFor(() => expect(window.location.hash).toBe(`#/p/${summary.hash}`));
   expect(new TextDecoder().decode(bring.mock.calls[0]![0])).toBe("a file"); // what was checked
 });
@@ -162,14 +163,14 @@ test("a file without findings is imported at once, as the bytes it is", async ()
   await waitFor(() => expect(window.location.hash).toBe(`#/p/${summary.hash}`));
   expect([...check.mock.calls[0]![0]]).toEqual([0xff, 0xfe, 0x7b, 0x00]);
   expect([...bring.mock.calls[0]![0]]).toEqual([0xff, 0xfe, 0x7b, 0x00]);
-  expect(await screen.findByText("这份问题文件已经在问题库里")).toBeInTheDocument();
+  expect(await screen.findByText(zh.alreadyImported)).toBeInTheDocument();
 });
 
 test("a long report says how much of it is shown", async () => {
   const found = [finding("P106", "error", "sources.0"), finding("P106", "error", "sources.1")];
   vi.spyOn(api, "checkProblem").mockResolvedValue(report(found, { total: 300 }));
   show("#/import");
-  await userEvent.type(screen.getByLabelText("问题文件的全文"), "x");
+  await userEvent.type(screen.getByLabelText(zh.pasteLabel), "x");
   await userEvent.click(screen.getByRole("button", { name: "校验" }));
   expect(await screen.findByText("这里列出 2 条，一共 300 条。")).toBeInTheDocument();
 });
@@ -178,7 +179,7 @@ test("a text the service refuses outright is reported, not imported", async () =
   const refusal = { code: "too_large", message: "文件太大：问题文件不能超过 262,144 字节（规则 P002）" };
   vi.spyOn(api, "checkProblem").mockRejectedValue(new ApiFailure(413, refusal));
   show("#/import");
-  await userEvent.type(screen.getByLabelText("问题文件的全文"), "x");
+  await userEvent.type(screen.getByLabelText(zh.pasteLabel), "x");
   await userEvent.click(screen.getByRole("button", { name: "校验" }));
   expect(await screen.findByText(refusal.message)).toBeInTheDocument();
   expect(window.location.hash).toBe("#/import");
@@ -320,16 +321,16 @@ test("editing the pasted text takes its report, and the button that would import
   vi.spyOn(api, "checkProblem").mockResolvedValue(report([finding("P903", "warning", "excluded")]));
   const bring = vi.spyOn(api, "importProblem");
   show("#/import");
-  const box = screen.getByLabelText("问题文件的全文");
+  const box = screen.getByLabelText(zh.pasteLabel);
   await userEvent.type(box, "a file");
   await userEvent.click(screen.getByRole("button", { name: "校验" }));
-  expect(await screen.findByRole("button", { name: "仍然导入" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: zh.importAnyway })).toBeInTheDocument();
   // The title is the file's wording: it is quoted and said to be the file's.
-  expect(screen.getByText(`文件里写的标题：“${summary.title}”`)).toBeInTheDocument();
+  expect(screen.getByText(zh.fileTitleIs(summary.title))).toBeInTheDocument();
 
   await userEvent.type(box, " that is now another text");
-  expect(screen.queryByRole("button", { name: "仍然导入" })).not.toBeInTheDocument();
-  expect(screen.queryByText("可以导入")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: zh.importAnyway })).not.toBeInTheDocument();
+  expect(screen.queryByText(zh.importReady)).not.toBeInTheDocument();
   expect(bring).not.toHaveBeenCalled();
 });
 
@@ -338,10 +339,10 @@ test("leaving the import page while the check runs imports nothing and pulls nob
   vi.spyOn(api, "checkProblem").mockReturnValue(new Promise((resolve) => (answer = resolve)));
   const bring = vi.spyOn(api, "importProblem").mockResolvedValue({ problem: summary, warnings: [], already: false });
   show("#/import");
-  await userEvent.type(screen.getByLabelText("问题文件的全文"), "a clean file");
+  await userEvent.type(screen.getByLabelText(zh.pasteLabel), "a clean file");
   await userEvent.click(screen.getByRole("button", { name: "校验" }));
   await userEvent.click(screen.getByRole("button", { name: "权衡" })); // back to the first page
-  expect(await screen.findByText("还没有问题文件")).toBeInTheDocument();
+  expect(await screen.findByText(zh.noProblemsTitle)).toBeInTheDocument();
   await act(async () => {
     answer(report([]));
     await Promise.resolve();
@@ -353,7 +354,7 @@ test("leaving the import page while the check runs imports nothing and pulls nob
 test("an address that names nothing leads to the first page instead of breaking it", async () => {
   for (const address of ["#/p/%", "#/d/%", "#/p/..", "#/d/../result", "#/p/abc", `#/d/${"x".repeat(13)}`]) {
     const view = show(address);
-    expect(await screen.findByText("还没有问题文件")).toBeInTheDocument();
+    expect(await screen.findByText(zh.noProblemsTitle)).toBeInTheDocument();
     view.unmount();
   }
 });
@@ -442,11 +443,11 @@ test("two problem files of one title are told apart by their identifiers", async
 test("a screen reader is told what the check found in one sentence; the findings are not read out", async () => {
   vi.spyOn(api, "checkProblem").mockResolvedValue(report([finding("P601", "error", "a.b")]));
   show("#/import");
-  await userEvent.type(screen.getByLabelText("问题文件的全文"), "x");
+  await userEvent.type(screen.getByLabelText(zh.pasteLabel), "x");
   await userEvent.click(screen.getByRole("button", { name: "校验" }));
   await screen.findByText("P601 的说明");
   const live = screen.getAllByRole("status").find((x) => x.classList.contains("visually-hidden"))!;
-  expect(live).toHaveTextContent("没有导入。校验器的总结。");
+  expect(live).toHaveTextContent(`${zh.importBlocked}。校验器的总结。`);
   expect(screen.getByText("P601 的说明").closest('[aria-live], [role="alert"], [role="status"]')).toBeNull();
 });
 
@@ -471,4 +472,18 @@ test("a decision row says which problem it came from, without repeating a title 
   expect(await screen.findByText(/出自同名问题文件，第 1 版/)).toBeInTheDocument();
   expect(screen.getByText(new RegExp(`出自“${summary.title.replace(/[？?]/g, ".")}”第 2 版`))).toBeInTheDocument();
   expect(screen.getAllByText(/出自/)).toHaveLength(2); // a decision of no problem says nothing about one
+});
+
+test("opening an example navigates directly to result and reuses existing matching example", async () => {
+  const existingId = "abcdef123456";
+  vi.spyOn(api, "list").mockResolvedValue([
+    { id: existingId, kind: "choice", title: "租 A 还是租 B？", updated_at: "2026-11-01T00:00:00.000+00:00", valid: true, problem_title: null, problem_version: null },
+  ]);
+  vi.spyOn(api, "example").mockResolvedValue({ title: "租 A 还是租 B？" });
+  const create = vi.spyOn(api, "create");
+  show("#/");
+  const choice = await screen.findByRole("region", { name: zh.timing.choiceCardTitle });
+  await userEvent.click(within(choice).getByRole("button", { name: zh.timing.choiceExample }));
+  await waitFor(() => expect(window.location.hash).toBe(`#/d/${existingId}/result`));
+  expect(create).not.toHaveBeenCalled();
 });

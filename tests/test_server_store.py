@@ -156,3 +156,12 @@ def test_saves_and_deletes_from_many_threads_leave_whole_files(tmp_path: Path) -
     for path in store.dir.glob("*.json"):
         assert isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
     assert ids[0] not in {d.id for d in store.list_all()}
+
+
+def test_store_rejects_id_with_trailing_newline(tmp_path: Path) -> None:
+    from quanheng.server.store import DecisionStore, NotFound
+
+    store = DecisionStore(tmp_path)
+    created = store.create({"title": "ok"})
+    with pytest.raises(NotFound):
+        store.get(f"{created.id}\n")

@@ -75,7 +75,7 @@ test("every sentence of the engine is on the page as the engine wrote it", async
   for (const line of e.why!.lines) expect(screen.getByText(line.text)).toBeInTheDocument();
   for (const a of e.assumptions.notes) expect(screen.getByText(a)).toBeInTheDocument();
   expect(screen.getByText(e.meta)).toBeInTheDocument();
-  expect(screen.getByText(e.outcomes.note)).toBeInTheDocument();
+  expect(screen.getByText(new RegExp(e.outcomes.note))).toBeInTheDocument();
 });
 
 test("the legend says how many of the draws each way won, and the bar says it in words", async () => {
@@ -217,7 +217,9 @@ test("multiplying takes a plain factor, not a percent", async () => {
   const compare = vi.spyOn(api, "timingWhatIf").mockResolvedValue(whatif());
   await screen.findByRole("table");
   await userEvent.selectOptions(screen.getByRole("combobox", { name: zh.whatifTarget }), "rise.size");
-  expect(screen.getByRole("button", { name: zh.whatifOps.scale })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: zh.whatifOps.set })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(T.whatifUnitPercent)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: zh.whatifOps.scale }));
   expect(screen.getByText(T.whatifUnitTimes)).toBeInTheDocument();
   await userEvent.type(screen.getByRole("textbox", { name: zh.whatifValue }), "0.1");
   await userEvent.click(screen.getByRole("button", { name: zh.whatifCompare }));
@@ -232,6 +234,8 @@ test("money is changed in the unit of the money", async () => {
   show();
   await screen.findByRole("table");
   await userEvent.selectOptions(screen.getByRole("combobox", { name: zh.whatifTarget }), "now.price");
+  expect(screen.getByText("日元", { selector: ".op-value .unit" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: zh.whatifOps.scale }));
   expect(screen.getByText(T.whatifUnitTimes, { selector: ".op-value .unit" })).toBeInTheDocument(); // a factor
   await userEvent.click(screen.getByRole("button", { name: zh.whatifOps.shift }));
   expect(screen.getByText("日元", { selector: ".op-value .unit" })).toBeInTheDocument();

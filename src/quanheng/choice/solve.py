@@ -110,6 +110,7 @@ def solve_choice(
     seed: int = 0,
     thresholds: Thresholds | None = None,
     analyses: bool = True,
+    allow_unconfirmed: bool = False,
 ) -> ChoiceResult:
     """Solve by sampling.
 
@@ -117,7 +118,7 @@ def solve_choice(
     of the cost; every other field, the verdict included, is exactly the same.
     """
     thresholds = thresholds if thresholds is not None else Thresholds()
-    draws = draw(model, samples, seed)
+    draws = draw(model, samples, seed, allow_unconfirmed=allow_unconfirmed)
     outcome = evaluate(model, draws.raw, central_weights(model), draws.weight_factor)
     ids = [o.id for o in model.options]
 

@@ -8,6 +8,7 @@ import solved from "../../../tests/data/interface/rent-three-rooms.solve.json";
 import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
 import { normalize, toModel } from "../model/draft";
 import { ToastProvider } from "../ui";
+import { zh } from "../zh";
 import { forgetResults, levelsOfTarget, opReady, patchOf, ResultStep } from "./ResultStep";
 import { swing, WeightsStep } from "./WeightsStep";
 
@@ -218,4 +219,52 @@ test("renders verdict headline, detail, and why heading/subtitle directly from s
   expect(screen.getByText("结构化补充细节")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "结构化原因标题" })).toBeInTheDocument();
   expect(screen.getByText("结构化原因副标题")).toBeInTheDocument();
+});
+
+test("renders provisional preview when anchors are unconfirmed and allows inline confirmation", async () => {
+  const unconfirmedDraft = {
+    ...draft,
+    criteria: draft.criteria.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            anchors: c.anchors
+              ? {
+                  bad: c.anchors.bad ? { ...c.anchors.bad, state: "unconfirmed" as const } : null,
+                  good: c.anchors.good ? { ...c.anchors.good, state: "unconfirmed" as const } : null,
+                }
+              : null,
+          }
+        : c,
+    ),
+  };
+  const solve = vi.spyOn(api, "solve").mockResolvedValue({ ...response, provisional: true, unconfirmed_targets: ["criteria.rent.bad"] });
+  const update = vi.fn();
+  render(<ResultStep draft={unconfirmedDraft} update={update} edit={() => {}} />);
+  expect(await screen.findByText(/草稿预演/)).toBeInTheDocument();
+  expect(solve.mock.calls[0]![3]).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: zh.provisionalConfirmBtn }));
+  expect(update).toHaveBeenCalledTimes(1);
+});
+
+test("choice what-if accepts percent weights", async () => {
+  vi.spyOn(api, "solve").mockResolvedValue(response);
+  const whatif = vi.spyOn(api, "whatif").mockResolvedValue({
+    result: {
+      changes: [],
+      before: response.result,
+      after: response.result,
+      winner_changed: false,
+      level_changed: false,
+      win_rate_delta: {},
+    },
+    explanation: { changes: [], before: "a", after: "b", flipped: "结论没变" },
+  });
+  render(<ResultStep draft={draft} edit={() => {}} />);
+  await screen.findByText("难分高下");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: zh.whatifTarget }), "weights.rent");
+  expect(screen.getByText("%", { selector: ".op-value .unit" })).toBeInTheDocument();
+  await userEvent.type(screen.getByRole("textbox", { name: zh.whatifValue }), "60");
+  await userEvent.click(screen.getByRole("button", { name: zh.whatifCompare }));
+  expect(whatif.mock.calls[0]![1]).toEqual([{ target: "weights.rent", op: "set", value: 0.6 }]);
 });

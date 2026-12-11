@@ -107,7 +107,9 @@ function CurveChart(props: {
           {fmtNumber(upper)}
         </text>
       </svg>
-      <div className="alloc-curve-caption">{A.curveCaption}</div>
+      <div className="alloc-curve-caption">
+        {A.curveCaption} · {A.curveAxesHint}
+      </div>
     </div>
   );
 }

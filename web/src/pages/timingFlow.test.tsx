@@ -82,7 +82,7 @@ test("the timing example is the service's example", async () => {
   await userEvent.click((await cardOf(T.timingCardTitle)).getByRole("button", { name: "打开示例" }));
   expect(example).toHaveBeenCalledTimes(1);
   expect(create).toHaveBeenCalledWith(flight);
-  await waitFor(() => expect(window.location.hash).toBe(`#/d/${ID}/model`));
+  await waitFor(() => expect(window.location.hash).toBe(`#/d/${ID}/result`));
 });
 
 test("the choice card still makes a blank choice and opens the choice example", async () => {

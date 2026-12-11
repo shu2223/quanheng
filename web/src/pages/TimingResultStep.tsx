@@ -257,13 +257,14 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
 
   useEffect(() => {
     if (!key || !model || cache.has(key)) return;
+    const controller = new AbortController();
     let live = true;
-    api.timingSolve(model, samples, seed).then(
+    api.timingSolve(model, samples, seed, controller.signal).then(
       (response) => {
         if (live) setSolved(remember({ key, response }));
       },
       (e: unknown) => {
-        if (!live) return;
+        if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
         if (e instanceof ApiFailure && e.error.code === "unconfirmed") {
           setSolved({ key, unconfirmed: e.error.targets ?? [], error: T.unconfirmed409 });
         } else if (e instanceof ApiFailure) setSolved({ key, error: e.message, issues: e.error.issues ?? [] });
@@ -272,6 +273,7 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
     );
     return () => {
       live = false;
+      controller.abort();
     };
     // `key` encodes model, samples and seed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -345,7 +347,7 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
   };
   const lead = leader === "wait" ? names.wait : names.now;
   const other = leader === "wait" ? names.now : names.wait;
-  const opsOrDefault: TimingOp[] = ops.length > 0 ? ops : [{ target: e.inputs[0]?.target ?? "", op: "scale", value: null }];
+  const opsOrDefault: TimingOp[] = ops.length > 0 ? ops : [{ target: e.inputs[0]?.target ?? "", op: "set", value: null }];
 
   return (
     <>
@@ -361,7 +363,14 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
         notes={e.caveats}
       />
       <SentenceLines section={e.costs} />
-      <Section title={e.outcomes.title} footer={e.outcomes.note}>
+      <Section
+        title={e.outcomes.title}
+        footer={
+          draft.plan_change !== null
+            ? [e.outcomes.note, T.outcomePlanNote].filter(Boolean).join(" ")
+            : e.outcomes.note
+        }
+      >
         <div className="group">
           <div className="table-scroll">
             <table className="outcome-table">
@@ -470,10 +479,12 @@ export function TimingResultStep(props: { draft: TimingDraft; edit: () => void }
                 }}
               />
             </div>
+            <p className="meta" style={{ padding: "0.5rem 1rem" }}>
+              {e.meta}
+            </p>
           </details>
         </div>
       </Section>
-      <p className="meta">{e.meta}</p>
     </>
   );
 }

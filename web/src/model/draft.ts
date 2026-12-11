@@ -180,7 +180,7 @@ export function tooNew(raw: unknown): number | null {
 
 // ---------- files this interface does not open ----------
 
-const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred", "imported"];
+const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred"];
 const LATER_CRITERION_FIELDS = ["from_problem", "anchors", "levels", "level_order"] as const;
 
 function present(x: unknown): boolean {

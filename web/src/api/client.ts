@@ -33,10 +33,22 @@ export function failureText(e: unknown): string {
   return e instanceof ApiFailure ? e.message : zh.networkError;
 }
 
-async function send(method: string, path: string, body?: BodyInit, type?: string): Promise<Response> {
+async function send(
+  method: string,
+  path: string,
+  body?: BodyInit,
+  type?: string,
+  options?: { signal?: AbortSignal; keepalive?: boolean },
+): Promise<Response> {
   const headers: Record<string, string> = { [TOKEN_HEADER]: token() };
   if (type !== undefined) headers["Content-Type"] = type;
-  const response = await fetch(path, { method, headers, body });
+  const response = await fetch(path, {
+    method,
+    headers,
+    body,
+    signal: options?.signal,
+    keepalive: options?.keepalive,
+  });
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null);
     const error =
@@ -61,11 +73,16 @@ async function json<T>(response: Response): Promise<T> {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: { signal?: AbortSignal; keepalive?: boolean },
+): Promise<T> {
   const response =
     body === undefined
-      ? await send(method, path)
-      : await send(method, path, JSON.stringify(body), "application/json");
+      ? await send(method, path, undefined, undefined, options)
+      : await send(method, path, JSON.stringify(body), "application/json", options);
   if (response.status === 204) return undefined as T;
   return json<T>(response);
 }
@@ -78,30 +95,39 @@ async function upload<T>(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<
 const problemPath = (hash: string) => `/api/problems/${encodeURIComponent(hash)}`;
 
 export const api = {
-  solve: (model: ChoiceModel, samples: number, seed: number) =>
-    call<S["SolveResponse"]>("POST", "/api/solve", { model, samples, seed }),
-  whatif: (model: ChoiceModel, ops: S["PatchOp"][], samples: number, seed: number) =>
-    call<S["WhatIfResponse"]>("POST", "/api/whatif", { model, ops, samples, seed }),
-  pairwise: (criteria: string[], judgments: S["PairwiseJudgment"][]) =>
-    call<S["PairwiseResult"]>("POST", "/api/weights/pairwise", { criteria, judgments }),
-  rescale: (body: S["RescaleRequest"]) =>
-    call<S["RescaleResponse"]>("POST", "/api/weights/rescale", body),
+  solve: (model: ChoiceModel, samples: number, seed: number, provisional = false, signal?: AbortSignal) =>
+    call<S["SolveResponse"]>("POST", "/api/solve", { model, samples, seed, provisional }, { signal }),
+  whatif: (model: ChoiceModel, ops: S["PatchOp"][], samples: number, seed: number, signal?: AbortSignal) =>
+    call<S["WhatIfResponse"]>("POST", "/api/whatif", { model, ops, samples, seed }, { signal }),
+  pairwise: (criteria: string[], judgments: S["PairwiseJudgment"][], signal?: AbortSignal) =>
+    call<S["PairwiseResult"]>("POST", "/api/weights/pairwise", { criteria, judgments }, { signal }),
+  rescale: (body: S["RescaleRequest"], signal?: AbortSignal) =>
+    call<S["RescaleResponse"]>("POST", "/api/weights/rescale", body, { signal }),
   example: () => call<Record<string, unknown>>("GET", "/api/example"),
-  timingSolve: (model: TimingModel, samples: number, seed: number) =>
-    call<S["TimingSolveResponse"]>("POST", "/api/timing/solve", { model, samples, seed }),
-  timingWhatIf: (model: TimingModel, ops: S["PatchOp"][], samples: number, seed: number) =>
-    call<S["TimingWhatIfResponse"]>("POST", "/api/timing/whatif", { model, ops, samples, seed }),
+  timingSolve: (model: TimingModel, samples: number, seed: number, signal?: AbortSignal) =>
+    call<S["TimingSolveResponse"]>("POST", "/api/timing/solve", { model, samples, seed }, { signal }),
+  timingWhatIf: (model: TimingModel, ops: S["PatchOp"][], samples: number, seed: number, signal?: AbortSignal) =>
+    call<S["TimingWhatIfResponse"]>("POST", "/api/timing/whatif", { model, ops, samples, seed }, { signal }),
   timingExample: () => call<Record<string, unknown>>("GET", "/api/timing/example"),
-  allocationSolve: (model: AllocationModel, samples: number, seed: number) =>
-    call<S["AllocationSolveResponse"]>("POST", "/api/allocation/solve", { model, samples, seed }),
-  allocationWhatIf: (model: AllocationModel, ops: S["PatchOp"][], samples: number, seed: number) =>
-    call<S["AllocationWhatIfResponse"]>("POST", "/api/allocation/whatif", { model, ops, samples, seed }),
+  allocationSolve: (model: AllocationModel, samples: number, seed: number, signal?: AbortSignal) =>
+    call<S["AllocationSolveResponse"]>("POST", "/api/allocation/solve", { model, samples, seed }, { signal }),
+  allocationWhatIf: (model: AllocationModel, ops: S["PatchOp"][], samples: number, seed: number, signal?: AbortSignal) =>
+    call<S["AllocationWhatIfResponse"]>("POST", "/api/allocation/whatif", { model, ops, samples, seed }, { signal }),
   allocationExample: () => call<Record<string, unknown>>("GET", "/api/allocation/example"),
   list: () => call<S["DecisionSummary"][]>("GET", "/api/decisions"),
   create: (model: unknown) => call<S["Decision"]>("POST", "/api/decisions", { model }),
   get: (id: string) => call<S["Decision"]>("GET", `/api/decisions/${encodeURIComponent(id)}`),
-  save: (id: string, model: unknown) =>
-    call<S["Decision"]>("PUT", `/api/decisions/${encodeURIComponent(id)}`, { model }),
+  save: (
+    id: string,
+    model: unknown,
+    options?: { expectedUpdatedAt?: string | null; keepalive?: boolean; signal?: AbortSignal },
+  ) =>
+    call<S["Decision"]>(
+      "PUT",
+      `/api/decisions/${encodeURIComponent(id)}`,
+      options?.expectedUpdatedAt ? { model, expected_updated_at: options.expectedUpdatedAt } : { model },
+      { keepalive: options?.keepalive, signal: options?.signal },
+    ),
   remove: (id: string) => call<void>("DELETE", `/api/decisions/${encodeURIComponent(id)}`),
 
   checkProblem: (bytes: Uint8Array<ArrayBuffer>) => upload<S["ProblemCheck"]>("/api/problems/check", bytes),
@@ -109,35 +135,13 @@ export const api = {
   problems: () => call<S["ProblemSummary"][]>("GET", "/api/problems"),
   problem: (hash: string) => call<S["ProblemDetail"]>("GET", problemPath(hash)),
   removeProblem: (hash: string) => call<void>("DELETE", problemPath(hash)),
-  /** A new decision of a problem. `carryOver`: the saved decision to carry over from, named as
-   * the problem's page offered it (its id and when it was saved); null carries nothing over. */
-  newFromProblem: (
-    hash: string,
-    options: string[],
-    carryOver: S["CarryFrom"] | null,
-    filled?: S["FilledFromText"] | null,
-  ) =>
+  /** A new decision of a rule pack. `carryOver`: the saved decision to carry over from; null carries nothing over. */
+  newFromProblem: (hash: string, options: string[], carryOver: S["CarryFrom"] | null) =>
     call<S["DecisionFromProblem"]>(
       "POST",
       `${problemPath(hash)}/decisions`,
-      carryOver === null && !filled
-        ? { options }
-        : {
-            options,
-            ...(carryOver !== null ? { carry_over: carryOver } : {}),
-            ...(filled ? { filled } : {}),
-          },
+      carryOver === null ? { options } : { options, carry_over: carryOver },
     ),
   /** The authoring kit as a zip archive. */
   kit: async () => (await send("GET", "/api/kit")).blob(),
-
-  llmSettings: () => call<S["LlmSettings"]>("GET", "/api/llm/settings"),
-  saveLlmSettings: (body: S["PutLlmSettings"]) =>
-    call<S["LlmSettings"]>("PUT", "/api/llm/settings", body),
-  forgetLlmSettings: () => call<void>("DELETE", "/api/llm/settings"),
-  testLlm: () => call<S["LlmTestOk"]>("POST", "/api/llm/test"),
-  llmProblem: (text: string, previous: string | null) =>
-    call<S["LlmProblemResponse"]>("POST", "/api/llm/problem", { text, previous }),
-  llmFill: (hash: string, text: string) =>
-    call<S["LlmFillResponse"]>("POST", "/api/llm/fill", { hash, text }),
 };

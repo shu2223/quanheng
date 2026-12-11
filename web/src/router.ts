@@ -1,10 +1,8 @@
 // Hash routes. Hash routing keeps every URL served by "/".
-//   #/                    the problems and the decisions
-//   #/import              import a problem file
-//   #/describe            describe a decision to draft a problem file
-//   #/settings            optional language-model settings
-//   #/p/<hash>            a problem file
-//   #/p/<hash>/new        a new decision from that problem file
+//   #/                    the rule packs and the decisions
+//   #/import              import a rule pack
+//   #/p/<hash>            a rule pack
+//   #/p/<hash>/new        a new decision from that rule pack
 //   #/d/<id>/<step>       a decision
 import { useSyncExternalStore } from "react";
 
@@ -12,8 +10,6 @@ export type Step = "model" | "weights" | "result";
 export type Route =
   | { page: "home" }
   | { page: "import" }
-  | { page: "describe" }
-  | { page: "settings" }
   | { page: "problem"; hash: string; view: "page" | "new" }
   | { page: "decision"; id: string; step: Step };
 
@@ -47,16 +43,12 @@ export function parse(hash: string): Route {
     return problem === null ? { page: "home" } : { page: "problem", hash: problem, view: parts[2] === "new" ? "new" : "page" };
   }
   if (parts[0] === "import") return { page: "import" };
-  if (parts[0] === "describe") return { page: "describe" };
-  if (parts[0] === "settings") return { page: "settings" };
   return { page: "home" };
 }
 
 export function href(route: Route): string {
   if (route.page === "home") return "#/";
   if (route.page === "import") return "#/import";
-  if (route.page === "describe") return "#/describe";
-  if (route.page === "settings") return "#/settings";
   if (route.page === "problem") {
     return `#/p/${encodeURIComponent(route.hash)}${route.view === "new" ? "/new" : ""}`;
   }

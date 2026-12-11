@@ -1370,24 +1370,12 @@ def test_the_problem_page_names_the_decision_to_carry_over_from(
     offered = client.get(url).json()["carry_over"]
     assert (offered["id"], offered["title"]) == (second["id"], "第二次找房")
 
-    # Another file of the same `id` is offered the same decision, and told it is not its own.
+    # Another file of the same `id` does not offer cross-version carry-over.
     def raise_version(data: dict[str, Any]) -> None:
         data["version"] = 2
 
     newer = import_problem(client, rent_with(raise_version))["problem"]
-    offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
-    assert (offered["id"], offered["problem_version"]) == (second["id"], 1)
-    assert (offered["same_file"], offered["file_at_hand"]) == (False, True)
-
-    # Once the file of last time is gone from the library, the decision is still the one
-    # named, but the answer says the two files can no longer be compared.
-    client.delete(url)
-    offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
-    assert (offered["id"], offered["same_file"], offered["file_at_hand"]) == (
-        second["id"],
-        False,
-        False,
-    )
+    assert client.get(f"/api/problems/{newer['hash']}").json()["carry_over"] is None
 
 
 def test_a_new_decision_carries_over_only_when_asked_and_lists_what_it_carried(
@@ -1462,23 +1450,8 @@ def test_what_the_file_changed_is_not_carried_and_still_stops_the_engine(
 
     newer = import_problem(client, rent_with(revise))["problem"]
     r = make_from(client, newer["hash"], {"options": ["甲", "乙"], "carry_over": named(previous)})
-    assert r.status_code == 201
-    made = r.json()
-    assert made["carried_from"]["same_file"] is False
-    assert made["carried_from"]["file_at_hand"] is True
-    not_carried = [
-        (item["target"], item["reason"]) for item in made["carried"] if not item["carried"]
-    ]
-    assert not_carried == [
-        ("criteria.rent.bad", "suggestion_differs"),
-        ("criteria.commute.good", "basis_differs"),
-        ("criteria.noise.level_order", "level_names_differ"),
-        ("weights", "scales_differ"),
-    ]
-    r = client.post("/api/solve", json={"model": filled(made["model"])})
     assert r.status_code == 409
-    assert r.json()["targets"] == [target for target, _ in not_carried[:3]]
-    assert made["model"]["weights"]["set_by_user"] is False
+    assert r.json()["code"] == "carry_over_changed"
 
 
 def test_carrying_over_from_another_decision_than_the_one_offered_makes_nothing(
@@ -1570,37 +1543,10 @@ def test_a_criterion_the_file_defines_differently_is_not_carried_over(client: Te
             level["description"] = "（和原来相反的说明）"
 
     newer = import_problem(client, rent_with(redefine))["problem"]
-    url = f"/api/problems/{newer['hash']}/decisions"
     body = {"options": ["甲", "乙"], "carry_over": named(previous)}
-    made = make_from(client, newer["hash"], body).json()
-    not_carried = [
-        (item["target"], item["reason"]) for item in made["carried"] if not item["carried"]
-    ]
-    assert not_carried == [
-        ("criteria.rent", "notes_differ"),
-        ("criteria.light", "notes_differ"),
-        ("weights", "scales_differ"),
-    ]
-    r = client.post("/api/solve", json={"model": filled(made["model"])})
+    r = make_from(client, newer["hash"], body)
     assert r.status_code == 409
-    assert r.json()["targets"] == [
-        "criteria.rent.bad",
-        "criteria.rent.good",
-        "criteria.light.level_order",
-    ]
-
-    # With the file of last time gone from the library, the two cannot be compared at all:
-    # nothing of any criterion is carried, and the engine waits for every one of them.
-    client.delete(f"/api/problems/{RENT_HASH}")
-    offered = client.get(f"/api/problems/{newer['hash']}").json()["carry_over"]
-    assert offered["file_at_hand"] is False
-    body = {"options": ["甲", "乙"], "carry_over": named(offered)}
-    made = make_from(client, newer["hash"], body).json()
-    assert {item["reason"] for item in made["carried"]} == {"file_gone", "scales_differ"}
-    assert not any(item["carried"] for item in made["carried"])
-    assert made["model"] == client.post(url, json={"options": ["甲", "乙"]}).json()["model"]
-    r = client.post("/api/solve", json={"model": filled(made["model"])})
-    assert r.status_code == 409 and len(r.json()["targets"]) == 8
+    assert r.json()["code"] == "carry_over_changed"
 
 
 def test_a_saved_decision_with_text_no_answer_can_carry_is_not_offered(
@@ -1738,12 +1684,6 @@ ROUTES = {
     ("DELETE", "/api/problems/{problem_hash}"),
     ("POST", "/api/problems/{problem_hash}/decisions"),
     ("GET", "/api/kit"),
-    ("GET", "/api/llm/settings"),
-    ("PUT", "/api/llm/settings"),
-    ("DELETE", "/api/llm/settings"),
-    ("POST", "/api/llm/test"),
-    ("POST", "/api/llm/problem"),
-    ("POST", "/api/llm/fill"),
 }
 
 
@@ -1949,3 +1889,37 @@ def test_every_file_of_the_interface_is_sent_with_the_headers_that_stop_guessing
     assert r.status_code == 200
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "no-referrer"
+
+
+def test_timing_budget_rejects_excessive_samples(client: TestClient) -> None:
+    timing = client.get("/api/timing/example").json()
+    r = client.post("/api/timing/solve", json={"model": timing, "samples": 250_000})
+    assert r.status_code == 400
+    assert r.json()["message"] == zh.API_SOLVE_TOO_LARGE
+
+
+def test_provisional_solve_allows_unconfirmed_while_strict_refuses(client: TestClient) -> None:
+    model = example()
+    model["scores"]["a"]["rent"] = {
+        "value": {"kind": "exact", "value": 78_000},
+        "source": {"type": "quoted", "quote": "78000"},
+        "confirmed": False,
+    }
+    strict = client.post("/api/solve", json={"model": model})
+    assert strict.status_code == 409
+    assert strict.json()["code"] == "unconfirmed"
+    preview = client.post("/api/solve", json={"model": model, "samples": 1000, "provisional": True})
+    assert preview.status_code == 200
+    data = preview.json()
+    assert data["provisional"] is True
+    assert data["unconfirmed_targets"] == ["scores.a.rent"]
+
+
+def test_save_decision_rejects_stale_expected_updated_at(client: TestClient) -> None:
+    created = client.post("/api/decisions", json={"model": example()}).json()
+    r = client.put(
+        f"/api/decisions/{created['id']}",
+        json={"model": example(), "expected_updated_at": "1999-01-01T00:00:00.000+00:00"},
+    )
+    assert r.status_code == 409
+    assert r.json()["code"] == "conflict"

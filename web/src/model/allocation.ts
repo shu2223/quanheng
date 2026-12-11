@@ -77,7 +77,8 @@ export interface AllocationDraft {
   weights: S["WeightSpec"];
 }
 
-const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred", "imported"];
+const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred"];
+const ID_SHAPE = /^[A-Za-z0-9_-]+$/;
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
@@ -220,6 +221,27 @@ export function allocationDamage(raw: unknown): Issue[] {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > ALLOCATION_SCHEMA_VERSION) {
     out.push({ path: "schema_version", message: zh.allocation.damageVersion });
   }
+  if (Array.isArray(raw.categories)) {
+    for (let i = 0; i < raw.categories.length; i++) {
+      const c = raw.categories[i];
+      if (isRecord(c) && typeof c.id === "string" && !ID_SHAPE.test(c.id)) {
+        out.push({ path: `categories.${i}.id`, message: zh.allocation.damageId });
+      }
+    }
+  }
+  if (isRecord(raw.choice)) {
+    if (typeof raw.choice.id === "string" && !ID_SHAPE.test(raw.choice.id)) {
+      out.push({ path: "choice.id", message: zh.allocation.damageId });
+    }
+    if (Array.isArray(raw.choice.options)) {
+      for (let i = 0; i < raw.choice.options.length; i++) {
+        const o = raw.choice.options[i];
+        if (isRecord(o) && typeof o.id === "string" && !ID_SHAPE.test(o.id)) {
+          out.push({ path: `choice.options.${i}.id`, message: zh.allocation.damageId });
+        }
+      }
+    }
+  }
   for (const [path, q] of collectRawQuantities(raw)) {
     if (!isRecord(q)) continue;
     const s = q.source;
@@ -265,13 +287,14 @@ export function normalizeAllocation(raw: unknown): AllocationDraft {
     const options: AllocationOptionDraft[] = optsRaw.map((o, i) => {
       const rec = isRecord(o) ? o : {};
       const amtsRaw = isRecord(rec.amounts) ? rec.amounts : {};
-      const amounts: Record<string, AllocationQuantity> = {};
+      const entries: [string, AllocationQuantity][] = [];
       for (const cid of byOptIds) {
-        amounts[cid] = Object.hasOwn(amtsRaw, cid) ? readAllocationQuantity(amtsRaw[cid]) : emptyAllocationQuantity("exact");
+        entries.push([cid, Object.hasOwn(amtsRaw, cid) ? readAllocationQuantity(amtsRaw[cid]) : emptyAllocationQuantity("exact")]);
       }
       for (const [cid, v] of Object.entries(amtsRaw)) {
-        if (!Object.hasOwn(amounts, cid)) amounts[cid] = readAllocationQuantity(v);
+        if (!byOptIds.includes(cid)) entries.push([cid, readAllocationQuantity(v)]);
       }
+      const amounts = Object.fromEntries(entries);
       return {
         id: str(rec.id, `opt_${i + 1}`),
         name: str(rec.name),
@@ -288,12 +311,13 @@ export function normalizeAllocation(raw: unknown): AllocationDraft {
   }
 
   const wRaw = isRecord(data.weights) ? data.weights : {};
-  const values: Record<string, number> = {};
+  const weightEntries: [string, number][] = [];
   if (isRecord(wRaw.values)) {
     for (const [k, val] of Object.entries(wRaw.values)) {
-      if (typeof val === "number" && Number.isFinite(val)) values[k] = val;
+      if (typeof val === "number" && Number.isFinite(val)) weightEntries.push([k, val]);
     }
   }
+  const values = Object.fromEntries(weightEntries);
   const cert = wRaw.certainty;
   const certainty: Certainty =
     cert === "fixed" || cert === "high" || cert === "medium" || cert === "low" ? cert : "medium";
@@ -645,10 +669,12 @@ export function syncAllocationStructure(d: AllocationDraft): AllocationDraft {
     choice = {
       ...choice,
       options: choice.options.map((o) => {
-        const nextAmts: Record<string, AllocationQuantity> = {};
-        for (const bc of byOpts) {
-          nextAmts[bc.id] = o.amounts[bc.id] ?? emptyAllocationQuantity("exact");
-        }
+        const nextAmts = Object.fromEntries(
+          byOpts.map((bc) => [
+            bc.id,
+            Object.hasOwn(o.amounts, bc.id) ? o.amounts[bc.id]! : emptyAllocationQuantity("exact"),
+          ]),
+        );
         return { ...o, amounts: nextAmts };
       }),
     };
@@ -659,10 +685,12 @@ export function syncAllocationStructure(d: AllocationDraft): AllocationDraft {
   const existingVals = d.weights.values;
   const knownVals = Object.values(existingVals).filter((v) => v > 0);
   const avgWeight = knownVals.length > 0 ? knownVals.reduce((a, b) => a + b, 0) / knownVals.length : 50;
-  const values: Record<string, number> = {};
-  for (const id of nextWids) {
-    values[id] = id in existingVals ? existingVals[id]! : Number(avgWeight.toFixed(2));
-  }
+  const values = Object.fromEntries(
+    nextWids.map((id) => [
+      id,
+      Object.hasOwn(existingVals, id) ? existingVals[id]! : Number(avgWeight.toFixed(2)),
+    ]),
+  );
   const sameWids = wids.length === nextWids.length && wids.every((w, i) => w === nextWids[i]);
   return {
     ...d,

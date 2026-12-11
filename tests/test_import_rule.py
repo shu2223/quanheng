@@ -5,7 +5,7 @@ import pytest
 
 SRC = Path(__file__).parent.parent / "src" / "quanheng"
 # The command line and `python -m quanheng` are entry points: outer layers like the server.
-OUTER_LAYERS = {"llm", "server", "cli.py", "__main__.py"}
+OUTER_LAYERS = {"server", "cli.py", "__main__.py"}
 FORBIDDEN_TOP = {
     "openai",
     "anthropic",
@@ -18,24 +18,12 @@ FORBIDDEN_TOP = {
     "uvicorn",
     "socket",
 }
-FORBIDDEN_PREFIX = ("quanheng.llm", "quanheng.server", "quanheng.cli")
-LLM_FORBIDDEN_TOP = {
-    "openai",
-    "anthropic",
-    "httpx",
-    "requests",
-    "aiohttp",
-    "urllib3",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-}
-LLM_FORBIDDEN_PREFIX = ("quanheng.server", "quanheng.cli")
+FORBIDDEN_PREFIX = ("quanheng.server", "quanheng.cli")
 NETWORK_ALLOWED_FILES: dict[str, set[str]] = {
-    "urllib.request": {"llm/client.py"},
-    "http.client": {"llm/client.py"},
-    "ssl": {"llm/client.py"},
-    "socket": {"llm/client.py", "server/run.py"},
+    "urllib.request": set(),
+    "http.client": set(),
+    "ssl": set(),
+    "socket": {"server/run.py"},
 }
 
 
@@ -75,16 +63,6 @@ def offending_imports(source: str, package: str) -> list[str]:
     return [name for name in imported_names(source, package) if is_forbidden(name)]
 
 
-def is_forbidden_in_llm(name: str) -> bool:
-    if name.split(".")[0] in LLM_FORBIDDEN_TOP:
-        return True
-    return any(name == p or name.startswith(p + ".") for p in LLM_FORBIDDEN_PREFIX)
-
-
-def offending_llm_imports(source: str, package: str) -> list[str]:
-    return [name for name in imported_names(source, package) if is_forbidden_in_llm(name)]
-
-
 def offending_network_imports(source: str, package: str, rel_posix: str) -> list[str]:
     bad: list[str] = []
     for name in imported_names(source, package):
@@ -107,15 +85,6 @@ def test_engine_does_not_import_outer_layers_or_network() -> None:
     assert offenders == []
 
 
-def test_llm_does_not_import_server_cli_or_web_sdks() -> None:
-    offenders = []
-    for path in (SRC / "llm").rglob("*.py"):
-        source = path.read_text(encoding="utf-8")
-        for name in offending_llm_imports(source, package_of(path)):
-            offenders.append(f"{path.relative_to(SRC).as_posix()}: {name}")
-    assert offenders == []
-
-
 def test_network_modules_only_in_allowed_files() -> None:
     offenders = []
     for path in SRC.rglob("*.py"):
@@ -129,16 +98,10 @@ def test_network_modules_only_in_allowed_files() -> None:
 @pytest.mark.parametrize(
     ("source", "package"),
     [
-        ("import quanheng.llm", "quanheng"),
         ("from quanheng.server.app import run", "quanheng.choice"),
-        ("from quanheng import llm", "quanheng"),
-        ("from quanheng import zh, server as s", "quanheng.choice"),
-        ("from .llm import draft", "quanheng"),
         ("from . import server", "quanheng"),
-        ("from ..llm import draft", "quanheng.choice"),
         ("from .. import server", "quanheng.choice"),
         ("from ..server.app import run", "quanheng.choice"),
-        ("def f():\n    from .llm import draft", "quanheng"),
         ("import requests", "quanheng"),
         ("from socket import create_connection", "quanheng.choice"),
         ("from quanheng.cli import main", "quanheng"),
@@ -171,46 +134,19 @@ def test_package_of() -> None:
 
 
 @pytest.mark.parametrize(
-    ("source", "package"),
-    [
-        ("from quanheng.server import app", "quanheng.llm"),
-        ("from ..server.store import DecisionStore", "quanheng.llm"),
-        ("from .. import cli", "quanheng.llm"),
-        ("import fastapi", "quanheng.llm"),
-        ("import uvicorn", "quanheng.llm"),
-        ("import openai", "quanheng.llm"),
-        ("import httpx", "quanheng.llm"),
-    ],
-)
-def test_llm_checker_flags_forbidden_imports(source: str, package: str) -> None:
-    assert offending_llm_imports(source, package) != []
-
-
-@pytest.mark.parametrize(
     ("source", "package", "rel_posix"),
     [
-        ("import urllib.request", "quanheng.llm", "llm/settings.py"),
+        ("import urllib.request", "quanheng.server", "server/app.py"),
         ("from urllib import request", "quanheng.server", "server/app.py"),
-        ("import http.client", "quanheng.llm", "llm/settings.py"),
+        ("import http.client", "quanheng.server", "server/app.py"),
         ("import ssl", "quanheng.server", "server/run.py"),
-        ("import socket", "quanheng.llm", "llm/settings.py"),
+        ("import socket", "quanheng.server", "server/app.py"),
     ],
 )
 def test_network_checker_flags_disallowed_locations(
     source: str, package: str, rel_posix: str
 ) -> None:
     assert offending_network_imports(source, package, rel_posix) != []
-
-
-def test_network_checker_allows_urllib_parse_in_settings() -> None:
-    assert (
-        offending_network_imports(
-            "import urllib.parse\nfrom urllib.parse import urlsplit",
-            "quanheng.llm",
-            "llm/settings.py",
-        )
-        == []
-    )
 
 
 # The neutral modules and the packages of the other kinds of model stand beside the choice

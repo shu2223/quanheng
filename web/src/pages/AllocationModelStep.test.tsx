@@ -49,7 +49,7 @@ test("blank draft starts with empty half, quick-fill disabled until bounds fille
     kind: "exact",
     value: 54000,
   });
-  expect(screen.getByText(A.curveCaption)).toBeInTheDocument();
+  expect(screen.getByText(new RegExp(A.curveCaption))).toBeInTheDocument();
 
   await userEvent.click(fastBtn); // 30000 + 0.2 * 60000 = 42000
   expect(latest.categories[0]!.kind === "flexible" && latest.categories[0]!.half.value).toEqual({

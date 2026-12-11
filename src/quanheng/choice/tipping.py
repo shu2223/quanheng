@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from quanheng.choice.evaluate import Draws, central_weights, evaluate
+from quanheng.choice.evaluate import TIE_TOLERANCE, Draws, central_weights, evaluate
 from quanheng.choice.model import ChoiceModel
 from quanheng.choice.result import TippingPoint
 
@@ -20,6 +20,133 @@ def leader(win_rates: NDArray[np.float64], none_feasible_share: float) -> int | 
     if none_feasible_share > float(np.max(win_rates)):
         return None
     return int(np.argsort(-win_rates, kind="stable")[0])
+
+
+def _simplex_weight_bounds(w: float, sigma: float) -> tuple[float, float]:
+    if sigma == 0.0:
+        return (w, w)
+    lo_num = w * math.exp(-2.0 * sigma)
+    hi_num = w * math.exp(2.0 * sigma)
+    rest = 1.0 - w
+    return (lo_num / (lo_num + rest), hi_num / (hi_num + rest))
+
+
+@dataclass(frozen=True)
+class _TippingContext:
+    option_ids: list[str]
+    criterion_ids: list[str]
+    bad: NDArray[np.float64]
+    good: NDArray[np.float64]
+    capped: NDArray[np.bool_]
+    base_val: NDArray[np.float64]  # (S, O, C)
+    base_w_central: NDArray[np.float64]  # (C,)
+    base_w: NDArray[np.float64]  # (S, C)
+    base_scores: NDArray[np.float64]  # (S, O)
+    base_feas: NDArray[np.bool_]  # (S, O)
+    feas_without_crit: tuple[NDArray[np.bool_], ...]
+    constraints_on_crit: tuple[tuple[tuple[str, float], ...], ...]
+
+
+def _build_context(model: ChoiceModel, draws: Draws) -> _TippingContext:
+    bad = np.array([c.bad for c in model.criteria], dtype=np.float64)
+    good = np.array([c.good for c in model.criteria], dtype=np.float64)
+    capped = np.array([c.cap_at_good for c in model.criteria], dtype=np.bool_)
+    base_val = (draws.raw - bad) / (good - bad)
+    base_val = np.where(capped, np.minimum(base_val, 1.0), base_val)
+
+    base_w_central = central_weights(model)
+    base_w = base_w_central * draws.weight_factor
+    base_w = base_w / base_w.sum(axis=1, keepdims=True)
+    base_scores = np.einsum("soc,sc->so", base_val, base_w)
+
+    index = {c.id: j for j, c in enumerate(model.criteria)}
+    n_crit = len(model.criteria)
+    constraints_by_crit: list[list[tuple[str, float]]] = [[] for _ in range(n_crit)]
+    crit_feas = [np.ones(draws.raw.shape[:2], dtype=np.bool_) for _ in range(n_crit)]
+    for k in model.constraints:
+        j = index[k.criterion]
+        x = draws.raw[:, :, j]
+        crit_feas[j] &= (x <= k.threshold) if k.op == "<=" else (x >= k.threshold)
+        constraints_by_crit[j].append((k.op, float(k.threshold)))
+
+    base_feas = np.ones(draws.raw.shape[:2], dtype=np.bool_)
+    for mask in crit_feas:
+        base_feas &= mask
+
+    feas_without_crit: list[NDArray[np.bool_]] = []
+    for j in range(n_crit):
+        if not constraints_by_crit[j]:
+            feas_without_crit.append(base_feas)
+        else:
+            other = np.ones(draws.raw.shape[:2], dtype=np.bool_)
+            for m, mask in enumerate(crit_feas):
+                if m != j:
+                    other &= mask
+            feas_without_crit.append(other)
+
+    return _TippingContext(
+        option_ids=[o.id for o in model.options],
+        criterion_ids=[c.id for c in model.criteria],
+        bad=bad,
+        good=good,
+        capped=capped,
+        base_val=base_val,
+        base_w_central=base_w_central,
+        base_w=base_w,
+        base_scores=base_scores,
+        base_feas=base_feas,
+        feas_without_crit=tuple(feas_without_crit),
+        constraints_on_crit=tuple(tuple(items) for items in constraints_by_crit),
+    )
+
+
+def _leader_from_mats(
+    scores: NDArray[np.float64], feasible: NDArray[np.bool_], option_ids: list[str]
+) -> str | None:
+    masked = np.where(feasible, scores, -np.inf)
+    best = masked.max(axis=1, keepdims=True)
+    scale = np.where(np.isfinite(best), np.maximum(1.0, np.abs(best)), 1.0)
+    tied = feasible & (scores >= best - TIE_TOLERANCE * scale)
+    count = tied.sum(axis=1, keepdims=True)
+    share = np.where(tied, 1.0 / np.maximum(count, 1), 0.0).astype(np.float64)
+    none_share = float((~feasible.any(axis=1)).mean())
+    i = leader(share.mean(axis=0), none_share)
+    return None if i is None else option_ids[i]
+
+
+def _leader_fast(
+    ctx: _TippingContext, draws: Draws, target: str, value: float
+) -> str | None:
+    parts = target.split(".")
+    if len(parts) == 3 and parts[0] == "scores":
+        oi = ctx.option_ids.index(parts[1])
+        cj = ctx.criterion_ids.index(parts[2])
+        v_norm = (value - float(ctx.bad[cj])) / (float(ctx.good[cj]) - float(ctx.bad[cj]))
+        if ctx.capped[cj]:
+            v_norm = min(v_norm, 1.0)
+        scores = ctx.base_scores.copy()
+        scores[:, oi] += (v_norm - ctx.base_val[:, oi, cj]) * ctx.base_w[:, cj]
+        cons = ctx.constraints_on_crit[cj]
+        if not cons:
+            feasible = ctx.base_feas
+        else:
+            ok = all((value <= th) if op == "<=" else (value >= th) for op, th in cons)
+            feasible = ctx.base_feas.copy()
+            if ok:
+                feasible[:, oi] = ctx.feas_without_crit[cj][:, oi]
+            else:
+                feasible[:, oi] = False
+        return _leader_from_mats(scores, feasible, ctx.option_ids)
+    if len(parts) == 2 and parts[0] == "weights":
+        cj = ctx.criterion_ids.index(parts[1])
+        original = float(ctx.base_w_central[cj])
+        weights = ctx.base_w_central * ((1.0 - value) / (1.0 - original))
+        weights[cj] = value
+        w = weights * draws.weight_factor
+        w = w / w.sum(axis=1, keepdims=True)
+        scores = np.einsum("soc,sc->so", ctx.base_val, w)
+        return _leader_from_mats(scores, ctx.base_feas, ctx.option_ids)
+    raise ValueError(f"unknown tipping target: {target!r}")
 
 
 def leader_with_pinned(model: ChoiceModel, draws: Draws, target: str, value: float) -> str | None:
@@ -108,19 +235,19 @@ def _targets(model: ChoiceModel) -> list[_Target]:
                         w,
                         0.0,
                         1.0,
-                        (w * math.exp(-2 * sigma), w * math.exp(2 * sigma)),
+                        _simplex_weight_bounds(w, sigma),
                     )
                 )
     return out
 
 
 def _solve_target(
-    model: ChoiceModel, draws: Draws, winner: str, t: _Target
+    ctx: _TippingContext, draws: Draws, winner: str, t: _Target
 ) -> tuple[float | None, str | None]:
     """Where the leader changes, and to whom; a change to None (nothing feasible) counts."""
 
     def lead(v: float) -> str | None:
-        return leader_with_pinned(model, draws, t.name, v)
+        return _leader_fast(ctx, draws, t.name, v)
 
     at_current = lead(t.current)
     if at_current != winner:
@@ -141,7 +268,7 @@ def _solve_target(
 
 
 def _solve_level_cell(
-    model: ChoiceModel, draws: Draws, winner: str, t: _Target
+    ctx: _TippingContext, draws: Draws, winner: str, t: _Target
 ) -> tuple[float | None, str | None, str | None, bool | None]:
     """For a cell that holds a level: the nearest level that changes the leader.
 
@@ -155,7 +282,7 @@ def _solve_level_cell(
     for position, (_, score) in enumerate(t.levels):
         if position == t.held:
             continue
-        lead = leader_with_pinned(model, draws, t.name, score)
+        lead = _leader_fast(ctx, draws, t.name, score)
         if lead != winner:
             flips.append((abs(position - t.held), position, lead))
     if not flips:
@@ -170,14 +297,15 @@ def _solve_level_cell(
 
 def tipping_points(model: ChoiceModel, draws: Draws, winner: str) -> list[TippingPoint]:
     """For each input, where the leader would change (same criterion as the verdict)."""
+    ctx = _build_context(model, draws)
     found: list[tuple[TippingPoint, float]] = []
     for t in _targets(model):
         level: str | None = None
         and_beyond: bool | None = None
         if t.levels:
-            flips_at, new_leader, level, and_beyond = _solve_level_cell(model, draws, winner, t)
+            flips_at, new_leader, level, and_beyond = _solve_level_cell(ctx, draws, winner, t)
         else:
-            flips_at, new_leader = _solve_target(model, draws, winner, t)
+            flips_at, new_leader = _solve_target(ctx, draws, winner, t)
         within = flips_at is not None and t.stated[0] <= flips_at <= t.stated[1]
         distance = math.inf if flips_at is None else abs(flips_at - t.current) / (t.hi - t.lo)
         found.append(

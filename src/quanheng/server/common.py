@@ -15,6 +15,7 @@ from quanheng.server.store import DecisionStore, Stored
 # Samples x options x criteria one request may ask for: the draws a solve holds in memory.
 MAX_CHOICE_CELL_DRAWS = 5_000_000
 MAX_ALLOCATION_CELL_DRAWS = 2_000_000
+MAX_TIMING_SAMPLES = 200_000
 
 
 class Refused(Exception):
@@ -36,8 +37,13 @@ def within_budget(model: ChoiceModel, samples: int) -> None:
 
 def within_allocation_budget(model: AllocationModel, samples: int) -> None:
     n_options = len(model.choice.options) if model.choice is not None else 1
-    n_flexible = len(model.flexible())
-    if samples * n_options * n_flexible > MAX_ALLOCATION_CELL_DRAWS:
+    n_categories = max(1, len(model.categories))
+    if samples * n_options * n_categories > MAX_ALLOCATION_CELL_DRAWS:
+        raise invalid(zh.API_SOLVE_TOO_LARGE)
+
+
+def within_timing_budget(samples: int) -> None:
+    if samples > MAX_TIMING_SAMPLES:
         raise invalid(zh.API_SOLVE_TOO_LARGE)
 
 
@@ -53,7 +59,6 @@ ERRORS: dict[int | str, dict[str, Any]] = {
         409: "Conflict",
         413: "Content Too Large",
         422: "Unprocessable Content",
-        502: "Bad Gateway",
     }.items()
 }
 

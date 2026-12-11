@@ -19,20 +19,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import quanheng
 from quanheng import zh
 from quanheng.errors import PatchError, ScaleError, UnconfirmedInputError
-from quanheng.llm.client import OpenAIClient
-from quanheng.llm.errors import LlmError, OutputRejected
-from quanheng.llm.errors import Refused as LlmRefused
-from quanheng.llm.settings import LlmConfig, SettingsProblem, SettingsStore
 from quanheng.server.api import router
 from quanheng.server.body import BodyLimit
 from quanheng.server.common import Refused
-from quanheng.server.llm import router as llm_router
 from quanheng.server.problem_routes import router as problem_router
 from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
 from quanheng.server.security import LocalOnly
 from quanheng.server.store import (
     MAX_BYTES,
+    Conflict,
     DecisionStore,
     NotFound,
     TooLarge,
@@ -71,7 +67,6 @@ class Settings:
     token: str
     allowed_origins: frozenset[str]
     static_dir: Path = field(default=STATIC_DIR)
-    llm_env: LlmConfig | SettingsProblem | None = None
 
 
 def _error(status: int, error: ApiError, headers: dict[str, str] | None = None) -> JSONResponse:
@@ -142,22 +137,8 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.store = DecisionStore(settings.data_dir)
     app.state.problems = ProblemStore(settings.data_dir)
-    app.state.llm = SettingsStore(settings.data_dir, settings.llm_env)
-    app.state.llm_client = lambda cfg: OpenAIClient(
-        cfg, user_agent=f"quanheng/{quanheng.__version__}"
-    )
     app.include_router(router)
     app.include_router(problem_router)
-    app.include_router(llm_router)
-
-    @app.exception_handler(LlmError)
-    async def _llm_error(_: Request, exc: LlmError) -> JSONResponse:
-        issues: list[Issue] = []
-        if isinstance(exc, LlmRefused) and exc.said:
-            issues = [Issue(loc="provider", message=exc.said, code="llm_refused")]
-        elif isinstance(exc, OutputRejected):
-            issues = [Issue(loc=exc.rule, message=exc.reason, code=exc.rule)]
-        return _error(exc.status, ApiError(code=exc.code, message=exc.message, issues=issues))
 
     @app.exception_handler(Refused)
     async def _refused(_: Request, exc: Refused) -> JSONResponse:
@@ -193,6 +174,10 @@ def create_app(settings: Settings) -> FastAPI:
         # The file is there, so it is not "not found"; what is in it cannot be shown as it is.
         return _error(409, ApiError(code="unreadable", message=zh.API_DECISION_UNREADABLE))
 
+    @app.exception_handler(Conflict)
+    async def _conflict(_: Request, exc: Conflict) -> JSONResponse:
+        return _error(409, ApiError(code="conflict", message=zh.API_DECISION_CONFLICT))
+
     @app.exception_handler(ProblemNotFound)
     async def _problem_not_found(_: Request, exc: ProblemNotFound) -> JSONResponse:
         return _error(404, ApiError(code="not_found", message=zh.API_PROBLEM_NOT_FOUND))
@@ -218,7 +203,7 @@ def create_app(settings: Settings) -> FastAPI:
         """The methods the routes at this path answer, as the Allow header lists them."""
         methods = {
             method
-            for route in (*router.routes, *problem_router.routes, *llm_router.routes)
+            for route in (*router.routes, *problem_router.routes)
             if isinstance(route, APIRoute) and route.path_regex.fullmatch(path)
             for method in route.methods or ()
         }
@@ -258,7 +243,10 @@ def create_app(settings: Settings) -> FastAPI:
             page = index.read_text(encoding="utf-8")
         except OSError:
             return HTMLResponse(not_built, headers=PAGE_HEADERS)
-        return HTMLResponse(page.replace(TOKEN_PLACEHOLDER, settings.token), headers=PAGE_HEADERS)
+        return HTMLResponse(
+            page.replace(TOKEN_PLACEHOLDER, html.escape(settings.token, quote=True)),
+            headers=PAGE_HEADERS,
+        )
 
     if settings.static_dir.is_dir():
         app.router.routes.append(

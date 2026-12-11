@@ -124,8 +124,14 @@ def _targets(model: AllocationModel, draws: DrawnInputs) -> list[_Target]:
     for i, wid in enumerate(wids):
         w = float(draws.base_weights[i])
         if w < 1.0 - 1e-12:
-            lo_s = max(0.0, w * math.exp(-2.0 * sigma))
-            hi_s = min(1.0, w * math.exp(2.0 * sigma))
+            if sigma == 0.0:
+                lo_s, hi_s = w, w
+            else:
+                lo_num = w * math.exp(-2.0 * sigma)
+                hi_num = w * math.exp(2.0 * sigma)
+                rest = 1.0 - w
+                lo_s = lo_num / (lo_num + rest)
+                hi_s = hi_num / (hi_num + rest)
             found.append(
                 _Target(name=f"weights.{wid}", current=w, lo=0.0, hi=1.0, stated=(lo_s, hi_s))
             )

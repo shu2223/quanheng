@@ -1,6 +1,5 @@
 """Registry of decision model kinds, examples, and validation dispatch."""
 
-import contextlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,7 +8,6 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from quanheng.allocation.draft import AllocationDraft, missing_inputs
 from quanheng.allocation.model import AllocationModel
 from quanheng.choice.model import ChoiceModel
 from quanheng.io import validation_issue_details
@@ -39,16 +37,12 @@ def check_timing(model: dict[str, Any]) -> list[Issue]:
     return []
 
 
-def check_allocation(model: dict[str, Any]) -> tuple[list[Issue], list[str]]:
+def check_allocation(model: dict[str, Any]) -> list[Issue]:
     try:
         AllocationModel.model_validate(model)
     except ValidationError as exc:
-        issues = _issues_from(exc)
-        missing_list: list[str] = []
-        with contextlib.suppress(ValidationError):
-            missing_list = missing_inputs(AllocationDraft.model_validate(model))
-        return issues, missing_list
-    return [], []
+        return _issues_from(exc)
+    return []
 
 
 @dataclass(frozen=True)
@@ -58,7 +52,7 @@ class ModelSpec:
     kind: DecisionKind
     example_resource: str
     supports_problems: bool
-    validate: Callable[[dict[str, Any]], tuple[list[Issue], list[str]]]
+    validate: Callable[[dict[str, Any]], list[Issue]]
 
 
 MODEL_REGISTRY: dict[DecisionKind, ModelSpec] = {
@@ -66,13 +60,13 @@ MODEL_REGISTRY: dict[DecisionKind, ModelSpec] = {
         kind="choice",
         example_resource="examples/rent-a-or-b.json",
         supports_problems=True,
-        validate=lambda m: (check_model(m), []),
+        validate=check_model,
     ),
     "timing": ModelSpec(
         kind="timing",
         example_resource="examples/flight-now-or-wait.json",
         supports_problems=False,
-        validate=lambda m: (check_timing(m), []),
+        validate=check_timing,
     ),
     "allocation": ModelSpec(
         kind="allocation",
@@ -99,8 +93,7 @@ def spec_for(kind: DecisionKind) -> ModelSpec:
 
 def check_decision(model: dict[str, Any]) -> list[Issue]:
     """What is wrong with a saved decision, by the rules of its own kind."""
-    issues, _ = spec_for(decision_kind(model)).validate(model)
-    return issues
+    return spec_for(decision_kind(model)).validate(model)
 
 
 def load_example(kind: DecisionKind) -> dict[str, Any]:

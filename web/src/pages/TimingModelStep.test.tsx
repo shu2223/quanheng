@@ -141,12 +141,11 @@ test("a number from a quote or a guess waits for confirmation, and nothing is co
   render(<Harness initial={latest} onDraft={(d) => (latest = d)} next={next} />);
   expect(timingUnconfirmed(latest)).toEqual(["now.price", "drop.size"]);
   expect(compute()).toBeDisabled();
-  expect(screen.getByText(T.quotedBanner(1))).toBeInTheDocument();
-  expect(screen.getByText(T.inferredBanner(1))).toBeInTheDocument();
   expect(screen.getByText(/机票 42,000 日元/)).toBeInTheDocument();
   expect(screen.getByText(T.unconfirmedBlock(2))).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: zh.confirmAllQuoted }));
+  const confirms = screen.getAllByRole("button", { name: zh.confirm });
+  await userEvent.click(confirms[0]!);
   expect(timingUnconfirmed(latest)).toEqual(["drop.size"]);
   expect(compute()).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: zh.confirm }));

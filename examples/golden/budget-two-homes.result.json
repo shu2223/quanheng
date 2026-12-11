@@ -163,24 +163,6 @@
       "search_high": 10.0
     },
     {
-      "target": "weights.fun",
-      "current": 0.3,
-      "flips_at": 0.205002,
-      "new_leader": "a",
-      "within_stated_range": true,
-      "search_low": 0.0,
-      "search_high": 1.0
-    },
-    {
-      "target": "weights.food",
-      "current": 0.45,
-      "flips_at": 0.320813,
-      "new_leader": "a",
-      "within_stated_range": true,
-      "search_low": 0.0,
-      "search_high": 1.0
-    },
-    {
       "target": "options.a.amounts.rent",
       "current": 100000.0,
       "flips_at": 95522.6,
@@ -208,6 +190,15 @@
       "search_high": 10.0
     },
     {
+      "target": "weights.fun",
+      "current": 0.3,
+      "flips_at": 0.205002,
+      "new_leader": "a",
+      "within_stated_range": false,
+      "search_low": 0.0,
+      "search_high": 1.0
+    },
+    {
       "target": "total",
       "current": 200000.0,
       "flips_at": 223072.0,
@@ -215,6 +206,15 @@
       "within_stated_range": false,
       "search_low": 90000.0,
       "search_high": 310000.0
+    },
+    {
+      "target": "weights.food",
+      "current": 0.45,
+      "flips_at": 0.320813,
+      "new_leader": "a",
+      "within_stated_range": false,
+      "search_low": 0.0,
+      "search_high": 1.0
     },
     {
       "target": "categories.food.half",

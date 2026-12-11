@@ -6,6 +6,7 @@ import example from "../../../examples/rent-a-or-b.json";
 import rentDraft from "../../../tests/data/interface/rent-one-room-tokyo.draft.json";
 import { normalize, unconfirmed, type Draft } from "../model/draft";
 import { ToastProvider } from "../ui";
+import { zh } from "../zh";
 import type { Update } from "./Editor";
 import { ModelStep } from "./ModelStep";
 
@@ -24,15 +25,14 @@ function Harness(props: { initial: Draft; onDraft?: (d: Draft) => void }) {
   );
 }
 
-test("quoted values can be confirmed all at once", async () => {
+test("quoted values from a file wait for individual confirmation", async () => {
   const quoted = { value: { kind: "exact", value: 78000 }, source: { type: "quoted", quote: "房租 7.8 万" } };
   const d = normalize({ ...example, scores: { ...example.scores, a: { ...example.scores.a, rent: quoted } } });
   let latest = d;
   render(<Harness initial={d} onDraft={(x) => (latest = x)} />);
-  expect(screen.getByText("有 1 个数值出自原文。请把数值和原句对照看一遍，再确认。")).toBeInTheDocument();
-  expect(screen.getByText("还有 1 个数值未确认，引擎拒绝计算。")).toBeInTheDocument();
+  expect(screen.getByText(/还有 1 个数值未确认/)).toBeInTheDocument();
   expect(screen.getByText("房租 7.8 万")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "全部确认" }));
+  await userEvent.click(screen.getByRole("button", { name: zh.confirm }));
   expect(latest.scores.a!.rent!.confirmed).toBe(true);
   expect(screen.queryByText(/未确认/)).not.toBeInTheDocument();
 });

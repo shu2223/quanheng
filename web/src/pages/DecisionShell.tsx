@@ -3,14 +3,14 @@
 // What a kind of decision is (its steps and pages) is left to whoever uses it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { api } from "../api/client";
+import { api, ApiFailure } from "../api/client";
 import type { Issue } from "../model/draft";
 import type { ModelCodec } from "../model/registry";
 import { go } from "../router";
-import { NavBar, PageTitle, saveBlob, useTabTitle } from "../ui";
+import { NavBar, PageTitle, saveBlob, useTabTitle, useToast } from "../ui";
 import { zh } from "../zh";
 
-export type SaveState = "saved" | "saving" | "error";
+export type SaveState = "saved" | "saving" | "error" | "conflict";
 
 const SAVE_DELAY_MS = 500;
 const RETRY_MS = 3000; // a save that failed is tried again after this, until one succeeds
@@ -42,10 +42,12 @@ export function DecisionShell<T>(props: {
   /** What the page shows now; when it changes the page starts at the top. */
   stepKey: string;
   raw: unknown;
+  updatedAt?: string;
   codec: ModelCodec<T>;
   children: ReactNode;
 }) {
   const { id, codec } = props;
+  const toast = useToast();
   // Decided once, when the file arrives: what is shown never changes under the person's hands.
   const opened = useMemo((): Opened<T> => {
     const newer = codec.tooNew(props.raw);
@@ -60,6 +62,8 @@ export function DecisionShell<T>(props: {
   const [draft, setDraft] = useState<T | null>(initial);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const latest = useRef<T | null>(initial);
+  const updatedAtRef = useRef<string | null>(props.updatedAt ?? null);
+  const conflictRef = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const chain = useRef<Promise<void>>(Promise.resolve());
   // Whether the draft holds something the service has not saved yet. A failed save leaves it
@@ -79,26 +83,35 @@ export function DecisionShell<T>(props: {
     window.clearTimeout(timer.current);
     timer.current = undefined;
     const snapshot = latest.current;
-    if (snapshot === null) return chain.current;
+    if (snapshot === null || conflictRef.current) return chain.current;
     // Saves run one after another, so an older draft can never overwrite a newer one.
     chain.current = chain.current.then(() =>
-      api.save(id, codec.write(snapshot)).then(
-        () => {
-          if (latest.current !== snapshot) return; // a newer draft is on its way
-          dirty.current = false;
-          setSaveState("saved");
-        },
-        () => {
-          setSaveState("error");
-          // Tried again later, as long as the page is open; leaving it tries once more.
-          if (mounted.current && timer.current === undefined) {
-            timer.current = window.setTimeout(() => void flushRef.current(), RETRY_MS);
-          }
-        },
-      ),
+      api
+        .save(id, codec.write(snapshot), { expectedUpdatedAt: updatedAtRef.current })
+        .then(
+          (saved) => {
+            updatedAtRef.current = saved.updated_at;
+            if (latest.current !== snapshot) return; // a newer draft is on its way
+            dirty.current = false;
+            setSaveState("saved");
+          },
+          (e: unknown) => {
+            if (e instanceof ApiFailure && e.error.code === "conflict") {
+              conflictRef.current = true;
+              setSaveState("conflict");
+              toast(e.message);
+              return;
+            }
+            setSaveState("error");
+            // Tried again later, as long as the page is open; leaving it tries once more.
+            if (mounted.current && timer.current === undefined) {
+              timer.current = window.setTimeout(() => void flushRef.current(), RETRY_MS);
+            }
+          },
+        ),
     );
     return chain.current;
-  }, [id, codec]);
+  }, [id, codec, toast]);
   useEffect(() => {
     flushRef.current = flush;
   }, [flush]);
@@ -126,23 +139,41 @@ export function DecisionShell<T>(props: {
   }, [props.stepKey]);
 
   useEffect(() => {
-    const beforeUnload = () => {
-      if (dirty.current) void flush();
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (!dirty.current || conflictRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+      const snapshot = latest.current;
+      if (snapshot !== null) {
+        const body = codec.write(snapshot);
+        if (JSON.stringify(body).length <= 60_000) {
+          void api.save(id, body, { expectedUpdatedAt: updatedAtRef.current, keepalive: true }).catch(() => {});
+        }
+      }
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
-      if (dirty.current) void flush();
+      if (dirty.current && !conflictRef.current) void flush();
     };
-  }, [flush]);
+  }, [flush, id, codec]);
 
   useTabTitle(draft !== null ? codec.titleOf(draft).trim() || zh.untitled : null);
 
   const back = {
     label: zh.home,
     onClick: () => {
-      void flush();
-      go({ page: "home" });
+      if (!dirty.current) {
+        go({ page: "home" });
+        return;
+      }
+      void flush().then(() => {
+        if (dirty.current) {
+          toast(zh.saveFailedLeaveWarning);
+          return;
+        }
+        go({ page: "home" });
+      });
     },
   };
 
@@ -162,7 +193,13 @@ export function DecisionShell<T>(props: {
   const status = (
     <>
       <span className="save-status" data-state={saveState} aria-live="polite">
-        {saveState === "saving" ? zh.saving : saveState === "error" ? zh.saveFailed : zh.saved}
+        {saveState === "saving"
+          ? zh.saving
+          : saveState === "conflict"
+            ? zh.saveConflict
+            : saveState === "error"
+              ? zh.saveFailed
+              : zh.saved}
       </span>
       <button type="button" className="btn btn-plain" onClick={() => download(codec.write(draft), codec.titleOf(draft))}>
         {zh.export}

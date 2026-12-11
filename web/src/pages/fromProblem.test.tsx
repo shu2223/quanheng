@@ -12,6 +12,7 @@ import { App } from "../App";
 import { normalize, unconfirmed, type Draft, type SuggestedAnchor } from "../model/draft";
 import { fmtDayTime } from "../model/format";
 import { ToastProvider } from "../ui";
+import { zh } from "../zh";
 import type { Update } from "./Editor";
 import { ModelStep } from "./ModelStep";
 
@@ -78,7 +79,7 @@ test("a new decision starts with naming the candidates as the file says to", asy
   await userEvent.click(await screen.findByRole("button", { name: "用它新建决策" }));
   expect(window.location.hash).toBe(`#/p/${HASH}/new`);
 
-  expect(await screen.findByText("问题文件作者的说明")).toBeInTheDocument();
+  expect(await screen.findByText(zh.authorSays)).toBeInTheDocument();
   expect(screen.getByText(/每个候选是一套你能实际签约的房子/)).toBeInTheDocument();
   const create = screen.getByRole("button", { name: "新建决策" });
   expect(create).toBeDisabled();
@@ -160,7 +161,7 @@ test("carrying over is offered switched off, and names the decision and the day 
   await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
   expect(made).toHaveBeenCalledWith(HASH, ["南向", "北向"], null);
   await waitFor(() => expect(window.location.hash).toBe("#/d/abcdef123456/model"));
-  expect(await screen.findByLabelText("问题")).toBeInTheDocument(); // straight to filling it in
+  expect(await screen.findByLabelText(zh.titleLabel)).toBeInTheDocument(); // straight to filling it in
 });
 
 test("switched on, what was carried is sent to the server and opens directly in the editor", async () => {
@@ -178,7 +179,7 @@ test("switched on, what was carried is sent to the server and opens directly in 
   expect(made).toHaveBeenCalledWith(HASH, ["南向", "北向"], named(carried.carried_from!));
 
   await waitFor(() => expect(window.location.hash).toBe("#/d/abcdef123456/model"));
-  expect(await screen.findByLabelText("问题")).toBeInTheDocument();
+  expect(await screen.findByLabelText(zh.titleLabel)).toBeInTheDocument();
   expect(screen.queryByText("决策已建好")).not.toBeInTheDocument();
 });
 
@@ -193,7 +194,7 @@ test("someone who leaves before the decision is made is not pulled away from the
   await userEvent.click(screen.getByRole("switch", { name: SWITCH }));
   await userEvent.click(screen.getByRole("button", { name: "新建决策" }));
   // They go back to the problem's page while the decision is being made, and are not pulled away from it.
-  await userEvent.click(screen.getByRole("button", { name: "问题文件" }));
+  await userEvent.click(screen.getByRole("button", { name: zh.backToProblem }));
   answer(carriedPartly);
   await screen.findByRole("heading", { name: problem.title });
   expect(window.location.hash).toBe(`#/p/${HASH}`);
@@ -285,19 +286,19 @@ test("when the file of last time is gone from the library, carrying over cannot 
 test("each criterion shows what the file's author wrote about it, marked as the author's words", () => {
   open();
   const rent = card("rent");
-  expect(within(rent).getByText("问题文件作者的说明")).toBeInTheDocument();
+  expect(within(rent).getByText(zh.authorSays)).toBeInTheDocument();
   expect(within(rent).getByText("每月固定付给房东的钱：租金加管理费，不含水电和网费。")).toBeInTheDocument();
   expect(within(rent).getByText("租期内每个月都要付。")).toBeInTheDocument();
   expect(within(rent).getByText("把房源页面上的租金和管理费两项相加。")).toBeInTheDocument();
-  expect(screen.getByText(/这份决策按问题文件“在东京租一居室/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "查看问题文件" })).toBeInTheDocument();
+  expect(screen.getByText(zh.fromProblemNote("在东京租一居室，这几套房子选哪套？", 1))).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: zh.viewProblem })).toBeInTheDocument();
 });
 
 test("without the problem file the decision is filled in as before, only without the notes", () => {
   // 重点检查的情况第 7 条：问题文件被删了。
   const state = open(rentDraft, null);
-  expect(screen.getByText(/问题库里已经没有这份文件/)).toBeInTheDocument();
-  expect(screen.queryByText("问题文件作者的说明")).not.toBeInTheDocument();
+  expect(screen.getByText(zh.problemMissing)).toBeInTheDocument();
+  expect(screen.queryByText(zh.authorSays)).not.toBeInTheDocument();
   expect(screen.queryByText(/每月固定付给房东的钱/)).not.toBeInTheDocument();
   // What has to be confirmed is in the decision itself, with the reasons it came with.
   expect(within(card("rent")).getByText("接近常见范围的上端。")).toBeInTheDocument();
@@ -308,8 +309,8 @@ test("without the problem file the decision is filled in as before, only without
 test("the notes go when the criterion is renamed, for that criterion only", async () => {
   open();
   await userEvent.type(within(card("rent")).getByDisplayValue("房租"), "x");
-  expect(within(card("rent")).queryByText("问题文件作者的说明")).not.toBeInTheDocument();
-  expect(within(card("commute")).getByText("问题文件作者的说明")).toBeInTheDocument();
+  expect(within(card("rent")).queryByText(zh.authorSays)).not.toBeInTheDocument();
+  expect(within(card("commute")).getByText(zh.authorSays)).toBeInTheDocument();
 });
 
 // ---------- reference values ----------
@@ -317,8 +318,8 @@ test("the notes go when the criterion is renamed, for that criterion only", asyn
 test("the two reference values of a criterion are shown with reasons and quotes, and confirmed together", async () => {
   const state = open();
   const rent = card("rent");
-  expect(within(rent).getByText("问题文件建议的是 110,000 日元/月")).toBeInTheDocument();
-  expect(within(rent).getByText("问题文件建议的是 70,000 日元/月")).toBeInTheDocument();
+  expect(within(rent).getByText(zh.suggestedIs("110,000 日元/月"))).toBeInTheDocument();
+  expect(within(rent).getByText(zh.suggestedIs("70,000 日元/月"))).toBeInTheDocument();
   expect(within(rent).getByText("接近常见范围的上端。")).toBeInTheDocument();
   expect(within(rent).getByText("常见范围的下端。")).toBeInTheDocument();
   expect(within(rent).getByText("引文（未经核实）")).toBeInTheDocument();
@@ -327,7 +328,7 @@ test("the two reference values of a criterion are shown with reasons and quotes,
   expect(within(rent).getAllByRole("link", { name: "https://example.org/rent-2026" })[0]).toHaveAttribute("target", "_blank");
   expect(within(rent).getAllByText(/（虚构）东京 23 区一居室租金统计/).length).toBeGreaterThan(0);
   expect(within(rent).getAllByText("等待确认")).toHaveLength(2);
-  expect(screen.getByText("还有 8 项未确认，引擎拒绝计算。")).toBeInTheDocument();
+  expect(screen.getByText(zh.unconfirmedItems(8))).toBeInTheDocument();
 
   await userEvent.click(within(rent).getByRole("button", { name: "确认这两个参照值" }));
   expect(anchor(state.draft, "rent", "bad").state).toBe("confirmed");
@@ -341,7 +342,7 @@ test("the two reference values of a criterion are shown with reasons and quotes,
     "criteria.light.level_order",
     "criteria.noise.level_order",
   ]);
-  expect(screen.getByText("还有 6 项未确认，引擎拒绝计算。")).toBeInTheDocument();
+  expect(screen.getByText(zh.unconfirmedItems(6))).toBeInTheDocument();
   expect(within(rent).queryByRole("button", { name: /确认/ })).not.toBeInTheDocument();
   expect(within(rent).getAllByText("已确认")).toHaveLength(2);
   // The reasons stay at hand.
@@ -363,7 +364,7 @@ test("changing one reference value leaves only the other one to confirm", async 
   await userEvent.type(good, "35");
   expect(anchor(state.draft, "area", "good").state).toBe("changed");
   expect(within(area).getByText("你改过")).toBeInTheDocument();
-  expect(within(area).getByText("问题文件建议的是 30 平方米")).toBeInTheDocument(); // still shown
+  expect(within(area).getByText(zh.suggestedIs("30 平方米"))).toBeInTheDocument(); // still shown
   await userEvent.click(within(area).getByRole("button", { name: "确认“差”这个参照值" }));
   expect(anchor(state.draft, "area", "bad").state).toBe("confirmed");
   expect(anchor(state.draft, "area", "good").state).toBe("changed");
@@ -382,7 +383,7 @@ test("the order of levels is shown from worst to best, and confirmed or adjusted
   await userEvent.click(within(noise).getByRole("button", { name: "把“关窗后还听得到”往好的方向移一位" }));
   expect(within(noise).getByText("从差到好：关窗也吵 → 关窗后安静 → 关窗后还听得到 → 开窗也安静")).toBeInTheDocument();
   expect(within(noise).getByText("你改过")).toBeInTheDocument();
-  expect(within(noise).getByText("问题文件建议的是：关窗也吵 → 关窗后还听得到 → 关窗后安静 → 开窗也安静")).toBeInTheDocument();
+  expect(within(noise).getByText(zh.orderSuggestedIs(["关窗也吵", "关窗后还听得到", "关窗后安静", "开窗也安静"]))).toBeInTheDocument();
   expect(unconfirmed(state.draft)).not.toContain("criteria.noise.level_order");
   expect(within(noise).getByRole("button", { name: "把“关窗也吵”往差的方向移一位" })).toBeDisabled();
 
@@ -467,7 +468,7 @@ test("a value far outside the typical range gets a hint with the range and its b
 
 test("suggested constraints are listed switched off, and need a threshold once switched on", async () => {
   const state = open();
-  const section = screen.getByRole("heading", { name: "硬约束" }).closest("section")!;
+  const section = screen.getByRole("heading", { name: zh.constraints }).closest("section")!;
   expect(within(section).getByText("你每月最多能付多少？")).toBeInTheDocument();
   expect(within(section).getByText("超出预算的房子再好也租不了。")).toBeInTheDocument();
   const toggle = within(section).getByRole("switch", { name: "启用：你每月最多能付多少？" });
@@ -485,8 +486,8 @@ test("suggested constraints are listed switched off, and need a threshold once s
 
 test("a constraint of one's own can only stand on a number criterion", async () => {
   const state = open();
-  const section = screen.getByRole("heading", { name: "硬约束" }).closest("section")!;
-  await userEvent.click(within(section).getByRole("button", { name: "添加硬约束" }));
+  const section = screen.getByRole("heading", { name: zh.constraints }).closest("section")!;
+  await userEvent.click(within(section).getByRole("button", { name: zh.addConstraint }));
   expect(state.draft.constraints).toEqual([{ criterion: "rent", op: "<=", threshold: null }]);
   // It is the same constraint as the first suggestion, so that is where it shows.
   expect(within(section).getByRole("switch", { name: "启用：你每月最多能付多少？" })).toBeChecked();
@@ -523,8 +524,8 @@ test("going from one step to the next keeps the page alive", async () => {
   render(<App />);
   await userEvent.click(await screen.findByRole("button", { name: "下一步：设定权重" }));
   expect(await screen.findByRole("heading", { name: "这些准则对你有多重要" })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "模型" }));
-  expect(await screen.findByRole("heading", { name: "硬约束" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: zh.steps.model }));
+  expect(await screen.findByRole("heading", { name: zh.constraints })).toBeInTheDocument();
 });
 
 // ---------- fixes after the independent review ----------
@@ -555,11 +556,11 @@ test("a score typed in place of a level that came from elsewhere shows where fro
 test("after the unit is changed, the suggested number is no longer shown in the new unit", () => {
   open();
   const rent = card("rent");
-  expect(within(rent).getByText("问题文件建议的是 110,000 日元/月")).toBeInTheDocument();
+  expect(within(rent).getByText(zh.suggestedIs("110,000 日元/月"))).toBeInTheDocument();
   fireEvent.change(within(rent).getByLabelText(/单位$/), { target: { value: "美元" } });
-  expect(within(rent).getByText("问题文件建议的是 110,000")).toBeInTheDocument();
+  expect(within(rent).getByText(zh.suggestedIs("110,000"))).toBeInTheDocument();
   expect(within(rent).queryByText(/110,000 美元/)).not.toBeInTheDocument();
-  expect(within(rent).getAllByText("这个数是按问题文件原来的名称和单位建议的。")).toHaveLength(2);
+  expect(within(rent).getAllByText(zh.suggestedForOriginal)).toHaveLength(2);
 });
 
 function decision(model: unknown): S["Decision"] {
@@ -589,16 +590,16 @@ test("a problem file that is loading or could not be fetched is not said to be g
   vi.spyOn(api, "problem").mockReturnValue(new Promise((_, reject) => (fail = reject)));
   window.location.hash = "#/d/abcdef123456/model";
   const view = render(<App />);
-  expect(await screen.findByText(/这份决策按问题文件/)).toBeInTheDocument();
-  expect(screen.queryByText(/问题库里已经没有这份文件/)).not.toBeInTheDocument(); // still loading
+  expect(await screen.findByText(zh.fromProblemNote("在东京租一居室，这几套房子选哪套？", 1))).toBeInTheDocument();
+  expect(screen.queryByText(zh.problemMissing)).not.toBeInTheDocument(); // still loading
   await waitFor(() => fail(new TypeError("Failed to fetch")));
-  expect(await screen.findByText(/这次没能读到问题文件/)).toBeInTheDocument();
-  expect(screen.queryByText(/问题库里已经没有这份文件/)).not.toBeInTheDocument();
+  expect(await screen.findByText(zh.problemLoadFailed)).toBeInTheDocument();
+  expect(screen.queryByText(zh.problemMissing)).not.toBeInTheDocument();
   view.unmount();
 
   vi.spyOn(api, "problem").mockRejectedValue(new ApiFailure(404, { code: "not_found", message: "没有" }));
   render(<App />);
-  expect(await screen.findByText(/问题库里已经没有这份文件/)).toBeInTheDocument();
+  expect(await screen.findByText(zh.problemMissing)).toBeInTheDocument();
 });
 
 test("a criterion renamed by a slip can be put back, and its author's notes come back with it", async () => {
@@ -607,11 +608,11 @@ test("a criterion renamed by a slip can be put back, and its author's notes come
   const name = within(rent).getByLabelText("准则") as HTMLInputElement;
   const was = name.value;
   await userEvent.type(name, "x");
-  expect(within(rent).queryByText("问题文件作者的说明")).not.toBeInTheDocument();
-  expect(within(rent).getByText(/问题文件作者对“房租”的说明已经收起/)).toBeInTheDocument();
-  await userEvent.click(within(rent).getByRole("button", { name: "改回原来的名称和单位" }));
+  expect(within(rent).queryByText(zh.authorSays)).not.toBeInTheDocument();
+  expect(within(rent).getByText(zh.renamedAway("房租"))).toBeInTheDocument();
+  await userEvent.click(within(rent).getByRole("button", { name: zh.restoreOriginal }));
   expect(name.value).toBe(was);
-  expect(within(rent).getByText("问题文件作者的说明")).toBeInTheDocument();
+  expect(within(rent).getByText(zh.authorSays)).toBeInTheDocument();
   expect(state.draft.criteria.find((c) => c.id === "rent")!.from_problem).toBe("rent");
 });
 

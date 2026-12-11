@@ -1,7 +1,7 @@
 // One criterion on the model page: its name, its reference values or levels, and one value
 // per candidate. A criterion that came from a problem file also shows what its author wrote
 // and what still waits for the person's confirmation.
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 
 import { api, failureText, type S } from "../api/client";
 import {
@@ -365,6 +365,7 @@ export function CriterionCard(props: {
   const original = props.original ? originalText(props.original, c) : null;
   const rename = (patch: { name?: string; unit?: string }) => update((d) => setCriterionText(d, c.id, patch, original));
   const toast = useToast();
+  const rescaleReq = useRef(0);
   const setCap = (cap_at_good: boolean) =>
     update((d) => ({ ...d, criteria: d.criteria.map((x) => (x.id === c.id ? { ...x, cap_at_good } : x)) }));
 
@@ -379,6 +380,7 @@ export function CriterionCard(props: {
     const weights = draft.criteria.map((x) => [x.id, draft.weights.values[x.id] ?? null] as const);
     if (weights.some(([, w]) => w === null)) return;
     const values = recordOf(weights as (readonly [string, number])[]);
+    const reqId = ++rescaleReq.current;
     try {
       const r = await api.rescale({
         values,
@@ -386,11 +388,13 @@ export function CriterionCard(props: {
         old: { bad: old.bad, good: old.good },
         new: { bad: now.bad, good: now.good },
       });
+      if (reqId !== rescaleReq.current) return;
       const points = recordOf(Object.entries(r.values).map(([k, w]) => [k, w * 100] as const));
       // A conversion, not the person setting weights: `set_by_user` stays as it was.
       update((d) => rescaleWeights(d, points));
       toast(zh.rescaled);
     } catch (e) {
+      if (reqId !== rescaleReq.current) return;
       toast(`${zh.rescaleFailed}：${failureText(e)}`);
     }
   }
@@ -464,6 +468,7 @@ export function CriterionCard(props: {
                 </label>
               ))}
             </div>
+            <div className="row-secondary">{zh.anchorDirectionHint}</div>
             <IssueText issue={issueAt(`criteria.${c.id}.bad`) ?? issueAt(`criteria.${c.id}.good`)} reveal={reveal} />
           </div>
           <SuggestedAnchors c={c} update={update} />

@@ -103,18 +103,18 @@
       "within_stated_range": true
     },
     {
-      "target": "weights.rent",
-      "current": 0.3,
-      "flips_at": 0.419139,
-      "new_leader": "b",
-      "within_stated_range": true
-    },
-    {
       "target": "scores.b.commute",
       "current": 47.5,
       "flips_at": 41.1094,
       "new_leader": "b",
       "within_stated_range": true
+    },
+    {
+      "target": "weights.rent",
+      "current": 0.3,
+      "flips_at": 0.419139,
+      "new_leader": "b",
+      "within_stated_range": false
     },
     {
       "target": "scores.a.commute",

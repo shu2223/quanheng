@@ -23,6 +23,7 @@ from quanheng.server.common import (
     summary_of_decision,
     within_allocation_budget,
     within_budget,
+    within_timing_budget,
 )
 from quanheng.server.registry import load_example
 from quanheng.server.schemas import (
@@ -63,8 +64,19 @@ def health() -> Health:
 @router.post("/solve")
 def solve(body: SolveRequest) -> SolveResponse:
     within_budget(body.model, body.samples)
-    result = solve_choice(body.model, samples=body.samples, seed=body.seed)
-    return SolveResponse(result=result, explanation=explain_sections(body.model, result))
+    unconfirmed = body.model.unconfirmed_inputs()
+    result = solve_choice(
+        body.model,
+        samples=body.samples,
+        seed=body.seed,
+        allow_unconfirmed=body.provisional,
+    )
+    return SolveResponse(
+        result=result,
+        explanation=explain_sections(body.model, result),
+        provisional=bool(body.provisional and unconfirmed),
+        unconfirmed_targets=unconfirmed if body.provisional else [],
+    )
 
 
 @router.post("/whatif")
@@ -77,6 +89,7 @@ def whatif(body: WhatIfRequest) -> WhatIfResponse:
 
 @router.post("/timing/solve")
 def timing_solve(body: TimingSolveRequest) -> TimingSolveResponse:
+    within_timing_budget(body.samples)
     result = solve_timing(body.model, samples=body.samples, seed=body.seed)
     return TimingSolveResponse(
         result=result, explanation=explain_timing_sections(body.model, result)
@@ -85,6 +98,7 @@ def timing_solve(body: TimingSolveRequest) -> TimingSolveResponse:
 
 @router.post("/timing/whatif")
 def timing_whatif(body: TimingWhatIfRequest) -> TimingWhatIfResponse:
+    within_timing_budget(body.samples)
     # Like the choice model's: verdicts and shares only, so the slow analyses are skipped.
     result = compare_timing(
         body.model, body.ops, samples=body.samples, seed=body.seed, analyses=False
@@ -184,7 +198,11 @@ def get_decision(request: Request, decision_id: str) -> Decision:
 
 @router.put("/decisions/{decision_id}")
 def save_decision(request: Request, decision_id: str, body: DraftBody) -> Decision:
-    return decision_view(store_from(request).save(decision_id, body.model))
+    return decision_view(
+        store_from(request).save(
+            decision_id, body.model, expected_updated_at=body.expected_updated_at
+        )
+    )
 
 
 @router.delete("/decisions/{decision_id}", status_code=204)

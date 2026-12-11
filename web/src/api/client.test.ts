@@ -70,7 +70,7 @@ test("an answer that is not the service's says so, and does not claim the servic
     const failure = await api.list().catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(ApiFailure);
     expect((failure as ApiFailure).error.code).toBe("bad_answer");
-    expect(failureText(failure)).toContain(`HTTP ${status}`);
+    expect(failureText(failure)).toContain(`状态码 ${status}`);
     expect(failureText(failure)).not.toContain("连不上");
   }
 });

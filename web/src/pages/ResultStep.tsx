@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { api, ApiFailure, type ChoiceModel, type S } from "../api/client";
-import { issues, toModel, unconfirmed, type Draft } from "../model/draft";
+import {
+  confirmAnchors,
+  confirmOrder,
+  issues,
+  setCell,
+  toModel,
+  unconfirmed,
+  type Draft,
+} from "../model/draft";
 import { fmtNumber, fmtPercent } from "../model/format";
 import type { Step } from "../router";
 import { Loading, NumberField, Section, Segmented } from "../ui";
 import { zh } from "../zh";
-import { waitingText } from "./ModelStep";
+import type { Update } from "./Editor";
 import {
   DistributionHistogram,
   DivergingBars,
@@ -128,24 +136,54 @@ function MarginChart(props: { model: ChoiceModel; result: S["ChoiceResult"]; mar
 
 // ---------- what if ----------
 
-function targets(model: ChoiceModel): { group: string; items: { value: string; label: string }[] }[] {
+function targets(model: ChoiceModel): { group: string; items: { value: string; label: string; unit?: string }[] }[] {
+  const critUnit = (cid: string) => model.criteria.find((c) => c.id === cid)?.unit ?? "";
   return [
     {
       group: zh.targetGroups.scores,
       items: model.options.flatMap((o) =>
-        model.criteria.map((c) => ({ value: `scores.${o.id}.${c.id}`, label: zh.scoreTarget(o.name, c.name) })),
+        model.criteria.map((c) => {
+          const q = model.scores[o.id]?.[c.id];
+          const cur = q?.level
+            ? c.levels?.find((l) => l.id === q.level)?.label ?? ""
+            : q?.value.kind === "exact"
+              ? `${fmtNumber(q.value.value)}${c.unit ? ` ${c.unit}` : ""}`
+              : q?.value.kind === "range"
+                ? `${fmtNumber(q.value.low)}–${fmtNumber(q.value.high)}${c.unit ? ` ${c.unit}` : ""}`
+                : q?.value.kind === "three_point"
+                  ? `${fmtNumber(q.value.mode)}${c.unit ? ` ${c.unit}` : ""}`
+                  : "";
+          const base = zh.scoreTarget(o.name, c.name);
+          return { value: `scores.${o.id}.${c.id}`, label: cur ? `${base}（当前 ${cur}）` : base, unit: c.unit };
+        }),
       ),
     },
     {
       group: zh.targetGroups.weights,
-      items: model.criteria.length > 1 ? model.criteria.map((c) => ({ value: `weights.${c.id}`, label: zh.weightTarget(c.name) })) : [],
+      items:
+        model.criteria.length > 1
+          ? (() => {
+              const totalW = model.criteria.reduce((s, c) => s + (model.weights.values[c.id] ?? 0), 0);
+              return model.criteria.map((c) => {
+                const pct = totalW > 0 ? fmtPercent((model.weights.values[c.id] ?? 0) / totalW) : "";
+                const base = zh.weightTarget(c.name);
+                return { value: `weights.${c.id}`, label: pct ? `${base}（当前 ${pct}）` : base };
+              });
+            })()
+          : [],
     },
     {
       group: zh.targetGroups.constraints,
-      items: (model.constraints ?? []).map((k, i) => ({
-        value: `constraints.${i}.threshold`,
-        label: zh.constraintTarget(model.criteria.find((c) => c.id === k.criterion)?.name ?? k.criterion, k.op === "<=" ? "≤" : "≥"),
-      })),
+      items: (model.constraints ?? []).map((k, i) => {
+        const cname = model.criteria.find((c) => c.id === k.criterion)?.name ?? k.criterion;
+        const unit = critUnit(k.criterion);
+        const cur = `${fmtNumber(k.threshold)}${unit ? ` ${unit}` : ""}`;
+        return {
+          value: `constraints.${i}.threshold`,
+          label: `${zh.constraintTarget(cname, k.op === "<=" ? "≤" : "≥")}（当前 ${cur}）`,
+          unit,
+        };
+      }),
     },
   ].filter((g) => g.items.length > 0);
 }
@@ -258,9 +296,22 @@ function WhatIf(props: {
                     </option>
                   ))}
                 </select>
-              ) : (
-                <NumberField label={zh.whatifValue} value={o.value} onChange={(n) => change(i, { value: n })} />
-              )}
+              ) : (() => {
+                const isWeightShare = o.target.startsWith("weights.") && o.op !== "scale";
+                const itemUnit = groups.flatMap((g) => g.items).find((t) => t.value === o.target)?.unit ?? "";
+                const unitLabel = isWeightShare ? "%" : o.op === "scale" ? "" : itemUnit;
+                return (
+                  <span className="op-value">
+                    <NumberField
+                      label={zh.whatifValue}
+                      value={o.value}
+                      percent={isWeightShare}
+                      onChange={(n) => change(i, { value: n })}
+                    />
+                    {unitLabel && <span className="unit">{unitLabel}</span>}
+                  </span>
+                );
+              })()}
               {ops.length > 1 ? (
                 <button
                   type="button"
@@ -363,26 +414,29 @@ function remember(solved: Solved): Solved {
   return solved;
 }
 
-export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) {
-  const { draft } = props;
+export function ResultStep(props: { draft: Draft; update?: Update; edit: (step: Step) => void }) {
+  const { draft, update } = props;
   const model = useMemo(() => toModel(draft), [draft]);
   const [samples, setSamples] = useState(10_000);
   const [seed, setSeed] = useState(0);
   const [solved, setSolved] = useState<Solved | null>(null);
   const [ops, setOps] = useState<OpDraft[]>([]);
   const pending = unconfirmed(draft);
-  const key = model && pending.length === 0 ? JSON.stringify([model, samples, seed]) : "";
+  const isProvisional = pending.length > 0;
+  const effectiveSamples = isProvisional ? Math.min(samples, 2_000) : samples;
+  const key = model ? JSON.stringify([model, effectiveSamples, seed, isProvisional]) : "";
 
   useEffect(() => {
     if (!key || !model || cache.has(key)) return;
+    const controller = new AbortController();
     let live = true;
-    api.solve(model, samples, seed).then(
+    api.solve(model, effectiveSamples, seed, isProvisional, controller.signal).then(
       (response) => {
         if (!live) return;
         setSolved(remember({ key, response }));
       },
       (e: unknown) => {
-        if (!live) return;
+        if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
         if (e instanceof ApiFailure && e.error.code === "unconfirmed") {
           setSolved({ key, unconfirmed: e.error.targets ?? [], error: e.message });
         } else if (e instanceof ApiFailure) setSolved({ key, error: e.message, issues: e.error.issues ?? [] });
@@ -391,16 +445,17 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
     );
     return () => {
       live = false;
+      controller.abort();
     };
-    // `key` encodes model, samples and seed.
+    // `key` encodes model, samples, seed, and provisional mode.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (!model || pending.length > 0) {
-    const n = pending.length || issues(draft).length;
+  if (!model) {
+    const n = issues(draft).length;
     return (
       <div className="center-state fade-in">
-        <div>{pending.length > 0 ? waitingText(pending) : zh.problemsBlock(n)}</div>
+        <div>{zh.problemsBlock(n)}</div>
         <button type="button" className="btn" onClick={() => props.edit("model")}>
           {zh.editModel}
         </button>
@@ -425,7 +480,49 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
   const opsOrDefault: OpDraft[] =
     ops.length > 0
       ? ops
-      : [{ target: targets(model)[0]?.items[0]?.value ?? "", op: "scale", value: null, level: null }];
+      : [{ target: targets(model)[0]?.items[0]?.value ?? "", op: "set", value: null, level: null }];
+
+  const pendingCriteriaIds = Array.from(
+    new Set(
+      pending
+        .map((p) => {
+          const parts = p.split(".");
+          if (parts[0] === "criteria" && parts[1]) return parts[1];
+          if (parts[0] === "scores" && parts[2]) return parts[2];
+          return null;
+        })
+        .filter((x): x is string => x !== null),
+    ),
+  );
+  const rankScore = (cid: string): number => {
+    let score = 0;
+    const tpIdx = (result.tipping_points ?? []).findIndex(
+      (t) => t.flips_at !== null && (t.target === `weights.${cid}` || t.target.endsWith(`.${cid}`)),
+    );
+    if (tpIdx !== -1) score += 100 - tpIdx;
+    const ivIdx = (result.info_values ?? []).findIndex(
+      (iv) => iv.target === `weights.${cid}` || iv.target.endsWith(`.${cid}`),
+    );
+    if (ivIdx !== -1) score += 50 - ivIdx;
+    return score;
+  };
+  const topPendingCriteria = [...pendingCriteriaIds]
+    .sort((a, b) => rankScore(b) - rankScore(a))
+    .slice(0, 3);
+
+  const confirmCriterion = (cid: string) => {
+    if (!update) return;
+    update((d) => {
+      let next = confirmOrder(confirmAnchors(d, cid), cid);
+      for (const o of next.options) {
+        const cell = next.scores[o.id]?.[cid];
+        if (cell && (cell.source.type === "quoted" || cell.source.type === "llm_inferred") && !cell.confirmed) {
+          next = setCell(next, o.id, cid, { ...cell, confirmed: true });
+        }
+      }
+      return next;
+    });
+  };
 
   const tryLine = (line: S["Line"]) => {
     const t = (result.tipping_points ?? []).find((p) => p.target === line.target);
@@ -433,12 +530,15 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
       // A cell that holds a level is tried at the level the engine named; a number, just past
       // the value where the verdict turns.
       if (t.level) setOps([{ target: t.target, op: "set", value: null, level: t.level }]);
-      else setOps([{ target: t.target, op: "set", value: pastTippingPoint(t.flips_at, t.current), level: null }]);
+      else {
+        const bounds = t.target.startsWith("weights.") ? ([0, 1] as const) : undefined;
+        setOps([{ target: t.target, op: "set", value: pastTippingPoint(t.flips_at, t.current, bounds), level: null }]);
+      }
     } else if (line.target?.startsWith("constraints.")) {
       const index = Number(line.target.split(".")[1]);
       const gap = result.constraint_gaps.find((g) => g.index === index);
       const k = model.constraints?.[index];
-      if (k && gap) {
+      if (k && gap && gap.gap > 0) {
         const value = k.op === "<=" ? k.threshold + gap.gap : k.threshold - gap.gap;
         setOps([{ target: line.target, op: "set", value: Number(value.toPrecision(4)), level: null }]);
       }
@@ -448,8 +548,51 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
 
   return (
     <>
+      {isProvisional && (
+        <div className="banner banner-provisional" role="status">
+          <div>
+            <strong>{zh.provisionalTitle(pending.length)}</strong>
+            <div className="row-gap">{zh.provisionalBody}</div>
+            {update && topPendingCriteria.length > 0 && (
+              <ul className="plain-list provisional-list">
+                {topPendingCriteria.map((cid) => {
+                  const cname = model.criteria.find((c) => c.id === cid)?.name ?? cid;
+                  return (
+                    <li key={cid} className="provisional-item">
+                      <span>{cname}</span>
+                      <button
+                        type="button"
+                        className="btn btn-tinted btn-small"
+                        onClick={() => confirmCriterion(cid)}
+                      >
+                        {zh.provisionalConfirmBtn}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="btn-row row-gap">
+              <button type="button" className="btn btn-plain btn-small" onClick={() => props.edit("model")}>
+                {zh.provisionalReviewAll}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <VerdictCard model={model} result={result} e={e} />
-      {e.gaps && <SentenceLines section={e.gaps} onTry={tryLine} canTry={(l) => !!l.target} />}
+      {e.gaps && (
+        <SentenceLines
+          section={e.gaps}
+          onTry={tryLine}
+          canTry={(l) => {
+            if (!l.target?.startsWith("constraints.")) return !!l.target;
+            const idx = Number(l.target.split(".")[1]);
+            const gap = result.constraint_gaps.find((g) => g.index === idx);
+            return !!gap && gap.gap > 0;
+          }}
+        />
+      )}
       {e.why && <Contributions model={model} result={result} why={e.why} />}
       {e.tipping && (
         <SentenceLines
@@ -522,10 +665,12 @@ export function ResultStep(props: { draft: Draft; edit: (step: Step) => void }) 
                 }}
               />
             </div>
+            <p className="meta" style={{ padding: "0.5rem 1rem" }}>
+              {e.meta}
+            </p>
           </details>
         </div>
       </Section>
-      <p className="meta">{e.meta}</p>
     </>
   );
 }

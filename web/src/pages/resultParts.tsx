@@ -9,10 +9,17 @@ import { Section, useFocusOnArrival } from "../ui";
 import { zh } from "../zh";
 
 /** A what-if value just past a tipping point, so that trying it actually flips the leader. */
-export function pastTippingPoint(flipsAt: number, current: number): number {
+export function pastTippingPoint(
+  flipsAt: number,
+  current: number,
+  bounds?: readonly [number, number],
+): number {
+  const clamp = (x: number) => (bounds ? Math.min(bounds[1], Math.max(bounds[0], x)) : x);
   const step = Math.abs(flipsAt - current) * 0.02 || Math.abs(flipsAt) * 0.01 || 0.01;
-  const v = flipsAt + (flipsAt < current ? -step : step);
-  return Number(v.toPrecision(4));
+  const raw = clamp(flipsAt < current ? flipsAt - step : flipsAt + step);
+  const rounded = bounds && (raw === bounds[0] || raw === bounds[1]) ? raw : clamp(Number(raw.toPrecision(4)));
+  const crossed = flipsAt < current ? rounded < flipsAt : rounded > flipsAt;
+  return crossed ? rounded : raw;
 }
 
 // ---------- verdict ----------

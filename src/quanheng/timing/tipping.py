@@ -61,7 +61,7 @@ def search_range(model: TimingModel, target: str) -> tuple[float, float]:
         return floor, two_m
     if target in ("rise.size", "plan_change.loss") and model.is_relative(target):
         ratio = two_m / price_low if price_low > 0 else MAX_NUMBER
-        return 0.0, min(MAX_NUMBER, max(1.0, ratio))
+        return 0.0, min(MAX_NUMBER, max(1.0, ratio, _upper(model, target)))
     return 0.0, two_m
 
 
@@ -161,21 +161,26 @@ def _find(
     usable = (middles > ends[:-1]) & (middles < ends[1:])
 
     # The cells, in order: a point, the stretch after it, the next point, ...
-    rep: list[float] = []
-    left: list[float] = []
-    right: list[float] = []
-    for i, point in enumerate(ends):
-        rep.append(float(point))
-        left.append(float(point))
-        right.append(float(point))
-        if i < len(middles) and usable[i]:
-            rep.append(float(middles[i]))
-            left.append(float(ends[i]))
-            right.append(float(ends[i + 1]))
-    rep_a = np.array(rep)
+    n_cells = 2 * len(ends) - 1
+    rep_all = np.empty(n_cells, dtype=np.float64)
+    left_all = np.empty(n_cells, dtype=np.float64)
+    right_all = np.empty(n_cells, dtype=np.float64)
+    keep = np.zeros(n_cells, dtype=np.bool_)
+    rep_all[0::2] = ends
+    left_all[0::2] = ends
+    right_all[0::2] = ends
+    keep[0::2] = True
+    if len(middles):
+        rep_all[1::2] = middles
+        left_all[1::2] = ends[:-1]
+        right_all[1::2] = ends[1:]
+        keep[1::2] = usable
+    rep_a = rep_all[keep]
+    left = left_all[keep]
+    right = right_all[keep]
     state = flips(rep_a)
 
-    here = float(flips(np.array([current]))[0])
+    here = bool(flips(np.array([current]))[0])
     if here:
         return current, None
 
@@ -183,19 +188,19 @@ def _find(
     above = np.nonzero((rep_a > current) & state)[0]
     if above.size:
         i = int(above[0])
-        begins = max(left[i], current)
+        begins = max(float(left[i]), current)
         j = i
-        while j < len(rep) and state[j]:
+        while j < len(rep_a) and state[j]:
             j += 1
-        candidates.append((begins - current, begins, None if j == len(rep) else left[j]))
+        candidates.append((begins - current, begins, None if j == len(rep_a) else float(left[j])))
     below = np.nonzero((rep_a < current) & state)[0]
     if below.size:
         i = int(below[-1])
-        begins = min(right[i], current)
+        begins = min(float(right[i]), current)
         j = i
         while j >= 0 and state[j]:
             j -= 1
-        candidates.append((current - begins, begins, None if j < 0 else right[j]))
+        candidates.append((current - begins, begins, None if j < 0 else float(right[j])))
     if not candidates:
         return None
     candidates.sort(key=lambda c: (c[0], c[1]))  # the nearer; equally near, the smaller value

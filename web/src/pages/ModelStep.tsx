@@ -6,7 +6,6 @@ import {
   addOption,
   issues as findIssues,
   removeOption,
-  setCell,
   unconfirmed,
   type Draft,
 } from "../model/draft";
@@ -194,30 +193,11 @@ export function ModelStep(props: {
   const issueAt = issueFinder(draft);
   const problems = issueAt.all;
   const pending = unconfirmed(draft);
-  // Cells whose value passed through an LLM. What a problem file suggested (reference values,
-  // orders of levels) is confirmed on its criterion's card, never in bulk.
-  const cells = pending.filter((path) => path.startsWith("scores."));
-  const quoted = cells.filter((path) => {
-    const [, o, c] = path.split(".");
-    return draft.scores[o!]![c!]!.source.type === "quoted";
-  });
-  const inferred = cells.length - quoted.length;
   const sources = sourcesOf(problem);
 
   function showProblems() {
     setReveal(true);
     if (problems[0]) scrollTo(problems[0].path);
-  }
-
-  function confirmAllQuoted() {
-    update((d) => {
-      let next = d;
-      for (const path of quoted) {
-        const [, o, c] = path.split(".");
-        next = setCell(next, o!, c!, { ...next.scores[o!]![c!]!, confirmed: true });
-      }
-      return next;
-    });
   }
 
   return (
@@ -244,19 +224,6 @@ export function ModelStep(props: {
               {zh.viewProblem}
             </button>
           )}
-        </div>
-      )}
-      {quoted.length > 0 && (
-        <div className="banner" role="status">
-          <span>{zh.quotedBanner(quoted.length)}</span>
-          <button type="button" className="btn btn-tinted" onClick={confirmAllQuoted}>
-            {zh.confirmAllQuoted}
-          </button>
-        </div>
-      )}
-      {inferred > 0 && (
-        <div className="banner" role="status">
-          {zh.inferredBanner(inferred)}
         </div>
       )}
 

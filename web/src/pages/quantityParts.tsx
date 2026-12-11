@@ -106,7 +106,7 @@ export function QuantityField<Q extends EditableQuantity>(props: {
 /** Where a number came from, and the button that confirms it when it still waits for that. */
 export function Provenance(props: { q: EditableQuantity; onConfirm: () => void }) {
   const s = props.q.source;
-  if (s.type === "user_input") return null;
+  if (s.type === "user_input" || s.type === "imported") return null;
   const needs = (s.type === "quoted" || s.type === "llm_inferred") && !props.q.confirmed;
   return (
     <div className="provenance">
@@ -128,7 +128,6 @@ export function Provenance(props: { q: EditableQuantity; onConfirm: () => void }
           </>
         )}
         {s.type === "llm_inferred" && `${zh.reasonLabel}：${s.reason}`}
-        {s.type === "imported" && `${s.file} · ${s.location}`}
       </div>
     </div>
   );

@@ -96,11 +96,6 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
   const problems = timingIssues(draft);
   const issueAt = (path: string) => problems.find((p) => p.path === path);
   const shares = outcomeShares(draft);
-  const quoted = pending.filter((t) => {
-    const q = timingQuantityAt(draft, t);
-    return q?.source.type === "quoted";
-  });
-  const inferred = pending.length - quoted.length;
 
   function toggle(event: Event, on: boolean) {
     if (!on) {
@@ -125,10 +120,6 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
       const p = d[event];
       return p === null ? d : { ...d, [event]: withMode(p, mode === "ratio", restored) };
     });
-  }
-
-  function confirmAllQuoted() {
-    update((d) => quoted.reduce((next, target) => withTimingQuantity(next, target, (q) => ({ ...q, confirmed: true })), d));
   }
 
   function showProblems() {
@@ -211,20 +202,6 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
   return (
     <div className="fade-in">
       <PageTitle tab={null}>{draft.title.trim() || zh.untitled}</PageTitle>
-
-      {quoted.length > 0 && (
-        <div className="banner" role="status">
-          <span>{T.quotedBanner(quoted.length)}</span>
-          <button type="button" className="btn btn-tinted" onClick={confirmAllQuoted}>
-            {zh.confirmAllQuoted}
-          </button>
-        </div>
-      )}
-      {inferred > 0 && (
-        <div className="banner" role="status">
-          {T.inferredBanner(inferred)}
-        </div>
-      )}
 
       <Section title={zh.basics}>
         <div className="group" data-path="title">

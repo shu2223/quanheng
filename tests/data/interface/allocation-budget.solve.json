@@ -164,24 +164,6 @@
         "search_high": 10.0
       },
       {
-        "target": "weights.fun",
-        "current": 0.3,
-        "flips_at": 0.205002,
-        "new_leader": "a",
-        "within_stated_range": true,
-        "search_low": 0.0,
-        "search_high": 1.0
-      },
-      {
-        "target": "weights.food",
-        "current": 0.45,
-        "flips_at": 0.320813,
-        "new_leader": "a",
-        "within_stated_range": true,
-        "search_low": 0.0,
-        "search_high": 1.0
-      },
-      {
         "target": "options.a.amounts.rent",
         "current": 100000.0,
         "flips_at": 95522.6,
@@ -209,6 +191,15 @@
         "search_high": 10.0
       },
       {
+        "target": "weights.fun",
+        "current": 0.3,
+        "flips_at": 0.205002,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 1.0
+      },
+      {
         "target": "total",
         "current": 200000.0,
         "flips_at": 223072.0,
@@ -216,6 +207,15 @@
         "within_stated_range": false,
         "search_low": 90000.0,
         "search_high": 310000.0
+      },
+      {
+        "target": "weights.food",
+        "current": 0.45,
+        "flips_at": 0.320813,
+        "new_leader": "a",
+        "within_stated_range": false,
+        "search_low": 0.0,
+        "search_high": 1.0
       },
       {
         "target": "categories.food.half",
@@ -476,16 +476,16 @@
           "target": "options.a.value"
         },
         {
-          "text": "“娱乐”的权重低于 0.205（你填的是 0.3）",
-          "target": "weights.fun"
-        },
-        {
-          "text": "“伙食”的权重低于 0.3208（你填的是 0.45）",
-          "target": "weights.food"
-        },
-        {
           "text": "公寓 A 的“房租”低于 95,523 日元/月（你填的是 100,000 日元/月）",
           "target": "options.a.amounts.rent"
+        },
+        {
+          "text": "公寓 B 的“房租”高于 85,245 日元/月（你填的是 80,000 日元/月）",
+          "target": "options.b.amounts.rent"
+        },
+        {
+          "text": "公寓 B 本身的分数低于 4.061 分（你填的是 5 分）",
+          "target": "options.b.value"
         }
       ],
       "notes": [

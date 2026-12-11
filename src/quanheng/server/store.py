@@ -25,7 +25,7 @@ from quanheng.files import (
 )
 
 MAX_BYTES = 1_000_000
-_ID = re.compile(r"^[a-z0-9]{12}$")
+_ID = re.compile(r"[a-z0-9]{12}")
 # A lone surrogate gets into JSON text only as an escape: "\ud800" to "\udfff".
 _ESCAPED_SURROGATE = re.compile(r"\\u[dD][89a-fA-F]")
 _SURROGATE = re.compile("[\U0000d800-\U0000dfff]")
@@ -59,6 +59,10 @@ class Unencodable(Exception):
 
 class Unreadable(Exception):
     """The decision file is there, but its text is mis-encoded, so it cannot be opened."""
+
+
+class Conflict(Exception):
+    """The decision was updated elsewhere since it was opened."""
 
 
 @dataclass(frozen=True)
@@ -117,7 +121,7 @@ class DecisionStore:
         self._lock = threading.RLock()
 
     def _path(self, decision_id: str) -> Path:
-        if not _ID.match(decision_id):
+        if not _ID.fullmatch(decision_id):
             raise NotFound
         return self.dir / f"{decision_id}.json"
 
@@ -159,7 +163,7 @@ class DecisionStore:
         items: list[Stored] = []
         with self._lock:
             for path in self.dir.glob("*.json"):
-                if not _ID.match(path.stem):
+                if not _ID.fullmatch(path.stem):
                     continue
                 try:
                     items.append(self._read(path))
@@ -185,11 +189,21 @@ class DecisionStore:
                     break
             return self.get(decision_id)
 
-    def save(self, decision_id: str, model: dict[str, Any]) -> Stored:
+    def save(
+        self,
+        decision_id: str,
+        model: dict[str, Any],
+        *,
+        expected_updated_at: str | None = None,
+    ) -> Stored:
         path = self._path(decision_id)
         with self._lock:
             if path.is_symlink() or not path.is_file():
                 raise NotFound
+            if expected_updated_at is not None:
+                current = self._read(path)
+                if current.updated_at != expected_updated_at:
+                    raise Conflict
             write_atomic(path, _encode(model))
             return self.get(decision_id)
 

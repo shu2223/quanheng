@@ -63,3 +63,19 @@ test("setting all weights to zero shows an inline error banner and hides the edi
   expect(screen.getByRole("button", { name: "计算" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "修改模型" })).not.toBeInTheDocument();
 });
+
+test("normalized 0..1 weights render as 0..100 direct sliders instead of zero", () => {
+  const d = normalize(rooms);
+  const cids = d.criteria.map((c) => c.id);
+  const normalized = {
+    ...d,
+    weights: {
+      ...d.weights,
+      pairwise: null,
+      values: Object.fromEntries(cids.map((id, i) => [id, i === 0 ? 0.4 : i === 1 ? 0.35 : 0.25 / Math.max(1, cids.length - 2)])),
+    },
+  };
+  render(<Harness initial={normalized} onDraft={() => {}} />);
+  const firstSlider = screen.getByRole("slider", { name: d.criteria[0]!.name }) as HTMLInputElement;
+  expect(firstSlider.value).toBe("40");
+});

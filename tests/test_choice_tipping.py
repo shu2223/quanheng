@@ -128,6 +128,17 @@ def test_pinning_into_nothing_feasible_is_a_flip():
     assert leader_with_pinned(m, draws, "scores.a.rent", 84000) == "a"
 
 
+def test_simplex_weight_bounds_reflect_renormalization():
+    from quanheng.choice.tipping import _simplex_weight_bounds
+
+    lo_60, hi_60 = _simplex_weight_bounds(0.60, 0.5)
+    assert hi_60 == pytest.approx(0.8031, abs=0.001)
+    assert lo_60 == pytest.approx(0.3556, abs=0.001)
+    lo_85, hi_85 = _simplex_weight_bounds(0.85, 0.25)
+    assert lo_85 == pytest.approx(0.7749, abs=0.001)
+    assert hi_85 == pytest.approx(0.9033, abs=0.001)
+
+
 def _outside_anchors_model(**extra):
     return ChoiceModel.model_validate(
         {

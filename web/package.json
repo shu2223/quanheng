@@ -1,7 +1,7 @@
 {
   "name": "quanheng-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "权衡的浏览器界面",
   "license": "MIT",
   "type": "module",

@@ -114,3 +114,49 @@ def test_zero_cost_by_option_has_positive_tipping_search_range() -> None:
     tp = next(p for p in res.tipping_points if p.target == "options.a.amounts.rent")
     assert tp.search_high > 0
     assert tp.flips_at is not None and tp.new_leader == "b"
+
+
+def test_allocation_weight_tipping_uses_simplex_bounds():
+    from quanheng.allocation.evaluate import draw_inputs
+    from quanheng.allocation.model import AllocationModel
+    from quanheng.allocation.tipping import _targets
+
+    m = AllocationModel.model_validate(
+        {
+            "kind": "allocation",
+            "schema_version": 1,
+            "title": "t",
+            "total": 100,
+            "categories": [
+                {
+                    "kind": "flexible",
+                    "id": "f1",
+                    "name": "F1",
+                    "lower": 0,
+                    "upper": 100,
+                    "half": 30,
+                },
+                {
+                    "kind": "flexible",
+                    "id": "f2",
+                    "name": "F2",
+                    "lower": 0,
+                    "upper": 100,
+                    "half": 30,
+                },
+                {"kind": "by_option", "id": "cost", "name": "Cost"},
+            ],
+            "choice": {
+                "id": "ch",
+                "name": "Ch",
+                "options": [
+                    {"id": "a", "name": "A", "amounts": {"cost": 10}, "value": 8},
+                    {"id": "b", "name": "B", "amounts": {"cost": 20}, "value": 5},
+                ],
+            },
+            "weights": {"values": {"f1": 0.2, "f2": 0.2, "ch": 0.6}, "certainty": "low"},
+        }
+    )
+    draws = draw_inputs(m, 100, 0)
+    by_name = {t.name: t for t in _targets(m, draws)}
+    assert by_name["weights.ch"].stated[1] == pytest.approx(0.8031, abs=0.001)

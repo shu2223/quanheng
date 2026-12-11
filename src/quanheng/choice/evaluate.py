@@ -69,9 +69,11 @@ def check_scale(model: ChoiceModel) -> None:
         raise ScaleError(targets, messages)
 
 
-def draw(model: ChoiceModel, samples: int, seed: int) -> Draws:
+def draw(
+    model: ChoiceModel, samples: int, seed: int, *, allow_unconfirmed: bool = False
+) -> Draws:
     unconfirmed = model.unconfirmed_inputs()
-    if unconfirmed:
+    if unconfirmed and not allow_unconfirmed:
         raise UnconfirmedInputError(unconfirmed)
     check_scale(model)
     if not MIN_SAMPLES <= samples <= MAX_SAMPLES:
