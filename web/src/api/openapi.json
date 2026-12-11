@@ -2875,24 +2875,83 @@
         "title": "Line",
         "type": "object"
       },
-      "LlmInferred": {
+      "ListingsMarketPack": {
         "additionalProperties": false,
         "properties": {
-          "reason": {
-            "title": "Reason",
+          "collected_at": {
+            "title": "Collected At",
             "type": "string"
           },
-          "type": {
-            "const": "llm_inferred",
-            "default": "llm_inferred",
-            "title": "Type",
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/MarketCriterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
             "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "market",
+            "default": "market",
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "const": "zh-CN",
+            "default": "zh-CN",
+            "title": "Language",
+            "type": "string"
+          },
+          "mode": {
+            "const": "listings",
+            "default": "listings",
+            "title": "Mode",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/MarketListingRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "source_note": {
+            "default": "",
+            "title": "Source Note",
+            "type": "string"
+          },
+          "spec": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Spec",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
-          "reason"
+          "id",
+          "version",
+          "title",
+          "collected_at",
+          "criteria",
+          "records"
         ],
-        "title": "LlmInferred",
+        "title": "ListingsMarketPack",
         "type": "object"
       },
       "Margin": {
@@ -2938,6 +2997,988 @@
           "counts"
         ],
         "title": "Margin",
+        "type": "object"
+      },
+      "MarketCheck": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/MarketFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "total_findings": {
+            "title": "Total Findings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "findings",
+          "total_findings",
+          "summary",
+          "text"
+        ],
+        "title": "MarketCheck",
+        "type": "object"
+      },
+      "MarketChoiceCreateRequest": {
+        "properties": {
+          "carry_constraints": {
+            "default": true,
+            "title": "Carry Constraints",
+            "type": "boolean"
+          },
+          "exclude_outliers": {
+            "default": true,
+            "title": "Exclude Outliers",
+            "type": "boolean"
+          },
+          "excluded_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Ids"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/MarketFilter"
+            },
+            "title": "Filters",
+            "type": "array"
+          },
+          "selected_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Ids",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "selected_ids"
+        ],
+        "title": "MarketChoiceCreateRequest",
+        "type": "object"
+      },
+      "MarketCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "lower_better",
+              "higher_better"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction"
+        ],
+        "title": "MarketCriterion",
+        "type": "object"
+      },
+      "MarketCriterionStats": {
+        "additionalProperties": false,
+        "properties": {
+          "bad": {
+            "title": "Bad",
+            "type": "number"
+          },
+          "direction": {
+            "enum": [
+              "lower_better",
+              "higher_better"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "flat": {
+            "title": "Flat",
+            "type": "boolean"
+          },
+          "good": {
+            "title": "Good",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "missing_count": {
+            "title": "Missing Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "p10": {
+            "title": "P10",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "p90": {
+            "title": "P90",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "valid_count": {
+            "title": "Valid Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "direction",
+          "valid_count",
+          "missing_count",
+          "min",
+          "p10",
+          "p50",
+          "p90",
+          "max",
+          "bad",
+          "good",
+          "flat"
+        ],
+        "title": "MarketCriterionStats",
+        "type": "object"
+      },
+      "MarketDetail": {
+        "properties": {
+          "listings_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketListingsPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingsMarketPack"
+              },
+              {
+                "$ref": "#/components/schemas/PriceSeriesMarketPack"
+              }
+            ],
+            "title": "Pack"
+          },
+          "price_series_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketPriceSeriesPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MarketSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "pack"
+        ],
+        "title": "MarketDetail",
+        "type": "object"
+      },
+      "MarketDistilledEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "probability": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "probability"
+        ],
+        "title": "MarketDistilledEvent",
+        "type": "object"
+      },
+      "MarketFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "title": "Criterion",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "<=",
+              ">="
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "criterion",
+          "op",
+          "threshold"
+        ],
+        "title": "MarketFilter",
+        "type": "object"
+      },
+      "MarketFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "loc": {
+            "title": "Loc",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "severity",
+          "loc",
+          "message",
+          "fix"
+        ],
+        "title": "MarketFinding",
+        "type": "object"
+      },
+      "MarketImported": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "boolean"
+          },
+          "market": {
+            "$ref": "#/components/schemas/MarketSummary"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/MarketFinding"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "market",
+          "already",
+          "warnings"
+        ],
+        "title": "MarketImported",
+        "type": "object"
+      },
+      "MarketListingRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "values"
+        ],
+        "title": "MarketListingRecord",
+        "type": "object"
+      },
+      "MarketListingRow": {
+        "additionalProperties": false,
+        "properties": {
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_outlier": {
+            "title": "Is Outlier",
+            "type": "boolean"
+          },
+          "matches_filters": {
+            "title": "Matches Filters",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "outlier_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outlier Reasons",
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "note",
+          "values",
+          "is_outlier",
+          "outlier_reasons",
+          "excluded",
+          "matches_filters"
+        ],
+        "title": "MarketListingRow",
+        "type": "object"
+      },
+      "MarketListingsPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "active_count": {
+            "title": "Active Count",
+            "type": "integer"
+          },
+          "matched_count": {
+            "title": "Matched Count",
+            "type": "integer"
+          },
+          "outlier_count": {
+            "title": "Outlier Count",
+            "type": "integer"
+          },
+          "outliers": {
+            "items": {
+              "$ref": "#/components/schemas/MarketOutlierFlag"
+            },
+            "title": "Outliers",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MarketListingRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/MarketCriterionStats"
+            },
+            "title": "Stats",
+            "type": "array"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_count",
+          "active_count",
+          "matched_count",
+          "outlier_count",
+          "outliers",
+          "stats",
+          "rows",
+          "warnings"
+        ],
+        "title": "MarketListingsPreview",
+        "type": "object"
+      },
+      "MarketListingsPreviewRequest": {
+        "properties": {
+          "exclude_outliers": {
+            "default": true,
+            "title": "Exclude Outliers",
+            "type": "boolean"
+          },
+          "excluded_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Ids"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/MarketFilter"
+            },
+            "title": "Filters",
+            "type": "array"
+          }
+        },
+        "title": "MarketListingsPreviewRequest",
+        "type": "object"
+      },
+      "MarketOutlierFlag": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "label",
+          "reasons"
+        ],
+        "title": "MarketOutlierFlag",
+        "type": "object"
+      },
+      "MarketPricePoint": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "group": {
+            "default": "",
+            "title": "Group",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "observed_at"
+        ],
+        "title": "MarketPricePoint",
+        "type": "object"
+      },
+      "MarketPricePointRow": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "is_outlier": {
+            "title": "Is Outlier",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "outlier_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outlier Reasons",
+            "type": "array"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "index",
+          "observed_at",
+          "group",
+          "price",
+          "available",
+          "note",
+          "is_outlier",
+          "outlier_reasons",
+          "excluded"
+        ],
+        "title": "MarketPricePointRow",
+        "type": "object"
+      },
+      "MarketPriceSeriesPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "active_count": {
+            "title": "Active Count",
+            "type": "integer"
+          },
+          "available_count": {
+            "title": "Available Count",
+            "type": "integer"
+          },
+          "date_end": {
+            "title": "Date End",
+            "type": "string"
+          },
+          "date_start": {
+            "title": "Date Start",
+            "type": "string"
+          },
+          "drop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketDistilledEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat_count": {
+            "title": "Flat Count",
+            "type": "integer"
+          },
+          "latest_price": {
+            "title": "Latest Price",
+            "type": "number"
+          },
+          "max_price": {
+            "title": "Max Price",
+            "type": "number"
+          },
+          "median_price": {
+            "title": "Median Price",
+            "type": "number"
+          },
+          "min_price": {
+            "title": "Min Price",
+            "type": "number"
+          },
+          "outlier_count": {
+            "title": "Outlier Count",
+            "type": "integer"
+          },
+          "outliers": {
+            "items": {
+              "$ref": "#/components/schemas/MarketOutlierFlag"
+            },
+            "title": "Outliers",
+            "type": "array"
+          },
+          "rise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketDistilledEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MarketPricePointRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          },
+          "transition_count": {
+            "title": "Transition Count",
+            "type": "integer"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketDistilledEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable_count": {
+            "title": "Unavailable Count",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_count",
+          "active_count",
+          "available_count",
+          "unavailable_count",
+          "outlier_count",
+          "transition_count",
+          "date_start",
+          "date_end",
+          "latest_price",
+          "min_price",
+          "median_price",
+          "max_price",
+          "drop",
+          "rise",
+          "unavailable",
+          "flat_count",
+          "outliers",
+          "rows",
+          "warnings"
+        ],
+        "title": "MarketPriceSeriesPreview",
+        "type": "object"
+      },
+      "MarketPriceSeriesPreviewRequest": {
+        "properties": {
+          "exclude_outliers": {
+            "default": true,
+            "title": "Exclude Outliers",
+            "type": "boolean"
+          },
+          "excluded_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Indices"
+          }
+        },
+        "title": "MarketPriceSeriesPreviewRequest",
+        "type": "object"
+      },
+      "MarketSummary": {
+        "properties": {
+          "collected_at": {
+            "title": "Collected At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "imported_at": {
+            "title": "Imported At",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "listings",
+              "price_series"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "source_note": {
+            "title": "Source Note",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/MarketFinding"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hash",
+          "id",
+          "version",
+          "mode",
+          "title",
+          "description",
+          "collected_at",
+          "source_note",
+          "record_count",
+          "imported_at",
+          "warnings"
+        ],
+        "title": "MarketSummary",
+        "type": "object"
+      },
+      "MarketTimingCreateRequest": {
+        "properties": {
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price"
+          },
+          "exclude_outliers": {
+            "default": true,
+            "title": "Exclude Outliers",
+            "type": "boolean"
+          },
+          "excluded_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Indices"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "wait_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Name"
+          }
+        },
+        "title": "MarketTimingCreateRequest",
         "type": "object"
       },
       "Meta": {
@@ -3480,6 +4521,98 @@
           "size"
         ],
         "title": "PriceChange",
+        "type": "object"
+      },
+      "PriceSeriesMarketPack": {
+        "additionalProperties": false,
+        "properties": {
+          "collected_at": {
+            "title": "Collected At",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "kind": {
+            "const": "market",
+            "default": "market",
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "const": "zh-CN",
+            "default": "zh-CN",
+            "title": "Language",
+            "type": "string"
+          },
+          "mode": {
+            "const": "price_series",
+            "default": "price_series",
+            "title": "Mode",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MarketPricePoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "source_note": {
+            "default": "",
+            "title": "Source Note",
+            "type": "string"
+          },
+          "spec": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Spec",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "title",
+          "collected_at",
+          "item",
+          "series"
+        ],
+        "title": "PriceSeriesMarketPack",
         "type": "object"
       },
       "ProblemAnchor": {
@@ -4239,8 +5372,6 @@
             "discriminator": {
               "mapping": {
                 "imported": "#/components/schemas/Imported",
-                "llm_inferred": "#/components/schemas/LlmInferred",
-                "quoted": "#/components/schemas/Quoted",
                 "user_input": "#/components/schemas/UserInput"
               },
               "propertyName": "type"
@@ -4250,13 +5381,7 @@
                 "$ref": "#/components/schemas/UserInput"
               },
               {
-                "$ref": "#/components/schemas/Quoted"
-              },
-              {
                 "$ref": "#/components/schemas/Imported"
-              },
-              {
-                "$ref": "#/components/schemas/LlmInferred"
               }
             ],
             "title": "Source"
@@ -4328,27 +5453,6 @@
           "accessed"
         ],
         "title": "QuoteSource",
-        "type": "object"
-      },
-      "Quoted": {
-        "additionalProperties": false,
-        "properties": {
-          "quote": {
-            "minLength": 1,
-            "title": "Quote",
-            "type": "string"
-          },
-          "type": {
-            "const": "quoted",
-            "default": "quoted",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "quote"
-        ],
-        "title": "Quoted",
         "type": "object"
       },
       "Range": {
@@ -6960,6 +8064,903 @@
           }
         },
         "summary": "Kit"
+      }
+    },
+    "/api/market-kit": {
+      "get": {
+        "operationId": "market_kit_api_market_kit_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Market Kit"
+      }
+    },
+    "/api/markets": {
+      "get": {
+        "operationId": "list_markets_api_markets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarketSummary"
+                  },
+                  "title": "Response List Markets Api Markets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Markets"
+      },
+      "post": {
+        "operationId": "import_market_api_markets_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketImported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Import Market"
+      }
+    },
+    "/api/markets/check": {
+      "post": {
+        "operationId": "check_market_api_markets_check_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Check Market"
+      }
+    },
+    "/api/markets/{market_hash}": {
+      "delete": {
+        "operationId": "delete_market_api_markets__market_hash__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_hash",
+            "required": true,
+            "schema": {
+              "title": "Market Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Delete Market"
+      },
+      "get": {
+        "operationId": "get_market_api_markets__market_hash__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_hash",
+            "required": true,
+            "schema": {
+              "title": "Market Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Market"
+      }
+    },
+    "/api/markets/{market_hash}/decisions/choice": {
+      "post": {
+        "operationId": "create_choice_from_market_api_markets__market_hash__decisions_choice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_hash",
+            "required": true,
+            "schema": {
+              "title": "Market Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketChoiceCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Choice From Market"
+      }
+    },
+    "/api/markets/{market_hash}/decisions/timing": {
+      "post": {
+        "operationId": "create_timing_from_market_api_markets__market_hash__decisions_timing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_hash",
+            "required": true,
+            "schema": {
+              "title": "Market Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketTimingCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Timing From Market"
+      }
+    },
+    "/api/markets/{market_hash}/preview/listings": {
+      "post": {
+        "operationId": "preview_market_listings_api_markets__market_hash__preview_listings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_hash",
+            "required": true,
+            "schema": {
+              "title": "Market Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketListingsPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketListingsPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Preview Market Listings"
+      }
+    },
+    "/api/markets/{market_hash}/preview/price-series": {
+      "post": {
+        "operationId": "preview_market_price_series_api_markets__market_hash__preview_price_series_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_hash",
+            "required": true,
+            "schema": {
+              "title": "Market Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketPriceSeriesPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketPriceSeriesPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Preview Market Price Series"
       }
     },
     "/api/problems": {

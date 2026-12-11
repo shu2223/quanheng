@@ -180,7 +180,7 @@ export function tooNew(raw: unknown): number | null {
 
 // ---------- files this interface does not open ----------
 
-const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred"];
+const SOURCE_TYPES: readonly unknown[] = ["user_input", "imported"];
 const LATER_CRITERION_FIELDS = ["from_problem", "anchors", "levels", "level_order"] as const;
 
 function present(x: unknown): boolean {
@@ -309,12 +309,8 @@ function readValue(x: unknown): DraftValue {
 }
 
 function readSource(x: unknown): Source {
-  if (isRecord(x)) {
-    if (x.type === "quoted") return { type: "quoted", quote: str(x.quote) };
-    if (x.type === "llm_inferred") return { type: "llm_inferred", reason: str(x.reason) };
-    if (x.type === "imported") {
-      return { type: "imported", file: str(x.file), location: str(x.location) };
-    }
+  if (isRecord(x) && x.type === "imported") {
+    return { type: "imported", file: str(x.file), location: str(x.location) };
   }
   return { type: "user_input" };
 }
@@ -576,7 +572,7 @@ export function orderWaiting(c: DraftCriterion): boolean {
 /**
  * Everything the engine will refuse to compute with until the person has confirmed it, in the
  * engine's order: per criterion its reference values or its order of levels, then the cells
- * whose value passed through an LLM.
+ * whose value was imported from an external file.
  */
 export function unconfirmed(d: Draft): string[] {
   const out: string[] = [];
@@ -590,7 +586,7 @@ export function unconfirmed(d: Draft): string[] {
   for (const o of d.options) {
     for (const c of d.criteria) {
       const q = d.scores[o.id]![c.id]!;
-      if ((q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed) {
+      if (q.source.type === "imported" && !q.confirmed) {
         out.push(`scores.${o.id}.${c.id}`);
       }
     }

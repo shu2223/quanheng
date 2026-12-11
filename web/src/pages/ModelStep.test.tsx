@@ -25,13 +25,16 @@ function Harness(props: { initial: Draft; onDraft?: (d: Draft) => void }) {
   );
 }
 
-test("quoted values from a file wait for individual confirmation", async () => {
-  const quoted = { value: { kind: "exact", value: 78000 }, source: { type: "quoted", quote: "房租 7.8 万" } };
-  const d = normalize({ ...example, scores: { ...example.scores, a: { ...example.scores.a, rent: quoted } } });
+test("imported values from a file wait for individual confirmation", async () => {
+  const imported = {
+    value: { kind: "exact", value: 78000 },
+    source: { type: "imported", file: "rent.csv", location: "B2" },
+  };
+  const d = normalize({ ...example, scores: { ...example.scores, a: { ...example.scores.a, rent: imported } } });
   let latest = d;
   render(<Harness initial={d} onDraft={(x) => (latest = x)} />);
   expect(screen.getByText(/还有 1 个数值未确认/)).toBeInTheDocument();
-  expect(screen.getByText("房租 7.8 万")).toBeInTheDocument();
+  expect(screen.getByText(/rent\.csv（B2）/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: zh.confirm }));
   expect(latest.scores.a!.rent!.confirmed).toBe(true);
   expect(screen.queryByText(/未确认/)).not.toBeInTheDocument();
@@ -45,8 +48,21 @@ test("typing a reversed range shows the problem next to the cell", async () => {
   expect(screen.getByText("最低必须小于最高")).toBeInTheDocument();
 });
 
-test("editing an inferred value makes it the person's own", async () => {
-  let latest = normalize(example);
+test("editing an imported value makes it the person's own", async () => {
+  const d = normalize({
+    ...example,
+    scores: {
+      ...example.scores,
+      b: {
+        ...example.scores.b,
+        commute: {
+          value: { kind: "range", low: 40, high: 55 },
+          source: { type: "imported", file: "rent.csv", location: "C3" },
+        },
+      },
+    },
+  });
+  let latest = d;
   render(<Harness initial={latest} onDraft={(x) => (latest = x)} />);
   const high = screen.getByLabelText("B 通勤 最高");
   await userEvent.clear(high);

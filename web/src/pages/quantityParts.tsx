@@ -58,7 +58,7 @@ export function QuantityField<Q extends EditableQuantity>(props: {
   const v = q.value;
   // A choice cell also forgets a level chosen before; a number without a level has none to forget.
   const forgetLevel = "level" in q ? { level: null } : {};
-  // Typing your own value replaces whatever an LLM or a file proposed: the number is a plain
+  // Typing your own value replaces whatever an imported file proposed: the number is a plain
   // number from here on.
   const edit = (value: DraftValue) =>
     props.onChange({ ...q, value, source: { type: "user_input" }, confirmed: false, ...forgetLevel });
@@ -106,14 +106,14 @@ export function QuantityField<Q extends EditableQuantity>(props: {
 /** Where a number came from, and the button that confirms it when it still waits for that. */
 export function Provenance(props: { q: EditableQuantity; onConfirm: () => void }) {
   const s = props.q.source;
-  if (s.type === "user_input" || s.type === "imported") return null;
-  const needs = (s.type === "quoted" || s.type === "llm_inferred") && !props.q.confirmed;
+  if (s.type === "user_input") return null;
+  const needs = !props.q.confirmed;
   return (
     <div className="provenance">
       <div className="btn-row" style={{ justifyContent: "space-between" }}>
-        <span className={`badge ${s.type === "llm_inferred" ? "badge-orange" : "badge-blue"}`}>
-          {zh.sources[s.type]}
-          {!needs && (s.type === "quoted" || s.type === "llm_inferred") && ` · ${zh.confirmed}`}
+        <span className="badge badge-blue">
+          {zh.sources.imported}
+          {!needs && ` · ${zh.confirmed}`}
         </span>
         {needs && (
           <button type="button" className="btn btn-tinted btn-small" onClick={props.onConfirm}>
@@ -121,14 +121,12 @@ export function Provenance(props: { q: EditableQuantity; onConfirm: () => void }
           </button>
         )}
       </div>
-      <div style={{ marginTop: 6 }}>
-        {s.type === "quoted" && (
-          <>
-            {zh.quoteLabel}：<q>{s.quote}</q>
-          </>
-        )}
-        {s.type === "llm_inferred" && `${zh.reasonLabel}：${s.reason}`}
-      </div>
+      {(s.file || s.location) && (
+        <div style={{ marginTop: 6 }}>
+          {zh.importedSourceLabel}：{s.file}
+          {s.location ? `（${s.location}）` : ""}
+        </div>
+      )}
     </div>
   );
 }

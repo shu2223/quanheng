@@ -274,18 +274,18 @@ def test_nothing_waits_when_every_number_is_the_users() -> None:
     assert make().unconfirmed_inputs() == []
 
 
-def test_a_quoted_or_inferred_number_waits_until_it_is_confirmed_in_the_fixed_order() -> None:
-    quoted = {
+def test_an_imported_number_waits_until_it_is_confirmed_in_the_fixed_order() -> None:
+    imported_prob = {
         "value": {"kind": "exact", "value": 0.3},
-        "source": {"type": "quoted", "quote": "30%"},
+        "source": {"type": "imported", "file": "flights.csv", "location": "C2"},
     }
-    inferred = {
+    imported_price = {
         "value": {"kind": "exact", "value": 40000},
-        "source": {"type": "llm_inferred", "reason": "x"},
+        "source": {"type": "imported", "file": "flights.csv", "location": "B2"},
     }
-    model = make(now={"price": inferred}, drop={"probability": quoted, "size": 5000})
+    model = make(now={"price": imported_price}, drop={"probability": imported_prob, "size": 5000})
     assert model.unconfirmed_inputs() == ["now.price", "drop.probability"]
-    confirmed = {**quoted, "confirmed": True}
+    confirmed = {**imported_prob, "confirmed": True}
     model = make(drop={"probability": confirmed, "size": 5000})
     assert model.unconfirmed_inputs() == []
 

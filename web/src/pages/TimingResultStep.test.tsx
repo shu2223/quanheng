@@ -273,7 +273,10 @@ test("an unfinished or unconfirmed decision is not computed, and offers the way 
   first.unmount();
 
   const raw = writeTiming(draft) as { now: { price: unknown } };
-  raw.now.price = { value: { kind: "exact", value: 42000 }, source: { type: "llm_inferred", reason: "猜的" } };
+  raw.now.price = {
+    value: { kind: "exact", value: 42000 },
+    source: { type: "imported", file: "flights.csv", location: "B2" },
+  };
   render(<TimingResultStep draft={normalizeTiming(raw)} edit={edit} />);
   expect(screen.getByText(T.unconfirmedBlock(1))).toBeInTheDocument();
   expect(solve).not.toHaveBeenCalled();

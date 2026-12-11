@@ -111,7 +111,13 @@ def test_changing_one_input_leaves_other_draws_untouched(rent_model):
 
 
 def test_unconfirmed_input_is_refused(rent_model):
-    m = patched(rent_model, lambda d: d["scores"]["b"]["commute"].update(confirmed=False))
+    m = patched(
+        rent_model,
+        lambda d: d["scores"]["b"]["commute"].update(
+            source={"type": "imported", "file": "rent.csv", "location": "C2"},
+            confirmed=False,
+        ),
+    )
     with pytest.raises(UnconfirmedInputError) as e:
         draw(m, 1000, 0)
     assert e.value.targets == ["scores.b.commute"]

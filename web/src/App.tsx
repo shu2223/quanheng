@@ -1,6 +1,8 @@
 import { Editor } from "./pages/Editor";
 import { Home } from "./pages/Home";
+import { ImportMarket } from "./pages/ImportMarket";
 import { ImportProblem } from "./pages/ImportProblem";
+import { MarketPage } from "./pages/MarketPage";
 import { NewFromProblem } from "./pages/NewFromProblem";
 import { ProblemPage } from "./pages/ProblemPage";
 import { useRoute, type Route } from "./router";
@@ -16,6 +18,8 @@ function Page(props: { route: Route }) {
       <ProblemPage key={route.hash} hash={route.hash} />
     );
   }
+  if (route.page === "market") return <MarketPage key={route.hash} hash={route.hash} />;
+  if (route.page === "market-import") return <ImportMarket />;
   if (route.page === "import") return <ImportProblem />;
   return <Home />;
 }

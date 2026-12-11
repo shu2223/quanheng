@@ -516,7 +516,7 @@ export function ResultStep(props: { draft: Draft; update?: Update; edit: (step: 
       let next = confirmOrder(confirmAnchors(d, cid), cid);
       for (const o of next.options) {
         const cell = next.scores[o.id]?.[cid];
-        if (cell && (cell.source.type === "quoted" || cell.source.type === "llm_inferred") && !cell.confirmed) {
+        if (cell && cell.source.type === "imported" && !cell.confirmed) {
           next = setCell(next, o.id, cid, { ...cell, confirmed: true });
         }
       }

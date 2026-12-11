@@ -25,11 +25,8 @@ def test_shorthand_range_and_three_point():
     "source, confirmed, expected",
     [
         ({"type": "user_input"}, False, False),
-        ({"type": "imported", "file": "a.csv", "location": "B2"}, False, False),
-        ({"type": "quoted", "quote": "房租7万"}, False, True),
-        ({"type": "quoted", "quote": "房租7万"}, True, False),
-        ({"type": "llm_inferred", "reason": "估算"}, False, True),
-        ({"type": "llm_inferred", "reason": "估算"}, True, False),
+        ({"type": "imported", "file": "a.csv", "location": "B2"}, False, True),
+        ({"type": "imported", "file": "a.csv", "location": "B2"}, True, False),
     ],
 )
 def test_confirmation_rule(source, confirmed, expected):
@@ -62,9 +59,11 @@ def test_rejects_invalid_values(bad):
         Quantity.model_validate(bad)
 
 
-def test_quoted_requires_quote_and_extra_fields_rejected():
+def test_removed_sources_and_extra_fields_rejected():
     with pytest.raises(ValidationError):
-        q(value={"kind": "exact", "value": 1}, source={"type": "quoted", "quote": ""})
+        q(value={"kind": "exact", "value": 1}, source={"type": "quoted", "quote": "房租7万"})
+    with pytest.raises(ValidationError):
+        q(value={"kind": "exact", "value": 1}, source={"type": "llm_inferred", "reason": "估算"})
     with pytest.raises(ValidationError):
         q(value={"kind": "exact", "value": 1}, typo=1)
 
@@ -76,9 +75,7 @@ VALUES = [
 ]
 SOURCES = [
     {"type": "user_input"},
-    {"type": "quoted", "quote": "房租7万"},
     {"type": "imported", "file": "a.csv", "location": "B2"},
-    {"type": "llm_inferred", "reason": "按地图估算"},
 ]
 
 
@@ -114,7 +111,7 @@ def test_confirmed_must_be_real_bool(confirmed):
     with pytest.raises(ValidationError):
         q(
             value={"kind": "exact", "value": 1},
-            source={"type": "quoted", "quote": "x"},
+            source={"type": "imported", "file": "a.csv", "location": "B2"},
             confirmed=confirmed,
         )
 

@@ -18,6 +18,11 @@ def test_example_and_hand_model_load(rent_model: ChoiceModel, hand_model: Choice
 
 def test_unconfirmed_inputs_are_listed(rent_model: ChoiceModel) -> None:
     data = rent_model.model_dump()
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
     data["scores"]["b"]["commute"]["confirmed"] = False
     assert ChoiceModel.model_validate(data).unconfirmed_inputs() == ["scores.b.commute"]
 

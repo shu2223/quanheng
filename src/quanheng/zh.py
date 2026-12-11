@@ -1,7 +1,7 @@
 """Chinese copy shared by every kind of model, and the commands that use it.
 
 The copy of the other parts lives next to them: `quanheng/problem/zh.py` for problem files,
-`quanheng/timing/zh.py` for the timing model, `quanheng/llm/zh/` for the in-app LLM.
+`quanheng/timing/zh.py` for the timing model.
 """
 
 PATCH_ANCHOR = "锚点不是假设追问的目标"

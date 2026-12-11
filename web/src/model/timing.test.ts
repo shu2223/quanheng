@@ -80,9 +80,19 @@ test("a wait that is left out stays left out, and says so", () => {
   expect((writeTiming(normalizeTiming(named.model)) as { wait: Record<string, unknown> }).wait).toEqual({ name: "再看看" });
 });
 
-test("what the person types over a quote or a guess is theirs from then on, and a unit from a file is kept", () => {
-  const q = readTimingQuantity({ value: { kind: "exact", value: 5 }, unit: "元", source: { type: "quoted", quote: "五元" }, confirmed: true });
-  expect(q).toEqual({ value: { kind: "exact", value: 5 }, unit: "元", source: { type: "quoted", quote: "五元" }, confirmed: true });
+test("what the person types over an imported number is theirs from then on, and a unit from a file is kept", () => {
+  const q = readTimingQuantity({
+    value: { kind: "exact", value: 5 },
+    unit: "元",
+    source: { type: "imported", file: "flights.csv", location: "B2" },
+    confirmed: true,
+  });
+  expect(q).toEqual({
+    value: { kind: "exact", value: 5 },
+    unit: "元",
+    source: { type: "imported", file: "flights.csv", location: "B2" },
+    confirmed: true,
+  });
   expect(readTimingQuantity(7)).toEqual({ value: { kind: "exact", value: 7 }, unit: "", source: { type: "user_input" }, confirmed: false });
   expect(readTimingQuantity([1, 2]).value).toEqual({ kind: "range", low: 1, high: 2 });
   expect(readTimingQuantity("x").value).toEqual({ kind: "exact", value: null });
@@ -115,12 +125,11 @@ test("a source the interface does not know, and a level on a number, are damage"
 
 // ---------- what waits for confirmation ----------
 
-test("a quoted or guessed number waits until it is confirmed, in the engine's order", () => {
+test("an imported number waits until it is confirmed, in the engine's order", () => {
   const draft = normalizeTiming(flight);
   expect(timingUnconfirmed(draft)).toEqual([]);
-  draft.rise!.size.source = { type: "llm_inferred", reason: "a guess" };
-  draft.now.price.source = { type: "quoted", quote: "42,000 yen" };
-  draft.drop!.probability.source = { type: "imported", file: "f.csv", location: "B2" };
+  draft.rise!.size.source = { type: "imported", file: "f.csv", location: "D2" };
+  draft.now.price.source = { type: "imported", file: "f.csv", location: "B2" };
   expect(timingUnconfirmed(draft)).toEqual(["now.price", "rise.size"]);
   draft.now.price.confirmed = true;
   draft.rise!.size.confirmed = true;
@@ -129,7 +138,7 @@ test("a quoted or guessed number waits until it is confirmed, in the engine's or
 
 test("a waiting cost that is not written is not waiting for anything", () => {
   const draft = normalizeTiming(flight);
-  draft.wait.cost = { ...readTimingQuantity(0), source: { type: "llm_inferred", reason: "r" } };
+  draft.wait.cost = { ...readTimingQuantity(0), source: { type: "imported", file: "f.csv", location: "E2" } };
   expect(timingUnconfirmed(draft)).toEqual(["wait.cost"]);
   draft.wait.cost = null;
   expect(timingUnconfirmed(draft)).toEqual([]);

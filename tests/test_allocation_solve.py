@@ -195,7 +195,7 @@ def test_reproducibility_seed_sensitivity_and_unconfirmed_guard() -> None:
         MONTHLY_NO_CHOICE,
         total={
             "value": {"kind": "exact", "value": 100000},
-            "source": {"type": "llm_inferred", "reason": "estimate"},
+            "source": {"type": "imported", "file": "budget.csv", "location": "B1"},
             "confirmed": False,
         },
     )

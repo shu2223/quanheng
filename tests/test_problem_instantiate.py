@@ -189,9 +189,7 @@ GATES = {
     "SuggestedOrder.state",
     "Quantity.source",
     "UserInput.type",
-    "Quoted.type",
     "Imported.type",
-    "LlmInferred.type",
     "Quantity.confirmed",
 }
 # 结构：有哪些候选和准则。标识还决定每个输入的随机流。
@@ -238,10 +236,8 @@ RECORD = {
     "QuoteSource.accessed",
     "SuggestedOrder.suggested",
     "Quantity.unit",
-    "Quoted.quote",
     "Imported.file",
     "Imported.location",
-    "LlmInferred.reason",
     "WeightSpec.pairwise",
     "PairwiseJudgment.a",
     "PairwiseJudgment.b",

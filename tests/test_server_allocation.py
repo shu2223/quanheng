@@ -35,7 +35,7 @@ def unconfirmed() -> dict[str, Any]:
     d = raw(MONTHLY_NO_CHOICE)
     d["total"] = {
         "value": {"kind": "exact", "value": 100000},
-        "source": {"type": "llm_inferred", "reason": "guess"},
+        "source": {"type": "imported", "file": "budget.csv", "location": "B1"},
         "confirmed": False,
     }
     return d

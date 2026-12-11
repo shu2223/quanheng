@@ -155,6 +155,11 @@ def test_weight_patch_needs_other_criteria(hand_model):
 
 def test_compare_refuses_an_unconfirmed_input_even_when_the_patch_sets_it(rent_model):
     data = rent_model.model_dump()
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
     data["scores"]["b"]["commute"]["confirmed"] = False
     unconfirmed = ChoiceModel.model_validate(data)
     with pytest.raises(UnconfirmedInputError) as exc:

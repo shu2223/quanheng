@@ -144,7 +144,7 @@ def _validation_cases() -> list[tuple[str, dict[str, Any]]]:
         d = raw(d_plain)
         d["categories"][0]["half"] = {
             "value": {"kind": "exact", "value": 50000},
-            "source": {"type": "llm_inferred", "reason": "guess"},
+            "source": {"type": "imported", "file": "budget.csv", "location": "B2"},
         }
         return d
 

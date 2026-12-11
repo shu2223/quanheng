@@ -19,8 +19,15 @@ from quanheng.server.store import MAX_BYTES
 # escape, six bytes for the three of UTF-8. Twice the limit leaves room for that and for the
 # rest of the request around the decision.
 MAX_BODY = 2 * MAX_BYTES
-# These take the text of a problem file, not JSON, and limit it themselves.
-FILE_ROUTES = frozenset({("POST", "/api/problems"), ("POST", "/api/problems/check")})
+# These take the text of a problem or market file, not JSON, and limit it themselves.
+FILE_ROUTES = frozenset(
+    {
+        ("POST", "/api/problems"),
+        ("POST", "/api/problems/check"),
+        ("POST", "/api/markets"),
+        ("POST", "/api/markets/check"),
+    }
+)
 
 
 def _too_large(limit: int) -> bytes:

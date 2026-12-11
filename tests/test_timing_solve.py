@@ -551,15 +551,15 @@ def test_the_same_model_and_seed_give_the_same_bytes_and_another_seed_does_not()
 
 
 def test_a_number_that_waits_for_confirmation_is_refused_by_the_engine_itself() -> None:
-    inferred = {
+    imported_prob = {
         "value": {"kind": "exact", "value": 0.3},
-        "source": {"type": "llm_inferred", "reason": "x"},
+        "source": {"type": "imported", "file": "flights.csv", "location": "C2"},
     }
-    quoted = {
+    imported_price = {
         "value": {"kind": "exact", "value": 40000},
-        "source": {"type": "quoted", "quote": "q"},
+        "source": {"type": "imported", "file": "flights.csv", "location": "B2"},
     }
-    model = make(drop={"probability": inferred, "size": 5000}, now={"price": quoted})
+    model = make(drop={"probability": imported_prob, "size": 5000}, now={"price": imported_price})
     with pytest.raises(UnconfirmedInputError) as caught:
         solve_timing(model, samples=200)
     assert caught.value.targets == ["now.price", "drop.probability"]

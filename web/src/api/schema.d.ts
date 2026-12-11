@@ -152,6 +152,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Market Kit */
+        get: operations["market_kit_api_market_kit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Markets */
+        get: operations["list_markets_api_markets_get"];
+        put?: never;
+        /** Import Market */
+        post: operations["import_market_api_markets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Market */
+        post: operations["check_market_api_markets_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets/{market_hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Market */
+        get: operations["get_market_api_markets__market_hash__get"];
+        put?: never;
+        post?: never;
+        /** Delete Market */
+        delete: operations["delete_market_api_markets__market_hash__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets/{market_hash}/decisions/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Choice From Market */
+        post: operations["create_choice_from_market_api_markets__market_hash__decisions_choice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets/{market_hash}/decisions/timing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Timing From Market */
+        post: operations["create_timing_from_market_api_markets__market_hash__decisions_timing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets/{market_hash}/preview/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Market Listings */
+        post: operations["preview_market_listings_api_markets__market_hash__preview_listings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markets/{market_hash}/preview/price-series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Market Price Series */
+        post: operations["preview_market_price_series_api_markets__market_hash__preview_price_series_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/problems": {
         parameters: {
             query?: never;
@@ -1337,15 +1475,54 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** LlmInferred */
-        LlmInferred: {
-            /** Reason */
-            reason: string;
+        /** ListingsMarketPack */
+        ListingsMarketPack: {
+            /** Collected At */
+            collected_at: string;
+            /** Criteria */
+            criteria: components["schemas"]["MarketCriterion"][];
             /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
+             * Description
+             * @default
              */
-            type: "llm_inferred";
+            description: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default market
+             * @constant
+             */
+            kind: "market";
+            /**
+             * Language
+             * @default zh-CN
+             * @constant
+             */
+            language: "zh-CN";
+            /**
+             * Mode
+             * @default listings
+             * @constant
+             */
+            mode: "listings";
+            /** Records */
+            records: components["schemas"]["MarketListingRecord"][];
+            /**
+             * Source Note
+             * @default
+             */
+            source_note: string;
+            /**
+             * Spec
+             * @default 1.0
+             * @constant
+             */
+            spec: "1.0";
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
         };
         /** Margin */
         Margin: {
@@ -1361,6 +1538,354 @@ export interface components {
             p95: number;
             /** Used Share */
             used_share: number;
+        };
+        /** MarketCheck */
+        MarketCheck: {
+            /** Findings */
+            findings: components["schemas"]["MarketFinding"][];
+            /** Ok */
+            ok: boolean;
+            /** Summary */
+            summary: string;
+            /** Text */
+            text: string;
+            /** Total Findings */
+            total_findings: number;
+        };
+        /** MarketChoiceCreateRequest */
+        MarketChoiceCreateRequest: {
+            /**
+             * Carry Constraints
+             * @default true
+             */
+            carry_constraints: boolean;
+            /**
+             * Exclude Outliers
+             * @default true
+             */
+            exclude_outliers: boolean;
+            /** Excluded Ids */
+            excluded_ids?: string[] | null;
+            /** Filters */
+            filters?: components["schemas"]["MarketFilter"][];
+            /** Selected Ids */
+            selected_ids: string[];
+            /** Title */
+            title?: string | null;
+        };
+        /** MarketCriterion */
+        MarketCriterion: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "lower_better" | "higher_better";
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
+        /** MarketCriterionStats */
+        MarketCriterionStats: {
+            /** Bad */
+            bad: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "lower_better" | "higher_better";
+            /** Flat */
+            flat: boolean;
+            /** Good */
+            good: number;
+            /** Id */
+            id: string;
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Missing Count */
+            missing_count: number;
+            /** Name */
+            name: string;
+            /** P10 */
+            p10: number;
+            /** P50 */
+            p50: number;
+            /** P90 */
+            p90: number;
+            /** Unit */
+            unit: string;
+            /** Valid Count */
+            valid_count: number;
+        };
+        /** MarketDetail */
+        MarketDetail: {
+            listings_preview?: components["schemas"]["MarketListingsPreview"] | null;
+            /** Pack */
+            pack: components["schemas"]["ListingsMarketPack"] | components["schemas"]["PriceSeriesMarketPack"];
+            price_series_preview?: components["schemas"]["MarketPriceSeriesPreview"] | null;
+            summary: components["schemas"]["MarketSummary"];
+        };
+        /** MarketDistilledEvent */
+        MarketDistilledEvent: {
+            /** Count */
+            count: number;
+            probability: components["schemas"]["Quantity"];
+            size?: components["schemas"]["Quantity"] | null;
+        };
+        /** MarketFilter */
+        MarketFilter: {
+            /** Criterion */
+            criterion: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "<=" | ">=";
+            /** Threshold */
+            threshold: number;
+        };
+        /** MarketFinding */
+        MarketFinding: {
+            /** Fix */
+            fix: string;
+            /** Loc */
+            loc: string;
+            /** Message */
+            message: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+        };
+        /** MarketImported */
+        MarketImported: {
+            /** Already */
+            already: boolean;
+            market: components["schemas"]["MarketSummary"];
+            /** Warnings */
+            warnings: components["schemas"]["MarketFinding"][];
+        };
+        /** MarketListingRecord */
+        MarketListingRecord: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Values */
+            values: {
+                [key: string]: number | null;
+            };
+        };
+        /** MarketListingRow */
+        MarketListingRow: {
+            /** Excluded */
+            excluded: boolean;
+            /** Id */
+            id: string;
+            /** Is Outlier */
+            is_outlier: boolean;
+            /** Matches Filters */
+            matches_filters: boolean;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Outlier Reasons */
+            outlier_reasons: string[];
+            /** Values */
+            values: {
+                [key: string]: number | null;
+            };
+        };
+        /** MarketListingsPreview */
+        MarketListingsPreview: {
+            /** Active Count */
+            active_count: number;
+            /** Matched Count */
+            matched_count: number;
+            /** Outlier Count */
+            outlier_count: number;
+            /** Outliers */
+            outliers: components["schemas"]["MarketOutlierFlag"][];
+            /** Rows */
+            rows: components["schemas"]["MarketListingRow"][];
+            /** Stats */
+            stats: components["schemas"]["MarketCriterionStats"][];
+            /** Total Count */
+            total_count: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** MarketListingsPreviewRequest */
+        MarketListingsPreviewRequest: {
+            /**
+             * Exclude Outliers
+             * @default true
+             */
+            exclude_outliers: boolean;
+            /** Excluded Ids */
+            excluded_ids?: string[] | null;
+            /** Filters */
+            filters?: components["schemas"]["MarketFilter"][];
+        };
+        /** MarketOutlierFlag */
+        MarketOutlierFlag: {
+            /** Label */
+            label: string;
+            /** Reasons */
+            reasons: string[];
+            /** Target */
+            target: string;
+        };
+        /** MarketPricePoint */
+        MarketPricePoint: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Group
+             * @default
+             */
+            group: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Observed At */
+            observed_at: string;
+            /** Price */
+            price?: number | null;
+        };
+        /** MarketPricePointRow */
+        MarketPricePointRow: {
+            /** Available */
+            available: boolean;
+            /** Excluded */
+            excluded: boolean;
+            /** Group */
+            group: string;
+            /** Index */
+            index: number;
+            /** Is Outlier */
+            is_outlier: boolean;
+            /** Note */
+            note: string;
+            /** Observed At */
+            observed_at: string;
+            /** Outlier Reasons */
+            outlier_reasons: string[];
+            /** Price */
+            price: number | null;
+        };
+        /** MarketPriceSeriesPreview */
+        MarketPriceSeriesPreview: {
+            /** Active Count */
+            active_count: number;
+            /** Available Count */
+            available_count: number;
+            /** Date End */
+            date_end: string;
+            /** Date Start */
+            date_start: string;
+            drop: components["schemas"]["MarketDistilledEvent"] | null;
+            /** Flat Count */
+            flat_count: number;
+            /** Latest Price */
+            latest_price: number;
+            /** Max Price */
+            max_price: number;
+            /** Median Price */
+            median_price: number;
+            /** Min Price */
+            min_price: number;
+            /** Outlier Count */
+            outlier_count: number;
+            /** Outliers */
+            outliers: components["schemas"]["MarketOutlierFlag"][];
+            rise: components["schemas"]["MarketDistilledEvent"] | null;
+            /** Rows */
+            rows: components["schemas"]["MarketPricePointRow"][];
+            /** Total Count */
+            total_count: number;
+            /** Transition Count */
+            transition_count: number;
+            unavailable: components["schemas"]["MarketDistilledEvent"] | null;
+            /** Unavailable Count */
+            unavailable_count: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** MarketPriceSeriesPreviewRequest */
+        MarketPriceSeriesPreviewRequest: {
+            /**
+             * Exclude Outliers
+             * @default true
+             */
+            exclude_outliers: boolean;
+            /** Excluded Indices */
+            excluded_indices?: number[] | null;
+        };
+        /** MarketSummary */
+        MarketSummary: {
+            /** Collected At */
+            collected_at: string;
+            /** Description */
+            description: string;
+            /** Hash */
+            hash: string;
+            /** Id */
+            id: string;
+            /** Imported At */
+            imported_at: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "listings" | "price_series";
+            /** Record Count */
+            record_count: number;
+            /** Source Note */
+            source_note: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: components["schemas"]["MarketFinding"][];
+        };
+        /** MarketTimingCreateRequest */
+        MarketTimingCreateRequest: {
+            /** Current Price */
+            current_price?: number | null;
+            /**
+             * Exclude Outliers
+             * @default true
+             */
+            exclude_outliers: boolean;
+            /** Excluded Indices */
+            excluded_indices?: number[] | null;
+            /** Title */
+            title?: string | null;
+            /** Wait Name */
+            wait_name?: string | null;
         };
         /** Meta */
         Meta: {
@@ -1551,6 +2076,62 @@ export interface components {
              */
             relative: boolean;
             size: components["schemas"]["Quantity"];
+        };
+        /** PriceSeriesMarketPack */
+        PriceSeriesMarketPack: {
+            /** Collected At */
+            collected_at: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Horizon Days */
+            horizon_days?: number | null;
+            /** Id */
+            id: string;
+            /** Item */
+            item: string;
+            /**
+             * Kind
+             * @default market
+             * @constant
+             */
+            kind: "market";
+            /**
+             * Language
+             * @default zh-CN
+             * @constant
+             */
+            language: "zh-CN";
+            /**
+             * Mode
+             * @default price_series
+             * @constant
+             */
+            mode: "price_series";
+            /** Series */
+            series: components["schemas"]["MarketPricePoint"][];
+            /**
+             * Source Note
+             * @default
+             */
+            source_note: string;
+            /**
+             * Spec
+             * @default 1.0
+             * @constant
+             */
+            spec: "1.0";
+            /** Title */
+            title: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Version */
+            version: number;
         };
         /** Anchor */
         ProblemAnchor: {
@@ -1839,7 +2420,7 @@ export interface components {
              *       "type": "user_input"
              *     }
              */
-            source: components["schemas"]["UserInput"] | components["schemas"]["Quoted"] | components["schemas"]["Imported"] | components["schemas"]["LlmInferred"];
+            source: components["schemas"]["UserInput"] | components["schemas"]["Imported"];
             /**
              * Unit
              * @default
@@ -1861,16 +2442,6 @@ export interface components {
             title: string;
             /** Url */
             url?: string | null;
-        };
-        /** Quoted */
-        Quoted: {
-            /** Quote */
-            quote: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "quoted";
         };
         /** Range */
         Range: {
@@ -3298,6 +3869,780 @@ export interface operations {
                 };
                 content: {
                     "application/zip": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    market_kit_api_market_kit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_markets_api_markets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    import_market_api_markets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketImported"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    check_market_api_markets_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_market_api_markets__market_hash__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_market_api_markets__market_hash__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_choice_from_market_api_markets__market_hash__decisions_choice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketChoiceCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_timing_from_market_api_markets__market_hash__decisions_timing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketTimingCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    preview_market_listings_api_markets__market_hash__preview_listings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketListingsPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketListingsPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    preview_market_price_series_api_markets__market_hash__preview_price_series_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketPriceSeriesPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketPriceSeriesPreview"];
                 };
             };
             /** @description Bad Request */

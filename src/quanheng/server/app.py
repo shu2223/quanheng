@@ -22,6 +22,8 @@ from quanheng.errors import PatchError, ScaleError, UnconfirmedInputError
 from quanheng.server.api import router
 from quanheng.server.body import BodyLimit
 from quanheng.server.common import Refused
+from quanheng.server.market_routes import router as market_router
+from quanheng.server.markets import MarketNotFound, MarketStore
 from quanheng.server.problem_routes import router as problem_router
 from quanheng.server.problems import ProblemNotFound, ProblemStore
 from quanheng.server.schemas import ApiError, Issue
@@ -137,8 +139,10 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.store = DecisionStore(settings.data_dir)
     app.state.problems = ProblemStore(settings.data_dir)
+    app.state.markets = MarketStore(settings.data_dir)
     app.include_router(router)
     app.include_router(problem_router)
+    app.include_router(market_router)
 
     @app.exception_handler(Refused)
     async def _refused(_: Request, exc: Refused) -> JSONResponse:
@@ -182,6 +186,10 @@ def create_app(settings: Settings) -> FastAPI:
     async def _problem_not_found(_: Request, exc: ProblemNotFound) -> JSONResponse:
         return _error(404, ApiError(code="not_found", message=zh.API_PROBLEM_NOT_FOUND))
 
+    @app.exception_handler(MarketNotFound)
+    async def _market_not_found(_: Request, exc: MarketNotFound) -> JSONResponse:
+        return _error(404, ApiError(code="not_found", message="找不到这份行情包"))
+
     @app.exception_handler(TooLarge)
     async def _too_large(_: Request, exc: TooLarge) -> JSONResponse:
         message = zh.API_TOO_LARGE.format(limit=f"{MAX_BYTES:,}")
@@ -203,7 +211,7 @@ def create_app(settings: Settings) -> FastAPI:
         """The methods the routes at this path answer, as the Allow header lists them."""
         methods = {
             method
-            for route in (*router.routes, *problem_router.routes)
+            for route in (*router.routes, *problem_router.routes, *market_router.routes)
             if isinstance(route, APIRoute) and route.path_regex.fullmatch(path)
             for method in route.methods or ()
         }

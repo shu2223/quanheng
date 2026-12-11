@@ -82,7 +82,7 @@ test("the example normalizes, including the shorthand values", () => {
   expect(d.scores.a!.rent!.value).toEqual({ kind: "exact", value: 78000 });
   expect(d.scores.a!.commute!.value).toEqual({ kind: "range", low: 25, high: 35 });
   expect(d.scores.b!.light!.value).toEqual({ kind: "three_point", low: 4, mode: 5, high: 7 });
-  expect(d.scores.b!.commute!.source).toEqual({ type: "llm_inferred", reason: "按地图估算，未实测" });
+  expect(d.scores.b!.commute!.source).toEqual({ type: "user_input" });
   expect(d.weights.values).toEqual({ rent: 30, commute: 35, light: 15, size: 20 });
   expect(issues(d)).toEqual([]);
   expect(unconfirmed(d)).toEqual([]);
@@ -603,16 +603,40 @@ test("equal anchors are an issue", () => {
   expect(issues(d).some((p) => p.path === "criteria.x.good" && p.message === "“差”和“好”不能相等")).toBe(true);
 });
 
-test("values that passed through an LLM wait for confirmation", () => {
+test("imported values wait for confirmation and removed sources count as damage", () => {
   const d = normalize({
     ...example,
     scores: {
       ...example.scores,
-      a: { ...example.scores.a, rent: { value: { kind: "exact", value: 1 }, source: { type: "quoted", quote: "一万" } } },
+      a: {
+        ...example.scores.a,
+        rent: { value: { kind: "exact", value: 1 }, source: { type: "imported", file: "rent.csv", location: "B2" } },
+      },
     },
   });
   expect(unconfirmed(d)).toEqual(["scores.a.rent"]);
   expect(toModel(d)!.scores.a!.rent!.confirmed).toBe(false); // the engine refuses it, too
+  expect(
+    damage({
+      ...example,
+      scores: {
+        ...example.scores,
+        a: { ...example.scores.a, rent: { value: { kind: "exact", value: 1 }, source: { type: "quoted", quote: "一万" } } },
+      },
+    }).map((p) => p.path),
+  ).toContain("scores.a.rent.source");
+  expect(
+    damage({
+      ...example,
+      scores: {
+        ...example.scores,
+        a: {
+          ...example.scores.a,
+          rent: { value: { kind: "exact", value: 1 }, source: { type: "llm_inferred", reason: "x" } },
+        },
+      },
+    }).map((p) => p.path),
+  ).toContain("scores.a.rent.source");
 });
 
 test("normalize survives junk", () => {

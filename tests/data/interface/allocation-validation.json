@@ -948,8 +948,9 @@
               "value": 50000
             },
             "source": {
-              "type": "llm_inferred",
-              "reason": "guess"
+              "type": "imported",
+              "file": "budget.csv",
+              "location": "B2"
             }
           }
         },

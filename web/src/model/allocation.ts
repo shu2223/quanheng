@@ -77,7 +77,7 @@ export interface AllocationDraft {
   weights: S["WeightSpec"];
 }
 
-const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred"];
+const SOURCE_TYPES: readonly unknown[] = ["user_input", "imported"];
 const ID_SHAPE = /^[A-Za-z0-9_-]+$/;
 
 function isRecord(x: unknown): x is Record<string, unknown> {
@@ -110,10 +110,8 @@ export function emptyAllocationQuantity(kind: Kind = "exact"): AllocationQuantit
 }
 
 function readSource(x: unknown): Source {
-  if (isRecord(x)) {
-    if (x.type === "quoted") return { type: "quoted", quote: str(x.quote) };
-    if (x.type === "llm_inferred") return { type: "llm_inferred", reason: str(x.reason) };
-    if (x.type === "imported") return { type: "imported", file: str(x.file), location: str(x.location) };
+  if (isRecord(x) && x.type === "imported") {
+    return { type: "imported", file: str(x.file), location: str(x.location) };
   }
   return { type: "user_input" };
 }
@@ -614,7 +612,7 @@ export function allocationMissing(d: AllocationDraft): string[] {
 export function allocationUnconfirmed(d: AllocationDraft): string[] {
   const out: string[] = [];
   const check = (target: string, q: AllocationQuantity) => {
-    if ((q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed) out.push(target);
+    if (q.source.type === "imported" && !q.confirmed) out.push(target);
   };
   check("total", d.total);
   for (const c of d.categories) {

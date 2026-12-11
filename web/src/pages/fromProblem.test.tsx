@@ -540,14 +540,14 @@ test("a score typed in place of a level that came from elsewhere shows where fro
   scores.o1!.light = {
     value: { kind: "exact", value: 5 },
     unit: "",
-    source: { type: "llm_inferred", reason: "照片里看着偏暗" },
+    source: { type: "imported", file: "rooms.csv", location: "D2" },
     confirmed: false,
     level: null,
   };
   const state = open(file);
   expect(unconfirmed(state.draft)).toContain("scores.o1.light");
   const cell = document.querySelector<HTMLElement>('[data-path="scores.o1.light"]')!;
-  expect(within(cell).getByText(/照片里看着偏暗/)).toBeInTheDocument();
+  expect(within(cell).getByText(/rooms\.csv（D2）/)).toBeInTheDocument();
   await userEvent.click(within(cell).getByRole("button", { name: "确认" }));
   expect(state.draft.scores.o1!.light!.confirmed).toBe(true);
   expect(unconfirmed(state.draft)).not.toContain("scores.o1.light");

@@ -11,6 +11,8 @@ export type Route =
   | { page: "home" }
   | { page: "import" }
   | { page: "problem"; hash: string; view: "page" | "new" }
+  | { page: "market-import" }
+  | { page: "market"; hash: string }
   | { page: "decision"; id: string; step: Step };
 
 const STEPS: Step[] = ["model", "weights", "result"];
@@ -42,6 +44,11 @@ export function parse(hash: string): Route {
     const problem = part(parts[1], PROBLEM_HASH);
     return problem === null ? { page: "home" } : { page: "problem", hash: problem, view: parts[2] === "new" ? "new" : "page" };
   }
+  if (parts[0] === "m") {
+    const market = part(parts[1], PROBLEM_HASH);
+    return market === null ? { page: "home" } : { page: "market", hash: market };
+  }
+  if (parts[0] === "market" && parts[1] === "import") return { page: "market-import" };
   if (parts[0] === "import") return { page: "import" };
   return { page: "home" };
 }
@@ -49,6 +56,8 @@ export function parse(hash: string): Route {
 export function href(route: Route): string {
   if (route.page === "home") return "#/";
   if (route.page === "import") return "#/import";
+  if (route.page === "market-import") return "#/market/import";
+  if (route.page === "market") return `#/m/${encodeURIComponent(route.hash)}`;
   if (route.page === "problem") {
     return `#/p/${encodeURIComponent(route.hash)}${route.view === "new" ? "/new" : ""}`;
   }

@@ -165,6 +165,11 @@ def test_solve_respects_samples_and_seed(client: TestClient) -> None:
 
 def test_solve_refuses_unconfirmed_values(client: TestClient) -> None:
     data = example()
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
     data["scores"]["b"]["commute"]["confirmed"] = False
     r = client.post("/api/solve", json={"model": data})
     assert r.status_code == 409
@@ -881,7 +886,7 @@ def test_a_json_body_over_the_limit_is_refused_before_it_is_read_whole(
 ) -> None:
     import_problem(client)
     did = client.post("/api/decisions", json={"model": {"title": "原来的"}}).json()["id"]
-    path = template.format(decision_id=did, problem_hash=RENT_HASH)
+    path = template.format(decision_id=did, problem_hash=RENT_HASH, market_hash=RENT_HASH)
     before = files_under(tmp_path / "data")
     # A JSON text that is fine as far as the limit, and is cut off there: read whole, it
     # would be refused for not being JSON. It is refused for its length, and what follows
@@ -1595,6 +1600,11 @@ def test_carrying_over_is_behind_the_three_checks(client: TestClient, tmp_path: 
 
 def test_unconfirmed_cells_alone_keep_the_old_sentence(client: TestClient) -> None:
     data = example()
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
     data["scores"]["b"]["commute"]["confirmed"] = False
     r = client.post("/api/solve", json={"model": data})
     assert r.json()["message"] == "还有未确认的数值，引擎拒绝计算"
@@ -1684,6 +1694,16 @@ ROUTES = {
     ("DELETE", "/api/problems/{problem_hash}"),
     ("POST", "/api/problems/{problem_hash}/decisions"),
     ("GET", "/api/kit"),
+    ("POST", "/api/markets/check"),
+    ("GET", "/api/markets"),
+    ("POST", "/api/markets"),
+    ("GET", "/api/markets/{market_hash}"),
+    ("DELETE", "/api/markets/{market_hash}"),
+    ("POST", "/api/markets/{market_hash}/preview/listings"),
+    ("POST", "/api/markets/{market_hash}/decisions/choice"),
+    ("POST", "/api/markets/{market_hash}/preview/price-series"),
+    ("POST", "/api/markets/{market_hash}/decisions/timing"),
+    ("GET", "/api/market-kit"),
 }
 
 
@@ -1703,7 +1723,7 @@ def test_every_route_is_behind_the_three_checks(
 ) -> None:
     import_problem(client)
     did = client.post("/api/decisions", json={"model": example()}).json()["id"]
-    path = template.format(decision_id=did, problem_hash=RENT_HASH)
+    path = template.format(decision_id=did, problem_hash=RENT_HASH, market_hash=RENT_HASH)
     refused = [
         {"X-Quanheng-Token": "wrong"},
         {"X-Quanheng-Token": ""},
@@ -1902,7 +1922,7 @@ def test_provisional_solve_allows_unconfirmed_while_strict_refuses(client: TestC
     model = example()
     model["scores"]["a"]["rent"] = {
         "value": {"kind": "exact", "value": 78_000},
-        "source": {"type": "quoted", "quote": "78000"},
+        "source": {"type": "imported", "file": "rent.csv", "location": "B2"},
         "confirmed": False,
     }
     strict = client.post("/api/solve", json={"model": model})

@@ -386,10 +386,30 @@ export function TimingModelStep(props: { draft: TimingDraft; update: Update<Timi
         <span className="action-bar-note">
           {pending.length > 0 ? (
             <>
-              {T.unconfirmedBlock(pending.length)}{" "}
+              <span>{T.unconfirmedBlock(pending.length)}</span>{" "}
               <button type="button" className="btn btn-plain btn-inline" onClick={() => scrollToPath(pending[0]!)}>
                 {zh.show}
               </button>
+              {pending.length >= 2 && (
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    className="btn btn-plain btn-inline"
+                    onClick={() =>
+                      update((d) => {
+                        let next = d;
+                        for (const target of pending) {
+                          next = withTimingQuantity(next, target, (x) => ({ ...x, confirmed: true }));
+                        }
+                        return next;
+                      })
+                    }
+                  >
+                    {zh.confirmAllImported}
+                  </button>
+                </>
+              )}
             </>
           ) : problems.length > 0 ? (
             <>

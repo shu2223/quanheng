@@ -144,4 +144,19 @@ export const api = {
     ),
   /** The authoring kit as a zip archive. */
   kit: async () => (await send("GET", "/api/kit")).blob(),
+
+  checkMarket: (bytes: Uint8Array<ArrayBuffer>) => upload<S["MarketCheck"]>("/api/markets/check", bytes),
+  importMarket: (bytes: Uint8Array<ArrayBuffer>) => upload<S["MarketImported"]>("/api/markets", bytes),
+  markets: () => call<S["MarketSummary"][]>("GET", "/api/markets"),
+  market: (hash: string) => call<S["MarketDetail"]>("GET", `/api/markets/${encodeURIComponent(hash)}`),
+  removeMarket: (hash: string) => call<void>("DELETE", `/api/markets/${encodeURIComponent(hash)}`),
+  previewMarketListings: (hash: string, body: S["MarketListingsPreviewRequest"]) =>
+    call<S["MarketListingsPreview"]>("POST", `/api/markets/${encodeURIComponent(hash)}/preview/listings`, body),
+  newChoiceFromMarket: (hash: string, body: S["MarketChoiceCreateRequest"]) =>
+    call<S["Decision"]>("POST", `/api/markets/${encodeURIComponent(hash)}/decisions/choice`, body),
+  previewMarketPriceSeries: (hash: string, body: S["MarketPriceSeriesPreviewRequest"]) =>
+    call<S["MarketPriceSeriesPreview"]>("POST", `/api/markets/${encodeURIComponent(hash)}/preview/price-series`, body),
+  newTimingFromMarket: (hash: string, body: S["MarketTimingCreateRequest"]) =>
+    call<S["Decision"]>("POST", `/api/markets/${encodeURIComponent(hash)}/decisions/timing`, body),
+  marketKit: async () => (await send("GET", "/api/market-kit")).blob(),
 };

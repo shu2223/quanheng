@@ -68,7 +68,7 @@ export const TIMING_TARGETS = [
 ] as const;
 export type TimingTarget = (typeof TIMING_TARGETS)[number];
 
-const SOURCE_TYPES: readonly unknown[] = ["user_input", "quoted", "llm_inferred"];
+const SOURCE_TYPES: readonly unknown[] = ["user_input", "imported"];
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
@@ -189,10 +189,8 @@ export function timingDamage(raw: unknown): Issue[] {
 // ---------- reading and writing ----------
 
 function readSource(x: unknown): Source {
-  if (isRecord(x)) {
-    if (x.type === "quoted") return { type: "quoted", quote: str(x.quote) };
-    if (x.type === "llm_inferred") return { type: "llm_inferred", reason: str(x.reason) };
-    if (x.type === "imported") return { type: "imported", file: str(x.file), location: str(x.location) };
+  if (isRecord(x) && x.type === "imported") {
+    return { type: "imported", file: str(x.file), location: str(x.location) };
   }
   return { type: "user_input" };
 }
@@ -513,11 +511,11 @@ function sumOfUpper(d: TimingDraft): { total: number; targets: (typeof PROBABILI
   return { total, targets };
 }
 
-/** What waits for the person's confirmation: a number that came from a quote or an LLM. */
+/** What waits for the person's confirmation: a number imported from an external file. */
 export function timingUnconfirmed(d: TimingDraft): TimingTarget[] {
   return TIMING_TARGETS.filter((t) => {
     const q = timingQuantityAt(d, t);
-    return q !== null && (q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed;
+    return q !== null && q.source.type === "imported" && !q.confirmed;
   });
 }
 

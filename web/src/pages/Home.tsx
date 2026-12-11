@@ -12,7 +12,29 @@ import { downloadKit } from "./problemParts";
 
 interface Loaded {
   problems: S["ProblemSummary"][];
+  markets: S["MarketSummary"][];
   decisions: S["DecisionSummary"][];
+}
+
+function marketIsStale(collectedAt: string, today: Date): boolean {
+  const parsed = Date.parse(`${collectedAt}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) return false;
+  return (today.getTime() - parsed) / 86_400_000 > 30;
+}
+
+async function downloadMarketKit(toast: (msg: string) => void) {
+  try {
+    const blob = await api.marketKit();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "quanheng-market-kit.zip";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(zh.market.kitDownloaded);
+  } catch (e) {
+    toast(failureText(e));
+  }
 }
 
 function ProblemRow(props: { problem: S["ProblemSummary"]; today: Date; showId: boolean }) {
@@ -63,8 +85,8 @@ export function Home() {
   const now = new Date();
 
   useEffect(() => {
-    Promise.all([api.problems(), api.list()]).then(
-      ([problems, decisions]) => setLoaded({ problems, decisions }),
+    Promise.all([api.problems(), api.markets(), api.list()]).then(
+      ([problems, markets, decisions]) => setLoaded({ problems, markets, decisions }),
       (e: unknown) => setError(failureText(e)),
     );
   }, []);
@@ -303,6 +325,70 @@ export function Home() {
                       today={now}
                       showId={loaded.problems.some((q) => q.hash !== p.hash && q.title === p.title)}
                     />
+                  ))}
+                </ul>
+              )}
+            </Section>
+
+            <Section title={zh.market.sectionTitle} lead={zh.market.sectionLead}>
+              <div className="btn-row section-actions">
+                <button type="button" className="btn btn-tinted" onClick={() => go({ page: "market-import" })}>
+                  {zh.market.importMarket}
+                </button>
+                <button type="button" className="btn btn-plain" onClick={() => void downloadMarketKit(toast)}>
+                  {zh.market.downloadKit}
+                </button>
+              </div>
+              {loaded.markets.length === 0 ? (
+                <div className="group">
+                  <div className="row-block">
+                    <strong>{zh.market.emptyTitle}</strong>
+                    <div className="row-secondary row-gap">{zh.market.emptyBody}</div>
+                  </div>
+                </div>
+              ) : (
+                <ul className="group lines">
+                  {loaded.markets.map((m) => (
+                    <li key={m.hash} className="row row-flush">
+                      <button
+                        type="button"
+                        className="row row-link row-grow"
+                        onClick={() => go({ page: "market", hash: m.hash })}
+                      >
+                        <span className="row-grow">
+                          <span className="row-title-line">
+                            <span className="row-title">{m.title}</span>
+                            <span className="badge">
+                              {m.mode === "listings" ? zh.market.modeListings : zh.market.modePriceSeries}
+                            </span>
+                          </span>
+                          <span className="row-secondary">
+                            {zh.market.recordsCount(m.record_count)} · {zh.market.collectedAt(m.collected_at)}
+                          </span>
+                          {marketIsStale(m.collected_at, now) && (
+                            <span className="badge-line">
+                              <span className="badge badge-orange">{zh.market.staleBadge}</span>
+                            </span>
+                          )}
+                        </span>
+                        <span className="chevron" aria-hidden />
+                      </button>
+                      <div className="row-trailing">
+                        <ConfirmButton
+                          label={zh.delete}
+                          confirmLabel={zh.confirmDelete}
+                          onConfirm={async () => {
+                            try {
+                              await api.removeMarket(m.hash);
+                              setLoaded((all) => all && { ...all, markets: all.markets.filter((x) => x.hash !== m.hash) });
+                              toast(zh.market.deleted);
+                            } catch (e) {
+                              toast(failureText(e));
+                            }
+                          }}
+                        />
+                      </div>
+                    </li>
                   ))}
                 </ul>
               )}

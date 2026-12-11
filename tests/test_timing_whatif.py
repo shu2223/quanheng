@@ -162,7 +162,7 @@ def test_unconfirmed_inputs_are_refused_before_and_after():
         drop={
             "probability": {
                 "value": {"kind": "exact", "value": 0.3},
-                "source": {"type": "llm_inferred", "reason": "a guess"},
+                "source": {"type": "imported", "file": "flights.csv", "location": "C2"},
             },
             "size": 5000,
         }

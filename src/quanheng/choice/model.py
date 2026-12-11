@@ -441,7 +441,7 @@ class ChoiceModel(Model):
         """What still waits for the user's confirmation; the engine computes only when empty.
 
         First what a problem file suggested, criterion by criterion: the reference values and
-        the order of levels. Then the cells whose value passed through an LLM.
+        the order of levels. Then the cells whose value was imported from an external file.
 
         This does not rely on the model having been validated. A mark that is not there, as
         code can leave it with `model_copy`, or a state it does not know, counts as waiting.

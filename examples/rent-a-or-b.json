@@ -18,8 +18,8 @@
       "commute": {
         "value": {"kind": "range", "low": 40, "high": 55},
         "unit": "分钟",
-        "source": {"type": "llm_inferred", "reason": "按地图估算，未实测"},
-        "confirmed": true
+        "source": {"type": "user_input"},
+        "confirmed": false
       },
       "light": [4, 5, 7],
       "size": 28

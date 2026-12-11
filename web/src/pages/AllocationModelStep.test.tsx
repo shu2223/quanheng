@@ -77,7 +77,7 @@ test("switching category to by_option opens candidate section and unconfirmed in
     ...twoHomes,
     total: {
       value: { kind: "exact", value: 200000 },
-      source: { type: "quoted", quote: "20万" },
+      source: { type: "imported", file: "budget.csv", location: "B1" },
       confirmed: false,
     },
   });

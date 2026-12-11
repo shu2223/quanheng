@@ -276,14 +276,13 @@ function LevelCell(props: {
   const scored = q.level === null && (q.value.kind !== "exact" || q.value.value !== null);
   const [direct, setDirect] = useState(scored);
   const path = `scores.${option.id}.${c.id}`;
-  const pending = (q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed;
   // A cell that names a level but no longer holds its score (an edited file, say) shows no
   // level chosen: picking that same level again is then a change, and puts the cell right.
   const chosen = props.levels.find((l) => l.id === q.level);
   const holds =
     chosen !== undefined && q.value.kind === "exact" && q.value.value === chosen.score && q.source.type === "user_input";
   return (
-    <div className={`row-block${pending && q.source.type === "llm_inferred" ? " cell-inferred" : ""}`} data-path={path}>
+    <div className="row-block" data-path={path}>
       <div className="cell-row">
         <span className="row-label">{props.optionName}</span>
         <div className="row-grow cell-value">
@@ -476,18 +475,42 @@ export function CriterionCard(props: {
             <span className="row-grow">{zh.capLabel}</span>
             <Switch label={`${name}：${zh.capLabel}`} checked={c.cap_at_good} onChange={setCap} />
           </div>
-          <div className="subhead">{zh.valuesHeader}</div>
+          <div className="subhead" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>{zh.valuesHeader}</span>
+            {draft.options.filter((o) => {
+              const cell = draft.scores[o.id]![c.id]!;
+              return cell.source.type === "imported" && !cell.confirmed;
+            }).length >= 2 && (
+              <button
+                type="button"
+                className="btn btn-plain btn-small"
+                onClick={() =>
+                  update((d) => {
+                    let next = d;
+                    for (const o of d.options) {
+                      const cell = next.scores[o.id]![c.id]!;
+                      if (cell.source.type === "imported" && !cell.confirmed) {
+                        next = setCell(next, o.id, c.id, { ...cell, confirmed: true });
+                      }
+                    }
+                    return next;
+                  })
+                }
+              >
+                {zh.confirmCriterionImported}
+              </button>
+            )}
+          </div>
           {draft.options.map((o, i) => {
             const q = draft.scores[o.id]![c.id]!;
             const path = `scores.${o.id}.${c.id}`;
             const issue = issueAt(path);
-            const pending = (q.source.type === "quoted" || q.source.type === "llm_inferred") && !q.confirmed;
             const optionName = o.name || zh.optionPlaceholder(i + 1);
             const far = typical !== null && valueFarOutside(q.value, typical);
             return (
               <div
                 key={o.id}
-                className={`row-block${pending && q.source.type === "llm_inferred" ? " cell-inferred" : ""}`}
+                className="row-block"
                 data-path={path}
               >
                 <div className="cell-row">

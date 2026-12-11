@@ -1,6 +1,6 @@
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, model_validator
 
 from quanheng._base import Model, Number
 
@@ -39,20 +39,10 @@ class UserInput(Model):
     type: Literal["user_input"] = "user_input"
 
 
-class Quoted(Model):
-    type: Literal["quoted"] = "quoted"
-    quote: Annotated[str, StringConstraints(min_length=1)]
-
-
 class Imported(Model):
     type: Literal["imported"] = "imported"
     file: str
     location: str
-
-
-class LlmInferred(Model):
-    type: Literal["llm_inferred"] = "llm_inferred"
-    reason: str
 
 
 def _is_number(x: object) -> bool:
@@ -81,7 +71,7 @@ def expand_shorthand(data: Any) -> Any:
     return data
 
 
-Source = Annotated[UserInput | Quoted | Imported | LlmInferred, Field(discriminator="type")]
+Source = Annotated[UserInput | Imported, Field(discriminator="type")]
 
 
 class Quantity(Model):
@@ -98,7 +88,7 @@ class Quantity(Model):
 
     @property
     def needs_confirmation(self) -> bool:
-        return self.source.type in ("quoted", "llm_inferred") and not self.confirmed
+        return self.source.type == "imported" and not self.confirmed
 
     @property
     def central(self) -> float:

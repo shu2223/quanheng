@@ -176,10 +176,9 @@
         },
         "unit": "分钟",
         "source": {
-          "type": "llm_inferred",
-          "reason": "按地图估算，未实测"
+          "type": "user_input"
         },
-        "confirmed": true,
+        "confirmed": false,
         "level": null
       },
       "light": {

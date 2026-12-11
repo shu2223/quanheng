@@ -60,6 +60,11 @@ def test_a_file_without_a_version_is_version_1(hand_dict: dict[str, Any]) -> Non
 def test_version_1_unconfirmed_inputs_are_what_they_were(rent_model: ChoiceModel) -> None:
     assert rent_model.unconfirmed_inputs() == []
     data = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
     data["scores"]["b"]["commute"]["confirmed"] = False
     assert ChoiceModel.model_validate(data).unconfirmed_inputs() == ["scores.b.commute"]
 
@@ -273,7 +278,7 @@ REJECTED: list[tuple[str, Edit, str]] = [
     (
         "level on a value that is not typed in by hand",
         lambda d: d["scores"]["o2"]["light"].update(
-            source={"type": "llm_inferred", "reason": "猜的"}, confirmed=True
+            source={"type": "imported", "file": "market.csv", "location": "B2"}, confirmed=True
         ),
         "scores.o2.light",
     ),

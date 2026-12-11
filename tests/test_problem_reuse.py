@@ -352,7 +352,7 @@ def test_a_decision_that_is_not_finished_is_never_the_one_to_carry_over_from(
     cell_waiting = copy.deepcopy(whole)
     cell_waiting["scores"]["o1"]["rent"] = {
         "value": {"kind": "exact", "value": 90000.0},
-        "source": {"type": "llm_inferred", "reason": "猜的"},
+        "source": {"type": "imported", "file": "market.csv", "location": "B2"},
         "confirmed": False,
     }
     # A decision the engine takes, in which one cell waits: not a broken file.

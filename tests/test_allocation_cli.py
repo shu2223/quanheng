@@ -64,7 +64,7 @@ def test_cli_unconfirmed_exit_3_and_invalid_exit_2(tmp_path: Path) -> None:
         MONTHLY_NO_CHOICE,
         total={
             "value": {"kind": "exact", "value": 100000},
-            "source": {"type": "quoted", "quote": "十万"},
+            "source": {"type": "imported", "file": "budget.csv", "location": "B1"},
             "confirmed": False,
         },
     )

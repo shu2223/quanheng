@@ -132,16 +132,22 @@ test("the bar of what may happen follows the chances, and says so when they cann
   expect(compute()).toBeDisabled();
 });
 
-test("a number from a quote or a guess waits for confirmation, and nothing is computed before", async () => {
+test("an imported number waits for confirmation, and nothing is computed before", async () => {
   const raw = writeTiming(normalizeTiming(flight)) as Raw;
-  raw.now.price = { value: { kind: "exact", value: 42000 }, source: { type: "quoted", quote: "机票 42,000 日元" } };
-  raw.drop.size = { value: { kind: "range", low: 3000, high: 8000 }, source: { type: "llm_inferred", reason: "常见降幅" } };
+  raw.now.price = {
+    value: { kind: "exact", value: 42000 },
+    source: { type: "imported", file: "flights.csv", location: "B2" },
+  };
+  raw.drop.size = {
+    value: { kind: "range", low: 3000, high: 8000 },
+    source: { type: "imported", file: "flights.csv", location: "C2" },
+  };
   const next = vi.fn();
   let latest = normalizeTiming(raw);
   render(<Harness initial={latest} onDraft={(d) => (latest = d)} next={next} />);
   expect(timingUnconfirmed(latest)).toEqual(["now.price", "drop.size"]);
   expect(compute()).toBeDisabled();
-  expect(screen.getByText(/机票 42,000 日元/)).toBeInTheDocument();
+  expect(screen.getByText(/flights\.csv（B2）/)).toBeInTheDocument();
   expect(screen.getByText(T.unconfirmedBlock(2))).toBeInTheDocument();
 
   const confirms = screen.getAllByRole("button", { name: zh.confirm });
@@ -155,9 +161,12 @@ test("a number from a quote or a guess waits for confirmation, and nothing is co
   expect(next).toHaveBeenCalledTimes(1);
 });
 
-test("typing over a guess makes the number the person's own", async () => {
+test("typing over an imported number makes the number the person's own", async () => {
   const raw = writeTiming(normalizeTiming(flight)) as Raw;
-  raw.now.price = { value: { kind: "exact", value: 42000 }, source: { type: "llm_inferred", reason: "猜的" } };
+  raw.now.price = {
+    value: { kind: "exact", value: 42000 },
+    source: { type: "imported", file: "flights.csv", location: "B2" },
+  };
   let latest = normalizeTiming(raw);
   render(<Harness initial={latest} onDraft={(d) => (latest = d)} />);
   expect(compute()).toBeDisabled();

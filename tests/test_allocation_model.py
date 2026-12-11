@@ -207,7 +207,7 @@ def test_rule_9_half_must_be_user_input() -> None:
     d = raw(MONTHLY_NO_CHOICE)
     d["categories"][0]["half"] = {
         "value": {"kind": "exact", "value": 50000},
-        "source": {"type": "llm_inferred", "reason": "guess"},
+        "source": {"type": "imported", "file": "budget.csv", "location": "B2"},
     }
     assert any(loc == ("categories", "0", "half") for loc, _ in _errors(d))
 
@@ -267,19 +267,19 @@ def test_rule_13_option_value_in_0_10_and_weights_match(bad_val: Any) -> None:
     assert any(loc == ("weights", "values") for loc, _ in _errors(d_zero_sum))
 
 
-# ---- Unconfirmed imported / llm_inferred tracking ----
+# ---- Unconfirmed imported tracking ----
 
 
 def test_unconfirmed_inputs_preserve_order() -> None:
     d = raw()
     d["total"] = {
         "value": {"kind": "exact", "value": 200000},
-        "source": {"type": "llm_inferred", "reason": "x"},
+        "source": {"type": "imported", "file": "budget.csv", "location": "B1"},
         "confirmed": False,
     }
     d["choice"]["options"][1]["amounts"]["rent"] = {
         "value": {"kind": "exact", "value": 80000},
-        "source": {"type": "quoted", "quote": "8万"},
+        "source": {"type": "imported", "file": "rent.csv", "location": "C2"},
         "confirmed": False,
     }
     m = AllocationModel.model_validate(d)

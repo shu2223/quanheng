@@ -59,7 +59,7 @@ def _validate_samples_and_seed(samples: int, seed: int) -> None:
 def draw_inputs(model: AllocationModel, samples: int = 10_000, seed: int = 0) -> DrawnInputs:
     """Draw every uncertain quantity and weight noise factor using pinned RNG keys (6.4).
 
-    Raises UnconfirmedInputError if any quoted or LLM-inferred value is still unconfirmed.
+    Raises UnconfirmedInputError if any imported value is still unconfirmed.
     """
     _validate_samples_and_seed(samples, seed)
     unconfirmed = model.unconfirmed_inputs()

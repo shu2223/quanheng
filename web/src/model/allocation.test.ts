@@ -85,12 +85,16 @@ test("normalize, write, tooNew, damage, unconfirmed, and sync structure", () => 
     allocationDamage({ schema_version: 1, total: { value: 100, source: { type: "mystery" } } })[0]!.path,
   ).toBe("total.source");
 
-  // Unconfirmed tracks quoted / llm_inferred until confirmed
-  const withQuote = {
+  // Unconfirmed tracks imported until confirmed
+  const withImported = {
     ...twoHomes,
-    total: { value: { kind: "exact", value: 200000 }, source: { type: "quoted", quote: "20万" }, confirmed: false },
+    total: {
+      value: { kind: "exact", value: 200000 },
+      source: { type: "imported", file: "budget.csv", location: "B1" },
+      confirmed: false,
+    },
   };
-  expect(allocationUnconfirmed(normalizeAllocation(withQuote))).toEqual(["total"]);
+  expect(allocationUnconfirmed(normalizeAllocation(withImported))).toEqual(["total"]);
 
   // Adding a by_option category auto-creates choice with 2 options & updates weights
   const switched = syncAllocationStructure({

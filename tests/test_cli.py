@@ -119,25 +119,29 @@ def test_nan_is_rejected(tmp_path):
 
 
 def test_unconfirmed_inputs_exit_3(tmp_path):
-    text = (
-        (ROOT / EXAMPLE)
-        .read_text(encoding="utf-8")
-        .replace('"confirmed": true', '"confirmed": false')
-    )
+    data = json.loads((ROOT / EXAMPLE).read_text(encoding="utf-8"))
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
+    data["scores"]["b"]["commute"]["confirmed"] = False
     f = tmp_path / "u.json"
-    f.write_text(text, encoding="utf-8")
+    f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     p = run("solve", str(f))
     assert p.returncode == 3 and "scores.b.commute" in p.stderr
 
 
 def test_whatif_setting_an_unconfirmed_input_still_exits_3(tmp_path):
-    text = (
-        (ROOT / EXAMPLE)
-        .read_text(encoding="utf-8")
-        .replace('"confirmed": true', '"confirmed": false')
-    )
+    data = json.loads((ROOT / EXAMPLE).read_text(encoding="utf-8"))
+    data["scores"]["b"]["commute"]["source"] = {
+        "type": "imported",
+        "file": "rent.csv",
+        "location": "C2",
+    }
+    data["scores"]["b"]["commute"]["confirmed"] = False
     f = tmp_path / "u.json"
-    f.write_text(text, encoding="utf-8")
+    f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     p = run("whatif", str(f), "--set", "scores.b.commute=45")
     assert p.returncode == 3 and "scores.b.commute" in p.stderr and p.stdout == ""
 

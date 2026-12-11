@@ -190,6 +190,14 @@ def _build_parser() -> argparse.ArgumentParser:
     draft.add_argument("file", type=Path, metavar="FILE")
     draft.add_argument("--option", action="append", dest="options", default=[], metavar="NAME")
     draft.add_argument("-o", "--output", type=Path, default=None, metavar="OUTPUT")
+
+    market = sub.add_parser("market").add_subparsers(dest="market_command", required=True)
+    m_check = market.add_parser("check")
+    m_check.add_argument("file", type=Path, metavar="FILE")
+    m_check.add_argument("--json", action="store_true", dest="as_json")
+    m_kit = market.add_parser("kit")
+    m_kit.add_argument("directory", type=Path, metavar="DIR")
+    m_kit.add_argument("--force", action="store_true")
     return parser
 
 
@@ -284,6 +292,26 @@ def _problem_draft(args: argparse.Namespace) -> int:
     return 0
 
 
+def _market(args: argparse.Namespace) -> int:
+    """``quanheng market check`` and ``kit``."""
+    if args.market_command == "check":
+        from quanheng.market.check import check_path, render_text
+
+        report = check_path(args.file)
+        print(report.model_dump_json(indent=2) if args.as_json else render_text(report))
+        return 0 if report.ok else 2
+
+    from quanheng.market.kit import write_kit
+
+    try:
+        written = write_kit(args.directory, force=args.force)
+    except (QuanhengError, OSError) as exc:
+        print(f"{zh.ERROR_PREFIX}{exc}", file=sys.stderr)
+        return 2
+    print(zh.KIT_WRITTEN.format(directory=args.directory, count=len(written)))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
@@ -295,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
         return serve(port=args.port, open_browser=args.open_browser, dev=args.dev)
     if args.command == "problem":
         return _problem(args)
+    if args.command == "market":
+        return _market(args)
     if args.command == "whatif" and not args.ops:
         parser.error(zh.WHATIF_NO_OPS)  # exits 2, before any solve
     try:

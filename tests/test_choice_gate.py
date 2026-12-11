@@ -45,7 +45,7 @@ def order_unconfirmed(d: dict[str, Any]) -> None:
 def cell_unconfirmed(d: dict[str, Any]) -> None:
     d["scores"]["o2"]["rent"] = {
         "value": {"kind": "exact", "value": 80000},
-        "source": {"type": "llm_inferred", "reason": "估的"},
+        "source": {"type": "imported", "file": "market.csv", "location": "B2"},
         "confirmed": False,
     }
 

@@ -1031,16 +1031,6 @@ textarea.field {
   color: var(--label-2);
 }
 
-.provenance q {
-  color: var(--label);
-  quotes: "“" "”";
-}
-
-/* A value an LLM inferred, not confirmed yet: marked like everything else that waits. */
-.cell-inferred {
-  box-shadow: inset 3px 0 0 var(--orange-fill);
-}
-
 /* ---------- quantity editor ---------- */
 
 .quantity {
@@ -2263,4 +2253,43 @@ details.disclosure[open] > summary::after {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+/* ---------- market bench ---------- */
+
+.market-table-wrap {
+  overflow-x: auto;
+}
+
+.market-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.market-table th,
+.market-table td {
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--separator);
+}
+
+.market-table th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+.market-table tr:last-child td {
+  border-bottom: none;
+}
+
+.market-row-selected {
+  background: var(--accent-tint);
+}
+
+.market-filter-row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

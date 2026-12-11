@@ -41,6 +41,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   forgetTimingResults();
   vi.spyOn(api, "problems").mockResolvedValue([]);
+  vi.spyOn(api, "markets").mockResolvedValue([]);
   vi.spyOn(api, "list").mockResolvedValue([]);
 });
 
